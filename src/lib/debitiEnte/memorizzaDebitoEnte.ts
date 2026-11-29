@@ -251,6 +251,26 @@ export async function allineaDebitoEnteMemorizzato(
   return { debito: null, azzerato };
 }
 
+/**
+ * Il debito memorizzato come lo legge il piano: il totale accertato e la quota
+ * già a ruolo, con la seconda mai sopra il primo (0.256.56).
+ *
+ * Una sola funzione per la lettura: la colonna `crediti_agente` e il tetto al
+ * totale stanno qui, non nella query dell'azione, così una prova su Postgres
+ * può seguirli dal database fino al prompt. null quando non c'è una cifra
+ * memorizzata: la tabella può non esistere su uno spazio che non ha ancora
+ * chiuso una verifica.
+ */
+export async function leggiRipartoDebitoMemorizzato(
+  nomeSchema: string,
+  aziendaId: number
+): Promise<{ totale: number; adr: number } | null> {
+  const letto = await leggiDebitoEnteMemorizzato(nomeSchema, aziendaId);
+  if (!letto || !(letto.debito.totale > 0)) return null;
+  const totale = letto.debito.totale;
+  return { totale, adr: Math.min(totale, Math.max(0, letto.debito.creditiAgente)) };
+}
+
 export interface DebitoMemorizzatoLetto {
   debito: DebitoMemorizzato;
   /** Giorno della memorizzazione, in ISO (YYYY-MM-DD), o null. */

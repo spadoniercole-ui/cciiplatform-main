@@ -55,6 +55,7 @@ import {
 import { ORIZZONTE_MASSIMO, type PianoRientro, type TotaleOfferto } from '@/lib/piano/ricevente';
 import {
   LANCIO_PIANO_PREDEFINITO,
+  avvisoAnniRidotti,
   lancioDaSalvato,
   lancioPianoValido,
   testoAttenzioneContabile,
@@ -63,6 +64,7 @@ import {
 } from '@/lib/piano/contestoContabile';
 import { ottieniEsitoVerificaAction } from '@/app/actions/esitoVerifica';
 import { noteIntegrativeReport } from '@/lib/contabile/reportContabile';
+import { leggiRipartoDebitoMemorizzato } from '@/lib/debitiEnte/memorizzaDebitoEnte';
 import type { FactTestuale } from '@/lib/xbrl/types';
 import { leggiParametriSimulazione } from '@/lib/piano/letturaParametriSimulazione';
 import { leggiParametriContesto } from '@/lib/piano/letturaParametriContesto';
@@ -339,18 +341,13 @@ export async function ottieniPianoSviluppoAction(
       totale: number;
       adr: number;
     } | null> => {
-      const mem = await pool
-        .query(
-          `SELECT totale, crediti_agente FROM "${nomeSchema}".debiti_ente_memorizzati WHERE azienda_id = $1`,
-          [aziendaId]
-        )
-        .catch(() => ({
-          rows: [] as { totale: string | number; crediti_agente: string | number }[],
-        }));
-      const memorizzato = num(mem.rows[0]?.totale);
-      // La quota a ruolo non si stima e non supera il totale.
-      const adr = Math.min(memorizzato, Math.max(0, num(mem.rows[0]?.crediti_agente)));
-      if (memorizzato > 0) return { totale: memorizzato, adr };
+      // La riga memorizzata si legge dal modulo che la scrive: la colonna
+      // `crediti_agente` e il tetto al totale stanno là, e la prova su Postgres
+      // li segue da lì fino alla riga del prompt (0.256.56). Una query copiata
+      // qui, con il suo `catch`, avrebbe potuto leggere una colonna inesistente
+      // senza dirlo a nessuno.
+      const memorizzato = await leggiRipartoDebitoMemorizzato(nomeSchema, aziendaId);
+      if (memorizzato) return memorizzato;
       const posizioni = await pool
         .query(
           `SELECT COALESCE(SUM(importo), 0) AS totale FROM "${nomeSchema}".debiti_ente
@@ -465,7 +462,7 @@ export async function salvaPianoSviluppoAction(
     /** Il lancio (procedura, offerta, anni, impostazione), salvato con la variante. */
     lancio?: LancioPiano | null;
   } = {}
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; avviso?: string | null }> {
   try {
     const contesto = await ottieniContestoAccessoSpazio(codiceSpazio);
     if (!contesto) return { success: false, error: 'Accesso non valido.' };
@@ -499,7 +496,12 @@ export async function salvaPianoSviluppoAction(
     // Le leve si salvano solo se il browser le manda: se non arrivano (un
     // salvataggio che non le conosce) restano quelle già registrate.
     const leve = extra.leve ? JSON.stringify(leveValide(extra.leve)) : null;
-    const lancio = extra.lancio ? JSON.stringify(lancioPianoValido(extra.lancio, o)) : null;
+    // Gli anni oltre l'orizzonte si tagliano, ma non in silenzio (0.256.57): il
+    // pannello riceve la frase da mostrare sotto il campo, come l'elaborazione
+    // mette la nota quando è l'AI a superare l'orizzonte.
+    const lancioValido = extra.lancio ? lancioPianoValido(extra.lancio, o) : null;
+    const avvisoAnni = extra.lancio ? avvisoAnniRidotti(extra.lancio.anniRientro, o) : null;
+    const lancio = lancioValido ? JSON.stringify(lancioValido) : null;
     await pool.query(
       `INSERT INTO "${contesto.nomeSchema}".piano_sviluppo (scenario_id, variante, orizzonte, ipotesi, note, rettifiche, piano_rientro, serie_sistema, soluzione, leve, lancio, salvato_il)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
@@ -520,7 +522,7 @@ export async function salvaPianoSviluppoAction(
         lancio,
       ]
     );
-    return { success: true };
+    return { success: true, avviso: avvisoAnni };
   } catch (error: unknown) {
     return {
       success: false,

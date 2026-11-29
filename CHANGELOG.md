@@ -26,6 +26,160 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.62 — 2026-11-29
+
+IL PIANO DI RIENTRO NASCE DALLA PERCENTUALE IN USO.
+
+- **Scrivere gli anni non riporta l’offerta al 100%.** Senza un piano di rientro
+  salvato la base era la cifra offerta dalla proposta, ma quando la proposta non
+  portava importi — o il lancio ricordava una percentuale sua — la base diventava
+  il debito accertato: il campo «Offerta ipotizzata» passava dal 55% al 100% e le
+  rate si dimensionavano sul debito intero. Ora la base è la percentuale in uso,
+  applicata al dovuto dell’ente (`offertaDiPartenza` in
+  `src/lib/piano/ricevente.ts`): la percentuale che si legge resta quella con cui
+  il lancio è stato scritto, e il debito entra solo quando non c’è né percentuale
+  né offerta.
+- **Il piano torna con la stessa percentuale che l’ha fissato.** La percentuale
+  del lancio è anche quella che il campo mostra finché non c’è un piano salvato:
+  prima la cifra letta dalla proposta la sovrascriveva al ricaricamento della
+  variante, e la decisione dell’operatore spariva.
+- **La nota dell’offerta legge le stesse cifre del campo.** «Offerta del 40% dei
+  245.000 € dovuti all’ente» riporta l’importo di quel 40%, non l’offerta della
+  proposta che il piano non usa più.
+- **La prova del caso.** In `src/lib/piano/ricevente.test.ts` il caso senza cifre
+  nella proposta: il 55% di 245.000 € sono 134.750 €, restituiti in 60 rate da
+  2.246 €, e non i 245.000 € del debito al 100%.
+
+## 0.256.61 — 2026-11-28
+
+SOTTO I 640 PX IL MENU DELLO SPAZIO DIVENTA UN CASSETTO.
+
+- **La barra laterale non mangia più lo schermo.** Era larga 256 px e fissa: a
+  390 px restavano al contenuto una settantina di pixel, e ogni pagina — la
+  card del lancio compresa — andava a una parola per riga. Sotto `md` la barra
+  è ora un cassetto chiuso all'inizio, che si apre dal bottone «Menu» in cima al
+  contenuto e si chiude toccando fuori, con la X, con Esc o cambiando pagina;
+  da `md` in su resta la barra fissa di sempre, senza bottone.
+- **Il bottone sta nel contenuto, non sopra.** È una riga in flusso con il nome
+  dello spazio: così non copre la barra di stato con utente, data e
+  «Disconnetti», che su un telefono non ci sta accanto a nulla.
+- **Il respiro del contenuto si stringe solo sul telefono.** Il pannello passa
+  da `p-4` a `p-6` da `md` in su: sopra la resa è quella di prima.
+
+Ne beneficiano tutte le pagine del pannello di spazio — Dashboard, Parametri di
+Spazio, Utenti, Verifica amministrativa, Verifica contabile, Studi di settore,
+Verifica azienda, Iconografie, Scenari (e le schede azienda, scenario, proposta,
+simulazione), Normativa — perché condividono questo layout. Superadmin ha la sua
+barra e resta com'è.
+
+## 0.256.60 — 2026-11-28
+
+RILETTURA DELLE CONSEGNE 0.256.55–0.256.57: MENO CASI, MENO DUPLICAZIONI.
+
+Comportamento invariato: cambiano solo i modi di dire le stesse cose.
+
+- **Un solo modo di costruire il piano dagli anni.** `pianoRientroDaAnni` in
+  `src/lib/piano/ricevente.ts` decide che 0 anni è l’unica soluzione e quando
+  l’offerta non c’è: la card lo usava due volte con lo stesso oggetto scritto a
+  mano (`carica` e `impostaAnniRientro`), e il ramo «offerta assente» era
+  ripetuto in entrambe le copie.
+- **L’anteprima non si porta dietro l’orizzonte.** Le rate del piano dicono già
+  su quanti anni sono distese (`anni`): `anteprimaRate` non riceve più
+  l’orizzonte, quindi non può disegnare un numero diverso da quello su cui ha
+  calcolato le rate. Il caso «unica soluzione» si riconosce dalla rata mensile
+  (mai null altrimenti) invece che da due condizioni affiancate, e l’importo
+  fuori dal piano esce dai totali già arrotondati.
+- **L’avviso sugli anni tagliati cita l’orizzonte.** Il taglio è sempre
+  all’orizzonte (lo fa `lancioPianoValido`), quindi `avvisoAnniRidotti` non
+  riceve più anche il lancio salvato per ripetere lo stesso numero.
+- **Il riparto ente/AdR si calcola in un passaggio.** Un solo tetto, quello
+  sulla quota a ruolo, in `ripartoDebitoDelPiano`; l’offerta di partenza perde
+  le difese dai numeri non finiti che non possono arrivare dal server.
+
+## 0.256.59 — 2026-11-28
+
+A 640 PX LE ETICHETTE NON SPOSTANO PIÙ I CAMPI.
+
+- **Le quattro scelte del lancio restano allineate.** Nella fascia 640–767 la
+  griglia passa a due colonne da ~130 px: «Restituzione del debito (anni)» e
+  «Procedura da sostenere» vanno a capo su due righe, «Offerta ipotizzata (%)»
+  e «Impostazione» no, e i campi della stessa riga finivano a quote diverse.
+  Lì l’etichetta riserva due righe (`min-h-[2lh]`) e il testo resta appeso al
+  campo, così i quattro campi partono alla stessa quota qualunque sia la
+  lunghezza del nome.
+- **Sopra i 768 px non cambia niente.** A una riga sola l’etichetta occupa
+  esattamente una riga come prima, e a colonna singola la regola non si applica.
+
+## 0.256.58 — 2026-11-28
+
+GLI ANNI DI RESTITUZIONE NON RIPORTANO L’OFFERTA AL 100%.
+
+- **Il piano di rientro parte dall’offerta in uso.** Scrivendo gli anni nel lancio
+  senza un piano di rientro salvato, la card ricostruiva l’offerta sul debito
+  intero: il campo «Offerta ipotizzata» passava dal 55% della proposta a 100, la
+  percentuale spariva e le rate si dimensionavano sul debito pieno. Ora la base
+  sono le cifre già offerte (`offertaDiPartenza` in
+  `src/lib/piano/ricevente.ts`); il debito accertato resta la base solo quando la
+  proposta non porta importi, così il piano non resta senza rate.
+- **Lo stesso per i lanci già salvati.** La variante che torna con gli anni ma
+  senza un piano di rientro si ricostruisce dalla stessa offerta, non dal debito:
+  ricaricare il piano non cambia la percentuale.
+
+## 0.256.57 — 2026-11-28
+
+GLI ANNI TAGLIATI ALL’ORIZZONTE SI DICONO A CHI LI HA SCRITTI.
+
+- **Il taglio non è più silenzioso.** Salvando il lancio, `lancioPianoValido`
+  riporta gli anni dentro l’orizzonte della variante: prima il pannello ricaricava
+  il piano e mostrava gli anni nuovi come se fossero quelli scritti. Ora
+  `avvisoAnniRidotti` (`src/lib/piano/contestoContabile.ts`) compone la frase —
+  «Gli anni di restituzione chiesti nel lancio (8) superano l’orizzonte del piano
+  di 5 anni: il lancio è stato salvato con 5 anni, gli stessi della tabella.» —
+  `salvaPianoSviluppoAction` la restituisce e la card del lancio la mostra sotto
+  il campo, in ambra, finché non si torna a toccare gli anni.
+- **La stessa nota dell’elaborazione.** È il gemello del testo che
+  `elaboraPianoConAiAction` mette nella nota della variante quando è l’AI a
+  superare l’orizzonte: stesso fatto, stesso tono, così il taglio si legge allo
+  stesso modo da qualunque parte arrivi il numero.
+
+## 0.256.56 — 2026-11-28
+
+IL RIPARTO ENTE/ADR SI LEGGE DOVE SI SCRIVE, E UNA PROVA LO SEGUE FINO AL PROMPT.
+
+- **La colonna esiste davvero.** `crediti_agente` è nel DDL dei tenant
+  (`assicuraTabellaDebitoEnteMemorizzato`), nell’INSERT di `memorizzaDebitoEnte` e
+  nelle letture: il nome usato era giusto. Il rischio era un altro, ed è chiuso:
+  una query in stringa con il `catch` che restituisce zero righe non dice nulla
+  quando la colonna non c’è.
+- **La lettura sta in un punto solo.** L’azione del piano legge il debito
+  memorizzato con `leggiRipartoDebitoMemorizzato`
+  (`src/lib/debitiEnte/memorizzaDebitoEnte.ts`), che riusa
+  `leggiDebitoEnteMemorizzato`: colonna e tetto della quota a ruolo non sono più
+  copiati dentro `pianoSviluppo`. Il riparto che entra nel contesto si costruisce
+  con `ripartoDebitoDelPiano` (`src/lib/piano/elaborazioneAi.ts`), la stessa
+  funzione che usa la card del lancio.
+- **Una prova dal database fino al prompt.** `ripartoDebitoMemorizzato.test.ts`
+  crea la tabella con il DDL vero della provvigione, scrive la riga con
+  `memorizzaDebitoEnte` (150.000 all’ente, 44.712 all’AdR), la rilegge con la
+  funzione che usa l’azione e chiede al contesto la riga «DI CHI È IL DEBITO».
+  Se la colonna cambia nome, la prova si rompe: il type-check non la vedrebbe.
+
+## 0.256.55 — 2026-11-28
+
+L’ANTEPRIMA DELLE RATE LEGGE LE RATE DELLA TABELLA.
+
+- **La card del lancio non divide più il debito per i mesi.** La riga sotto gli anni
+  diceva «Restituzione di X in N anni: N×12 rate da Y», con Y pari al debito accertato
+  diviso i mesi: ignorava l’anticipo e il piano di rientro, e poteva annunciare una
+  rata che la tabella sotto non mostrava. Ora legge le rate che il pannello calcola
+  davvero — le stesse dell’orizzonte, ente e altri creditori, anticipo compreso — e la
+  rata mensile esce dalla stessa divisione che riempie gli anni (`rateDaPianoRientro`
+  in `src/lib/piano/ricevente.ts`).
+- **Quando i conti non tornano lo dice.** Se il piano ammortizza in un numero di mesi
+  diverso dagli anni scritti, se le rate restituiscono meno del debito dovuto o se
+  l’ammortamento esce dall’orizzonte, la card aggiunge la riga in ambra che spiega la
+  differenza, invece di affiancare due cifre diverse (`anteprimaRate`).
+
 ## 0.256.54 — 2026-11-28
 
 LA QUOTA SI PAGA SOLO SE IL LAVORO SI FA, E IL PIANO SA A CHI DEVE I SOLDI.

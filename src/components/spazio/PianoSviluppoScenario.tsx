@@ -56,7 +56,7 @@ import {
 } from '@/components/spazio/ConfrontoPianoAziendale';
 import { ottieniConfrontoPianoAction } from '@/app/actions/pianoAziendale';
 import { crescitaDiRiferimento } from '@/lib/piano/automatico';
-import { VARIANTE_AI } from '@/lib/piano/elaborazioneAi';
+import { VARIANTE_AI, ripartoDebitoDelPiano } from '@/lib/piano/elaborazioneAi';
 import { parametriElaborazione } from '@/lib/piano/riepilogoElaborazione';
 import { passiRaggruppati } from '@/lib/piano/ricercaPiano';
 import { eVarianteDellAnalisi } from '@/lib/piano/variantiPiano';
@@ -86,13 +86,16 @@ import { ipotesiDaPianoAzienda } from '@/lib/piano/pianoAziendale';
 import { ipotesiAutomatiche } from '@/lib/piano/automatico';
 import {
   ORIZZONTE_MASSIMO,
+  anteprimaRate,
   cercaSoluzioneVerde,
   differenzeSoluzione,
   estendiConTrend,
   ipotesiAssoluteDa,
   luceManopola,
   offertaDaPercentuale,
+  offertaDiPartenza,
   percentualeOfferta,
+  pianoRientroDaAnni,
   rateDaPianoRientro,
   type PianoRientro,
 } from '@/lib/piano/ricevente';
@@ -155,8 +158,14 @@ const fmt = (n: number | null | undefined) =>
 // resa andava ripetuto a mano su ognuna, e tre erano destinate a divergere. La
 // resa è quella della 0.256.51, classe per classe.
 const CLASSE_RIGA_LANCIO = 'flex min-w-0 flex-col gap-1';
+// L’ETICHETTA NON SPOSTA IL CAMPO (0.256.59). Nella fascia 640–767 le colonne
+// si stringono a ~130 px, «Restituzione del debito (anni)» va a capo su due
+// righe e il suo campo scendeva di dodici pixel rispetto al vicino. Lì le
+// etichette riservano due righe e il testo resta appeso al campo; da 768 in su
+// stanno su una riga e la resa è quella di prima, come a colonna singola.
 const CLASSE_ETICHETTA_LANCIO =
-  'text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight';
+  'text-[10px] font-bold uppercase tracking-wide text-slate-500 leading-tight ' +
+  'sm:max-md:flex sm:max-md:min-h-[2lh] sm:max-md:flex-col sm:max-md:justify-end';
 const CLASSE_CAMPO_LANCIO =
   'w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-normal text-slate-800';
 // L’anello del fuoco appartiene ai soli campi che si possono toccare: la
@@ -196,6 +205,11 @@ export function PianoSviluppoScenario({
   // che la lancia (0.256.49): chi ha appena cliccato non deve scorrere il pannello
   // per sapere perché non è partita.
   const [avvisoElaborazione, setAvvisoElaborazione] = useState<string | null>(null);
+  // Gli anni chiesti oltre l'orizzonte si tagliano al salvataggio: il server
+  // restituisce la frase che lo dice e il pannello la mostra sotto il campo,
+  // invece di ricaricare la variante con anni nuovi e nessuna spiegazione
+  // (0.256.57).
+  const [avvisoLancio, setAvvisoLancio] = useState<string | null>(null);
   // L'ATTENZIONE DELLA CONTABILE E IL LANCIO (0.256.14). Il riquadro «Dove si
   // concentra l'attenzione» non resta una lettura da guardare: entra nel
   // prompt, con i vincoli che ne discendono. Procedura, offerta e prudenza si
@@ -226,6 +240,7 @@ export function PianoSviluppoScenario({
   const [soluzioneInCorso, setSoluzioneInCorso] = useState(false);
 
   const carica = async (v = variante) => {
+    setAvvisoLancio(null);
     const r = await ottieniPianoSviluppoAction(nomeSchema, scenarioId, aziendaId, v);
     if (!r.success || !r.dati) return setErrore(r.error ?? 'Lettura non riuscita.');
     setDati(r.dati);
@@ -240,11 +255,13 @@ export function PianoSviluppoScenario({
     // Prima viveva solo nello stato del pannello e richiamare una variante lo
     // riportava ai valori predefiniti (0.256.31). La percentuale, se il lancio
     // non la ricorda, è quella che la proposta applica all'ente (0.256.44).
+    // È anche la base del piano di rientro che nasce dagli anni (0.256.62).
+    const percentualeDelLancio =
+      r.dati.lancio?.percentualeOfferta ??
+      percentualeOfferta(r.dati.dovuto.ente, r.dati.offerto.ente);
     setLancio({
       procedura: r.dati.lancio?.procedura ?? LANCIO_PREDEFINITO.procedura,
-      percentualeOfferta:
-        r.dati.lancio?.percentualeOfferta ??
-        percentualeOfferta(r.dati.dovuto.ente, r.dati.offerto.ente),
+      percentualeOfferta: percentualeDelLancio,
       prudenza: r.dati.lancio?.prudenza ?? LANCIO_PREDEFINITO.prudenza,
     });
     const anniSalvati =
@@ -256,14 +273,16 @@ export function PianoSviluppoScenario({
     setAnniRientro(anniSalvati);
     // Gli anni del lancio senza un piano di rientro salvato: le rate si
     // dimensionano su quell'arco, come se fossero stati scritti a mano.
+    // La base è la percentuale in uso, non il debito intero (0.256.62):
+    // altrimenti il lancio tornava con gli anni e con l'offerta al 100%.
     if (!r.dati.pianoRientro && anniSalvati !== null) {
       const debito = r.dati.debitoTarget ?? r.dati.offerto.ente + r.dati.offerto.altri;
-      setPianoRientro({
-        modalita: anniSalvati === 0 ? 'UNICA' : 'RATEALE',
-        mesi: anniSalvati * 12,
-        anticipoPct: 0,
-        ...(debito > 0 ? { offerto: { ente: debito, altri: 0 } } : {}),
-      });
+      setPianoRientro(
+        pianoRientroDaAnni(
+          anniSalvati,
+          offertaDiPartenza(r.dati.offerto, debito, percentualeDelLancio, r.dati.dovuto.ente)
+        )
+      );
     }
     // Con il flag di simulazione la procedura è quella dello scenario: non c'è
     // una seconda scelta da fare, e chiederla insinuerebbe un dubbio (0.256.21).
@@ -371,36 +390,72 @@ export function PianoSviluppoScenario({
     : 0;
 
   // Rate: dal piano di rientro scelto con le domande, altrimenti dalla proposta.
-  const rate = useMemo(() => {
-    if (!dati) return { ente: [], altri: [] };
-    if (pianoRientro) return rateDaPianoRientro(dati.offerto, pianoRientro, orizzonte);
-    return { ente: dati.rate.ente.slice(0, orizzonte), altri: dati.rate.altri.slice(0, orizzonte) };
+  // Le rate del piano portano anche la rata mensile e l'anticipo che le
+  // producono: l'anteprima del lancio legge da qui, come la tabella (0.256.55).
+  const { pianoRate, rate } = useMemo(() => {
+    if (!dati) return { pianoRate: null, rate: { ente: [], altri: [] } };
+    const pianoRate = pianoRientro
+      ? rateDaPianoRientro(dati.offerto, pianoRientro, orizzonte)
+      : null;
+    return {
+      pianoRate,
+      rate: pianoRate?.rate ?? {
+        ente: dati.rate.ente.slice(0, orizzonte),
+        altri: dati.rate.altri.slice(0, orizzonte),
+      },
+    };
   }, [dati, pianoRientro, orizzonte]);
+  const anteprima =
+    pianoRate && anniRientro !== null
+      ? anteprimaRate(pianoRate, anniRientro, debitoDaRestituire)
+      : null;
 
   // IL DOVUTO DELL'ENTE E L'OFFERTA IN PERCENTUALE (0.256.44). La percentuale
   // non è una nota a margine: è la cifra offerta all'ente sul suo dovuto, e
   // cambiarla cambia le rate del piano di rientro.
   const dovutoEnte = dati ? dati.dovuto.ente : 0;
-  const offertaEnte = dati ? (pianoRientro?.offerto ?? dati.offerto).ente : 0;
+  const enteDaProposta = dati ? (pianoRientro?.offerto?.ente ?? dati.offerto.ente) : 0;
+  // La percentuale in uso: le cifre del piano se ci sono, altrimenti la
+  // percentuale che il lancio ricorda — anche quando il piano non c'è ancora —
+  // e solo in ultimo quella che la proposta applica all'ente (0.256.62).
   const percentualeInUso =
-    dati === null ? lancio.percentualeOfferta : percentualeOfferta(dovutoEnte, offertaEnte);
+    dati === null
+      ? lancio.percentualeOfferta
+      : pianoRientro?.offerto
+        ? percentualeOfferta(dovutoEnte, enteDaProposta)
+        : (lancio.percentualeOfferta ?? percentualeOfferta(dovutoEnte, enteDaProposta));
+  // L'importo della nota viene dalla stessa percentuale che il campo mostra: se
+  // nessun piano porta ancora le cifre, il 40% scritto nel lancio vale il 40%
+  // del dovuto, non l'offerta della proposta (0.256.62).
+  const offertaEnte =
+    pianoRientro?.offerto?.ente ??
+    (percentualeInUso !== null && dovutoEnte > 0
+      ? offertaDaPercentuale(dovutoEnte, percentualeInUso)
+      : enteDaProposta);
 
-  /** Fissa le rate: il debito accertato diviso gli anni scelti; 0 = unica soluzione. */
+  /**
+   * Fissa le rate: la percentuale in uso divisa gli anni scelti; 0 = unica
+   * soluzione. Senza un piano salvato la base è la percentuale che il campo
+   * mostra, non il debito accertato: gli anni non devono riportare al 100%.
+   */
   const impostaAnniRientro = (anni: number | null) => {
     setAnniRientro(anni);
+    setAvvisoLancio(null);
     setModificato(true);
     setSoluzione(null);
     if (anni === null) {
       setPianoRientro(null);
       return;
     }
-    const debito = debitoDaRestituire > 0 ? debitoDaRestituire : null;
-    setPianoRientro({
-      modalita: anni === 0 ? 'UNICA' : 'RATEALE',
-      mesi: anni * 12,
-      anticipoPct: pianoRientro?.anticipoPct ?? 0,
-      ...(debito === null ? {} : { offerto: pianoRientro?.offerto ?? { ente: debito, altri: 0 } }),
-    });
+    // IL PUNTO DI PARTENZA È LA PERCENTUALE IN USO (0.256.62): con il campo al
+    // 55%, scrivere gli anni non deve riportarlo al 100% del debito. Il debito
+    // intero resta la base solo quando non c'è né percentuale né cifra offerta.
+    const base =
+      pianoRientro?.offerto ??
+      (dati
+        ? offertaDiPartenza(dati.offerto, debitoDaRestituire, percentualeInUso, dovutoEnte)
+        : null);
+    setPianoRientro(pianoRientroDaAnni(anni, base, pianoRientro?.anticipoPct ?? 0));
     // IL PIANO NON PUÒ ESSERE PIÙ CORTO DELLA RESTITUZIONE (0.256.35): se si
     // sceglie di pagare in più anni, l'orizzonte si allunga con loro.
     if (anni > orizzonte) {
@@ -661,6 +716,9 @@ export function PianoSviluppoScenario({
     );
     if (!r.success) return setErrore(r.error ?? 'Errore.');
     await carica(variante);
+    // Dopo il ricaricamento (che azzera gli avvisi vecchi): se gli anni sono
+    // stati ridotti all'orizzonte, il pannello lo dice a chi li ha scritti.
+    setAvvisoLancio(r.avviso ?? null);
   };
 
   // Il contesto per l'AI: quello del confronto quando c'è, altrimenti quello
@@ -696,16 +754,7 @@ export function PianoSviluppoScenario({
         // a ruolo e si restituisce all'AdR, non all'ente. Il piano deve coprire
         // entrambe le quote, e senza questa riga l'analisi vedeva un creditore
         // solo. La cifra viene dalla verifica memorizzata: se non c'è, null.
-        ripartoDebito:
-          dati.adrTarget && dati.adrTarget > 0
-            ? {
-                ente: Math.max(
-                  0,
-                  debitoDaRestituire - Math.min(dati.adrTarget, debitoDaRestituire)
-                ),
-                adr: Math.min(dati.adrTarget, debitoDaRestituire),
-              }
-            : null,
+        ripartoDebito: ripartoDebitoDelPiano(debitoDaRestituire, dati.adrTarget),
         pianoAzienda: contestoAi.pianoAzienda,
         scostamenti: contestoAi.scostamenti,
         ipotesiCorrenti: ipotesi,
@@ -1094,16 +1143,26 @@ export function PianoSviluppoScenario({
           favorevole la stringe, neutra segue i dati — quando gli anni non sono già scritti qui
           sopra.
         </p>
-        {/* L’ANTEPRIMA DEI NUMERI (0.256.54). Gli anni si scrivono in un campo e la
-            cifra che ne esce era solo nella tabella, più sotto: qui si legge subito
-            che cosa diventa quella scelta — quante rate e da quanto — e che l’arco
-            di restituzione sta dentro l’orizzonte del piano. */}
-        {anniRientro !== null && debitoDaRestituire > 0 && (
-          <p className="text-[10px] text-slate-600 leading-relaxed tabular-nums">
-            {anniRientro === 0
-              ? `Unica soluzione: ${euro(debitoDaRestituire)} nel primo anno, su un piano di ${orizzonte} anni.`
-              : `Restituzione di ${euro(debitoDaRestituire)} in ${anniRientro} ${anniRientro === 1 ? 'anno' : 'anni'}: ${anniRientro * 12} rate da ${euro(debitoDaRestituire / (anniRientro * 12))}, su un piano di ${orizzonte} anni.`}
-          </p>
+        {/* L’ANTEPRIMA DEI NUMERI (0.256.54, letta dalle rate in 0.256.55). Gli
+            anni si scrivono in un campo e la cifra che ne esce era solo nella
+            tabella, più sotto: qui si legge subito che cosa diventa quella scelta.
+            Le rate sono quelle che la tabella usa davvero — anticipo compreso — e
+            quando il debito, gli anni o l’orizzonte non coincidono con loro la
+            riga lo dice, invece di affiancare due numeri diversi. */}
+        {anteprima && debitoDaRestituire > 0 && (
+          <div className="space-y-0.5">
+            <p className="text-[10px] text-slate-600 leading-relaxed tabular-nums">
+              {anteprima.testo}
+            </p>
+            {anteprima.avvisi.map((a) => (
+              <p key={a} className="text-[10px] text-amber-800 leading-relaxed tabular-nums">
+                {a}
+              </p>
+            ))}
+          </div>
+        )}
+        {avvisoLancio && (
+          <p className="text-[10px] text-amber-800 leading-relaxed tabular-nums">{avvisoLancio}</p>
         )}
         {attenzione && attenzione.vincoli.length > 0 && (
           <ul className="space-y-0.5">

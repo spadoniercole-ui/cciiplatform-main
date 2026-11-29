@@ -156,6 +156,23 @@ export const VARIAZIONE_MASSIMA_PREDEFINITA =
 
 const arrot = (n: number) => Math.round(n);
 
+/**
+ * Il riparto del debito che entra nel contesto: la quota a ruolo si toglie dal
+ * debito accertato e non può superarlo (0.256.56). null quando non c'è una
+ * quota a ruolo — il piano ha un creditore solo, e la riga «DI CHI È IL
+ * DEBITO» non serve. Vive qui perché la usa la card che manda il contesto, e
+ * la prova sul database la ripercorre dal dato memorizzato fino al prompt.
+ */
+export function ripartoDebitoDelPiano(
+  debito: number,
+  adr: number | null | undefined
+): { ente: number; adr: number } | null {
+  // Un solo tetto: la quota a ruolo non supera il debito, e il resto è dell'ente.
+  const quotaAdr = Math.min(Number(adr), debito);
+  if (!(debito > 0) || !(quotaAdr > 0)) return null;
+  return { ente: debito - quotaAdr, adr: quotaAdr };
+}
+
 /** Contesto compatto per il modello: solo numeri utili, niente ripetizioni. */
 export function testoContesto(c: ContestoElaborazione): string {
   const primoAnno = (c.storico[0]?.anno ?? 0) + 1;

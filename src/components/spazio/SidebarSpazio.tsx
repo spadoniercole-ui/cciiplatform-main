@@ -22,8 +22,10 @@ import {
   Gauge,
   TrendingUp,
   Eye,
+  X,
 } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
+import { useMenuSpazio } from '@/components/spazio/MenuSpazio';
 
 type LivelloPermesso = 'NESSUNO' | 'LETTURA' | 'SCRITTURA';
 
@@ -114,6 +116,7 @@ const VOCI_MENU: {
 
 export function SidebarSpazio({ codice, descrizione, modalita, permessi }: Props) {
   const pathname = usePathname();
+  const { aperto, chiudi } = useMenuSpazio();
   const base = `/spazio/${codice}`;
 
   const vociVisibili = VOCI_MENU.filter((voce) => {
@@ -131,63 +134,91 @@ export function SidebarSpazio({ codice, descrizione, modalita, permessi }: Props
         : 'Operatore';
 
   return (
-    <aside className="w-64 shrink-0 bg-slate-950 text-slate-300 h-screen flex flex-col border-r border-slate-800 print:hidden">
-      <div className="p-4 border-b border-slate-800">
-        <Logo variante="icon" dimensione={26} className="mb-2" />
-        <div className="text-white font-black text-sm tracking-wider uppercase truncate">
-          {descrizione}
-        </div>
-        <div className="text-[10px] text-slate-500 font-mono mt-0.5">{codice}</div>
-        <div
-          className={`mt-2 inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
-            modalita === 'SALVAGENTE'
-              ? 'bg-amber-900/40 text-amber-400'
-              : modalita === 'ADMIN_SPAZIO'
-                ? 'bg-blue-900/40 text-blue-400'
-                : 'bg-emerald-900/40 text-emerald-400'
-          }`}
-        >
-          {etichettaModalita}
-        </div>
-      </div>
-
-      <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-        {vociVisibili.map((voce) => {
-          const href = voce.id ? `${base}/${voce.id}` : base;
-          const attivo = voce.id === 'scenari' ? pathname.startsWith(href) : pathname === href;
-          const Icon = voce.icon;
-          const soloLettura =
-            modalita === 'OPERATORE' && voce.modulo && permessi?.[voce.modulo] === 'LETTURA';
-
-          return (
-            <Link
-              key={voce.id || 'dashboard'}
-              href={href}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
-                attivo
-                  ? 'bg-blue-600 text-white'
-                  : voce.stato === 'presto'
-                    ? 'text-slate-600 hover:bg-slate-900/50'
-                    : 'text-slate-300 hover:bg-slate-900'
+    <>
+      {/* Verro del cassetto: chiude al tocco fuori dal menu, e solo sul telefono. */}
+      {aperto && (
+        <button
+          type="button"
+          aria-label="Chiudi il menu"
+          onClick={chiudi}
+          className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
+        />
+      )}
+      <aside
+        id="menu-spazio"
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-slate-800 bg-slate-950 text-slate-300 transition-transform md:static md:z-auto md:h-screen md:translate-x-0 print:hidden ${
+          aperto ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2 border-b border-slate-800 p-4">
+          <div className="min-w-0">
+            <Logo variante="icon" dimensione={26} className="mb-2" />
+            <div className="text-white font-black text-sm tracking-wider uppercase truncate">
+              {descrizione}
+            </div>
+            <div className="text-[10px] text-slate-500 font-mono mt-0.5">{codice}</div>
+            <div
+              className={`mt-2 inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                modalita === 'SALVAGENTE'
+                  ? 'bg-amber-900/40 text-amber-400'
+                  : modalita === 'ADMIN_SPAZIO'
+                    ? 'bg-blue-900/40 text-blue-400'
+                    : 'bg-emerald-900/40 text-emerald-400'
               }`}
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="flex-1 truncate">{voce.label}</span>
-              {voce.stato === 'presto' && (
-                <span className="text-[8px] uppercase tracking-wider text-slate-600">Presto</span>
-              )}
-              {voce.stato === 'parziale' && (
-                <span className="text-[8px] uppercase tracking-wider text-amber-500">Parziale</span>
-              )}
-              {soloLettura && (
-                <span className="text-[8px] uppercase tracking-wider text-slate-500">
-                  Sola lettura
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
-    </aside>
+              {etichettaModalita}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={chiudi}
+            aria-label="Chiudi il menu"
+            className="-mt-1 -mr-1 shrink-0 rounded p-1 text-slate-400 transition-colors hover:text-white md:hidden"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {vociVisibili.map((voce) => {
+            const href = voce.id ? `${base}/${voce.id}` : base;
+            const attivo = voce.id === 'scenari' ? pathname.startsWith(href) : pathname === href;
+            const Icon = voce.icon;
+            const soloLettura =
+              modalita === 'OPERATORE' && voce.modulo && permessi?.[voce.modulo] === 'LETTURA';
+
+            return (
+              <Link
+                key={voce.id || 'dashboard'}
+                href={href}
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold transition-colors ${
+                  attivo
+                    ? 'bg-blue-600 text-white'
+                    : voce.stato === 'presto'
+                      ? 'text-slate-600 hover:bg-slate-900/50'
+                      : 'text-slate-300 hover:bg-slate-900'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="flex-1 truncate">{voce.label}</span>
+                {voce.stato === 'presto' && (
+                  <span className="text-[8px] uppercase tracking-wider text-slate-600">Presto</span>
+                )}
+                {voce.stato === 'parziale' && (
+                  <span className="text-[8px] uppercase tracking-wider text-amber-500">
+                    Parziale
+                  </span>
+                )}
+                {soloLettura && (
+                  <span className="text-[8px] uppercase tracking-wider text-slate-500">
+                    Sola lettura
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+    </>
   );
 }

@@ -23,6 +23,7 @@
 // risultato. L'AI, se disponibile, ne scrive la lettura; non sposta numeri.
 
 import {
+  euro,
   type AnnoPiano,
   type EsitoPiano,
   type EsercizioStorico,
@@ -185,37 +186,161 @@ export function offertaDaPercentuale(dovuto: number, percentuale: number): numbe
 }
 
 /**
+ * L'offerta da cui parte il piano di rientro quando non ce n'è ancora uno
+ * (0.256.62). La base è la percentuale in uso — quella che il campo «Offerta
+ * ipotizzata» mostra, sul dovuto dell'ente — applicata al dovuto: è la cifra
+ * che l'operatore legge, e scrivere gli anni non deve riportarla al 100% del
+ * debito. Il resto dell'offerta resta quello della proposta; il debito
+ * accertato entra in gioco solo quando non c'è né percentuale né cifra offerta,
+ * così il piano non resta senza rate.
+ */
+export function offertaDiPartenza(
+  proposta: TotaleOfferto,
+  debito: number,
+  percentuale: number | null,
+  dovuto: number
+): TotaleOfferto {
+  const enteProposta = Math.max(0, proposta.ente);
+  const altri = Math.max(0, proposta.altri);
+  if (percentuale !== null && dovuto > 0)
+    return { ente: Math.max(0, offertaDaPercentuale(dovuto, percentuale)), altri };
+  if (enteProposta + altri > 0) return { ente: enteProposta, altri };
+  return { ente: Math.max(0, debito), altri: 0 };
+}
+
+/**
+ * Il piano di rientro che nasce dagli anni scritti nel lancio: unica soluzione
+ * a zero anni, rateale altrimenti, sull'offerta che gli si passa. Senza cifre
+ * offerte il piano resta senza totale e le rate vengono dalla proposta.
+ */
+export function pianoRientroDaAnni(
+  anni: number,
+  offerto: TotaleOfferto | null,
+  anticipoPct = 0
+): PianoRientro {
+  return {
+    modalita: anni === 0 ? 'UNICA' : 'RATEALE',
+    mesi: anni * 12,
+    anticipoPct,
+    ...(offerto && offerto.ente + offerto.altri > 0 ? { offerto } : {}),
+  };
+}
+
+export interface RateDelPiano {
+  /** Rate annue, ente e altri: quelle che la tabella del piano mostra. */
+  rate: RatePiano;
+  /** Totale che le rate restituiscono dentro l'orizzonte (€, al centesimo). */
+  totale: number;
+  /** Totale che il piano di rientro promette di restituire (€). */
+  promesso: number;
+  /** Quota pagata subito (€). */
+  anticipo: number;
+  /** Anni del piano su cui le rate sono distese. */
+  anni: number;
+  /** Mesi dell'ammortamento; 0 per l'unica soluzione. */
+  mesi: number;
+  /** Rata mensile dell'ammortamento (€); null per l'unica soluzione. */
+  rataMensile: number | null;
+  /** true se l'ammortamento esce dall'orizzonte: la tabella ne mostra una parte. */
+  oltreOrizzonte: boolean;
+}
+
+/**
  * Rate annue dal piano di rientro scelto, sul totale offerto a tutti i
  * creditori; ente e altri conservano la proporzione della proposta. La
  * quota in anticipo e l'unica soluzione cadono nel primo anno.
+ *
+ * Torna anche la rata mensile e la quota in anticipo che producono quelle
+ * rate (0.256.55): l'anteprima del lancio legge i numeri da qui, invece di
+ * dividere il debito per i mesi e raccontare una rata che la tabella non ha.
  */
 export function rateDaPianoRientro(
   offerto: TotaleOfferto,
   piano: PianoRientro,
   orizzonte: number
-): RatePiano {
+): RateDelPiano {
   const o = piano.offerto ?? offerto;
-  const totale = o.ente + o.altri;
-  const anni = new Array(orizzonte).fill(0);
-  if (totale > 0 && orizzonte > 0) {
-    const anticipo = (totale * Math.max(0, Math.min(100, piano.anticipoPct))) / 100;
-    const resto = totale - anticipo;
+  const promesso = Math.max(0, o.ente + o.altri);
+  const n = Math.max(0, Math.round(orizzonte));
+  const anni: number[] = new Array(n).fill(0);
+  let anticipo = 0;
+  let mesi = 0;
+  let rataMensile: number | null = null;
+  if (promesso > 0 && n > 0) {
+    anticipo = (promesso * Math.max(0, Math.min(100, piano.anticipoPct))) / 100;
+    const resto = promesso - anticipo;
     anni[0] += anticipo;
     if (piano.modalita === 'UNICA' || piano.mesi <= 1) anni[0] += resto;
     else {
-      const mesi = Math.round(piano.mesi);
+      mesi = Math.round(piano.mesi);
+      rataMensile = resto / mesi;
       for (let m = 0; m < mesi; m++) {
         const a = Math.floor(m / 12);
-        if (a < orizzonte) anni[a] += resto / mesi;
+        if (a < n) anni[a] += rataMensile;
       }
     }
   }
-  const quotaEnte = totale > 0 ? o.ente / totale : 0;
-  const r2 = (n: number) => Math.round(n * 100) / 100;
-  return {
+  const quotaEnte = promesso > 0 ? o.ente / promesso : 0;
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const rate: RatePiano = {
     ente: anni.map((v) => r2(v * quotaEnte)),
     altri: anni.map((v) => r2(v * (1 - quotaEnte))),
   };
+  const somma = (a: number[]) => a.reduce((x, y) => x + y, 0);
+  return {
+    rate,
+    totale: r2(somma(rate.ente) + somma(rate.altri)),
+    promesso: r2(promesso),
+    anticipo: r2(anticipo),
+    anni: n,
+    mesi,
+    rataMensile: rataMensile === null ? null : r2(rataMensile),
+    oltreOrizzonte: mesi > n * 12,
+  };
+}
+
+export interface AnteprimaRate {
+  /** La riga da mostrare sotto gli anni del lancio. */
+  testo: string;
+  /** I conti che non tornano tra il lancio e le rate del piano. */
+  avvisi: string[];
+}
+
+/**
+ * L'anteprima delle rate del lancio (0.256.55): quante rate e da quanto,
+ * lette dalle rate che il piano usa davvero — anticipo compreso — e non dal
+ * debito diviso per i mesi. Quando gli anni scritti, il debito o l'orizzonte
+ * non coincidono con quelle rate, lo dice invece di affiancare due cifre
+ * diverse.
+ */
+export function anteprimaRate(p: RateDelPiano, anniRientro: number, debito: number): AnteprimaRate {
+  const avvisi: string[] = [];
+  let testo: string;
+  if (p.rataMensile === null) {
+    testo = `Unica soluzione: ${euro(p.totale)} nel primo anno, su un piano di ${p.anni} anni.`;
+  } else {
+    testo =
+      `Restituzione di ${euro(p.totale)} in ${p.mesi} rate da ${euro(p.rataMensile)}` +
+      (p.anticipo > 0 ? `, con ${euro(p.anticipo)} in anticipo` : '') +
+      `, su un piano di ${p.anni} anni.`;
+    // I mesi che gli anni scritti nel campo producono: se il piano ammortizza
+    // in un altro numero di rate, la riga non può dire che sono le stesse.
+    const mesiScritti = anniRientro * 12;
+    if (mesiScritti !== p.mesi)
+      avvisi.push(
+        `Il piano ammortizza in ${p.mesi} mesi, non in ${mesiScritti}: gli anni scritti qui sopra non sono le rate della tabella.`
+      );
+  }
+  if (p.oltreOrizzonte)
+    avvisi.push(
+      `L’ammortamento esce dai ${p.anni} anni del piano: la tabella mostra ${euro(p.totale)} dei ${euro(p.promesso)} del piano di rientro.`
+    );
+  const fuori = debito - p.totale;
+  if (!p.oltreOrizzonte && fuori > 0.5)
+    avvisi.push(
+      `Le rate restituiscono ${euro(p.totale)} dei ${euro(debito)} dovuti: ${euro(fuori)} resta fuori dal piano di rientro.`
+    );
+  return { testo, avvisi };
 }
 
 export interface ConflittoOrizzonte {

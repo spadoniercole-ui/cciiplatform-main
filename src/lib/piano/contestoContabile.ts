@@ -92,6 +92,27 @@ export function lancioPianoValido(
   return { procedura, percentualeOfferta, prudenza, anniRientro };
 }
 
+/**
+ * Gli anni di restituzione chiesti nel lancio sono stati ridotti all'orizzonte
+ * del piano: la frase da mostrare a chi ha scritto il numero (0.256.57).
+ *
+ * Il taglio lo fa `lancioPianoValido` e senza questo testo non lo direbbe a
+ * nessuno: il pannello ricaricava la variante e leggeva gli anni nuovi come se
+ * fossero quelli scritti. null nel caso normale — nessun anno chiesto, o anni
+ * già dentro l'orizzonte — e la frase è la stessa che l'elaborazione mette
+ * nella nota della variante quando è l'AI a superare l'orizzonte (0.256.42).
+ */
+export function avvisoAnniRidotti(chiesti: unknown, orizzonte: number): string | null {
+  if (chiesti === null || chiesti === undefined || chiesti === '') return null;
+  const n = Number(chiesti);
+  if (!Number.isFinite(n)) return null;
+  // Il taglio di `lancioPianoValido` è all'orizzonte: quando scatta, gli anni
+  // salvati sono quelli del piano, e la frase può citarli senza rileggerli.
+  const anni = Math.max(0, Math.round(n));
+  if (anni <= orizzonte) return null;
+  return `Gli anni di restituzione chiesti nel lancio (${anni}) superano l’orizzonte del piano di ${orizzonte} anni: il lancio è stato salvato con ${orizzonte} anni, gli stessi della tabella.`;
+}
+
 /** Il lancio salvato con una variante; null quando la variante non ne ha. */
 export function lancioDaSalvato(input: unknown): LancioPiano | null {
   if (!input || typeof input !== 'object') return null;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   LANCIO_PREDEFINITO,
+  avvisoAnniRidotti,
   lancioDaSalvato,
   lancioPianoValido,
   testoAnniRientro,
@@ -142,6 +143,19 @@ describe('lancioPianoValido', () => {
     // una rata calcolata su anni che il piano non mostra.
     expect(lancioPianoValido({ anniRientro: 8 }, 5).anniRientro).toBe(5);
     expect(lancioPianoValido({ anniRientro: 3 }, 5).anniRientro).toBe(3);
+  });
+
+  it('gli anni tagliati all’orizzonte si dicono a chi li ha scritti', () => {
+    // Gli anni salvati sono quelli del piano: `lancioPianoValido` taglia all'orizzonte.
+    expect(lancioPianoValido({ anniRientro: 8 }, 5).anniRientro).toBe(5);
+    expect(avvisoAnniRidotti(8, 5)).toBe(
+      'Gli anni di restituzione chiesti nel lancio (8) superano l’orizzonte del piano di 5 anni: il lancio è stato salvato con 5 anni, gli stessi della tabella.'
+    );
+    // Dentro l'orizzonte non c'è niente da dire, e un lancio senza anni nemmeno.
+    expect(avvisoAnniRidotti(3, 5)).toBeNull();
+    expect(avvisoAnniRidotti(null, 5)).toBeNull();
+    expect(avvisoAnniRidotti(0, 5)).toBeNull();
+    expect(avvisoAnniRidotti('', 5)).toBeNull();
   });
 
   it('null quando la variante non ha un lancio salvato', () => {
