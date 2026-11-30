@@ -26,6 +26,31 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.64 — 2026-11-30
+
+IL BACKUP COMPLETO ESCE DALLA RISPOSTA DELLA SERVER ACTION: ORA ARRIVA IN STREAMING.
+
+- **Che cosa succedeva.** Premuto «Genera e scarica backup» su un database reale, la
+  funzione faceva tutto il lavoro e poi la risposta veniva rifiutata: la piattaforma
+  di hosting taglia i corpi di risposta sopra 4,5 MB, e la Server Action ci metteva
+  dentro il file intero (in base64, circa un terzo in più). Nei log non restava
+  nulla e a schermo compariva soltanto «An unexpected response was received from
+  the server»: la stessa firma dei guasti del ripristino raccontati nelle voci
+  0.109.x, ma sul lato opposto — allora era il corpo della RICHIESTA, ora quello
+  della RISPOSTA.
+- **Perché in locale non si vedeva.** Il tetto è dell'infrastruttura, non del
+  codice: la demo, con 166 tabelle e 325 KB di file, scaricava il backup senza
+  problemi. Su un database vero il file supera la soglia e non arriva mai.
+- **Nuova rotta `/api/backup-database`, in streaming.** Genera il backup e lo
+  restituisce come flusso: le risposte in streaming non hanno quel limite. La
+  sessione Superadmin è verificata in testa (401/403 prima di fare qualsiasi cosa),
+  la passphrase viaggia nel corpo della richiesta e mai nella query string, e i
+  conteggi con l'esito del controllo d'integrità tornano in un'intestazione
+  (`X-Backup-Esito`), così il file non viene letto due volte.
+- **Un solo generatore.** La generazione ora sta in `src/lib/backup/completo.ts` e
+  la usano sia la rotta sia la Server Action, che resta per il backup di sicurezza
+  del ripristino: nessuna logica duplicata da tenere allineata.
+
 ## 0.256.63 — 2026-11-29
 
 ANCHE LA CONSOLE DEL SUPERADMIN SOTTO I 640 PX DIVENTA UN CASSETTO.

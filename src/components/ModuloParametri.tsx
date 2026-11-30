@@ -14,7 +14,7 @@ import { inviaFrammentoBackupAction } from '@/app/actions/frammentiBackup';
 import { toast } from 'sonner';
 import { generaDumpDatiAction } from '@/app/actions/dumpDati';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
-import { generaBackupCompletoAction, type RisultatoBackup } from '@/app/actions/backupDatabase';
+import type { RisultatoBackup } from '@/app/actions/backupDatabase';
 import {
   provaRipristinoAction,
   ripristinaDatabaseAction,
@@ -75,43 +75,87 @@ export function ModuloParametri() {
     }
   };
 
+  // Il backup arriva da una ROTTA in streaming, non dal valore di una Server
+  // Action (0.256.64). La piattaforma di hosting rifiuta i corpi di risposta
+  // oltre i 4,5 MB: la action faceva tutto il lavoro, la risposta veniva
+  // scartata senza traccia nei log, e a schermo restava soltanto «An
+  // unexpected response was received from the server». Le risposte in
+  // streaming non hanno quel tetto.
   const handleBackup = async () => {
     if (passphraseBackup !== passphraseConferma) return;
     setBackupInCorso(true);
     setEsitoBackup(null);
     try {
-      const r = await generaBackupCompletoAction(passphraseBackup || undefined);
-      setEsitoBackup(r);
-      if (r.success && r.contenuto && r.nomeFile) {
-        // Scaricamento sul PC di chi sta operando: e' l'unico "locale" che
-        // esista nell'edizione cloud, dove il filesystem del server e'
-        // effimero. Nel portable il file viene ANCHE scritto su disco, e il
-        // percorso torna in `percorsoLocale`.
-        // Il file cifrato viene salvato come TESTO base64, non come byte
-        // grezzi.
-        //
-        // Prima veniva decodificato con atob() e scritto in binario; al
-        // ripristino il file veniva riletto con f.text(), cioè decodificato
-        // come UTF-8. I due passaggi non sono l'inverso l'uno dell'altro:
-        // ogni byte non valido in UTF-8 diventa un carattere di
-        // sostituzione, e il contenuto torna indietro irrecuperabile —
-        // misurato: metà dei byte perduti. Il server riceveva rumore e non
-        // riconosceva più il file come un backup.
-        //
-        // Tenendolo in base64 il giro si chiude: quel che si scarica è
-        // esattamente quel che si ricarica.
-        const blob = new Blob([r.contenuto], {
-          type: r.cifrato ? 'text/plain' : 'application/sql',
+      const risposta = await fetch('/api/backup-database', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passphrase: passphraseBackup || undefined }),
+      });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setEsitoBackup({
+          success: false,
+          error: dati?.error ?? `Backup non riuscito (risposta ${risposta.status}).`,
         });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = r.nomeFile;
-        a.click();
-        URL.revokeObjectURL(url);
-        setPassphraseBackup('');
-        setPassphraseConferma('');
+        return;
       }
+
+      // I conteggi e l'esito del controllo d'integrità viaggiano in
+      // un'intestazione: il corpo è il file, e non va letto due volte.
+      let dati: Partial<RisultatoBackup> = {};
+      const grezzo = risposta.headers.get('x-backup-esito');
+      if (grezzo) {
+        try {
+          dati = JSON.parse(decodeURIComponent(grezzo)) as Partial<RisultatoBackup>;
+        } catch {
+          dati = {};
+        }
+      }
+      const nomeDaIntestazione = /filename="([^"]+)"/.exec(
+        risposta.headers.get('content-disposition') ?? ''
+      )?.[1];
+      const contenuto = await risposta.text();
+      const cifrato = dati.cifrato ?? false;
+      const nomeFile = dati.nomeFile ?? nomeDaIntestazione ?? 'ccii-backup.sql';
+      // Scaricamento sul PC di chi sta operando: e' l'unico "locale" che
+      // esista nell'edizione cloud, dove il filesystem del server e'
+      // effimero. Nel portable il file viene ANCHE scritto su disco, e il
+      // percorso torna in `percorsoLocale`.
+      // Il file cifrato viene salvato come TESTO base64, non come byte
+      // grezzi.
+      //
+      // Prima veniva decodificato con atob() e scritto in binario; al
+      // ripristino il file veniva riletto con f.text(), cioè decodificato
+      // come UTF-8. I due passaggi non sono l'inverso l'uno dell'altro:
+      // ogni byte non valido in UTF-8 diventa un carattere di
+      // sostituzione, e il contenuto torna indietro irrecuperabile —
+      // misurato: metà dei byte perduti. Il server riceveva rumore e non
+      // riconosceva più il file come un backup.
+      //
+      // Tenendolo in base64 il giro si chiude: quel che si scarica è
+      // esattamente quel che si ricarica.
+      const blob = new Blob([contenuto], {
+        type: cifrato ? 'text/plain' : 'application/sql',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nomeFile;
+      a.click();
+      URL.revokeObjectURL(url);
+      setEsitoBackup({
+        success: true,
+        cifrato,
+        nomeFile,
+        schemi: dati.schemi,
+        tabelle: dati.tabelle,
+        righe: dati.righe,
+        byte: dati.byte ?? blob.size,
+        integrita: dati.integrita,
+        percorsoLocale: dati.percorsoLocale ?? undefined,
+      });
+      setPassphraseBackup('');
+      setPassphraseConferma('');
     } catch (e) {
       setEsitoBackup({ success: false, error: String(e) });
     } finally {
