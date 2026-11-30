@@ -13,7 +13,7 @@ import React, { useState } from 'react';
 import { inviaFrammentoBackupAction } from '@/app/actions/frammentiBackup';
 import { toast } from 'sonner';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
-import type { RisultatoBackup } from '@/app/actions/backupDatabase';
+import type { EsitoBackupInPagina } from '@/lib/backup/formato';
 import {
   provaRipristinoAction,
   ripristinaDatabaseAction,
@@ -30,7 +30,7 @@ export function ModuloParametri() {
   const [backupInCorso, setBackupInCorso] = useState(false);
   const [passphraseBackup, setPassphraseBackup] = useState('');
   const [passphraseConferma, setPassphraseConferma] = useState('');
-  const [esitoBackup, setEsitoBackup] = useState<RisultatoBackup | null>(null);
+  const [esitoBackup, setEsitoBackup] = useState<EsitoBackupInPagina | null>(null);
   // Ripristino. `provaOk` è la guardia: il pulsante definitivo resta spento
   // finché il file non ha superato l'esecuzione su un database temporaneo.
   const [fileRipristino, setFileRipristino] = useState<{
@@ -47,6 +47,16 @@ export function ModuloParametri() {
   const [ripristinoInCorso, setRipristinoInCorso] = useState(false);
   const [confermaRipristino, setConfermaRipristino] = useState('');
   const [esitoRipristino, setEsitoRipristino] = useState<RisultatoRipristino | null>(null);
+  // Stato salvato prima del ripristino: non arriva più dentro la risposta
+  // della Server Action, si scarica dalla rotta. Il riferimento resta qui
+  // finché la pagina è aperta, così un download interrotto si può ripetere.
+  const [backupSicurezza, setBackupSicurezza] = useState<{
+    nomeFile: string;
+    riferimento: string;
+    byte: number;
+  } | null>(null);
+  const [backupSicurezzaInCorso, setBackupSicurezzaInCorso] = useState(false);
+  const [erroreBackupSicurezza, setErroreBackupSicurezza] = useState<string | null>(null);
   const [azzeramentoInCorso, setAzzeramentoInCorso] = useState(false);
   const [confermaAzzeramento, setConfermaAzzeramento] = useState('');
 
@@ -139,11 +149,11 @@ export function ModuloParametri() {
 
       // I conteggi e l'esito del controllo d'integrità viaggiano in
       // un'intestazione: il corpo è il file, e non va letto due volte.
-      let dati: Partial<RisultatoBackup> = {};
+      let dati: Partial<EsitoBackupInPagina> = {};
       const grezzo = risposta.headers.get('x-backup-esito');
       if (grezzo) {
         try {
-          dati = JSON.parse(decodeURIComponent(grezzo)) as Partial<RisultatoBackup>;
+          dati = JSON.parse(decodeURIComponent(grezzo)) as Partial<EsitoBackupInPagina>;
         } catch {
           dati = {};
         }
@@ -200,13 +210,47 @@ export function ModuloParametri() {
     }
   };
 
-  const scaricaTesto = (nome: string, contenuto: string) => {
-    const url = URL.createObjectURL(new Blob([contenuto], { type: 'application/sql' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nome;
-    a.click();
-    URL.revokeObjectURL(url);
+  /**
+   * Scarica il backup di sicurezza del ripristino (0.256.66).
+   *
+   * Il file non torna più dentro la risposta della Server Action: è lo stato
+   * INTERO del database com'era un istante prima, quindi più grande del backup
+   * che ha sostituito e sempre oltre i 4,5 MB che l'hosting concede ai corpi
+   * di risposta. Il ripristino lo genera e lo deposita in uno storage privato,
+   * e da lì scende in streaming; la copia viene eliminata appena il download
+   * è completato.
+   *
+   * Il riferimento viaggia nel corpo della richiesta e non nella query string:
+   * vale come lasciapassare monouso, e un indirizzo finisce nei log.
+   */
+  const scaricaBackupSicurezza = async (b: { nomeFile: string; riferimento: string }) => {
+    setBackupSicurezzaInCorso(true);
+    setErroreBackupSicurezza(null);
+    try {
+      const risposta = await fetch('/api/backup-sicurezza', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rif: b.riferimento }),
+      });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreBackupSicurezza(
+          dati?.error ?? `Scaricamento non riuscito (risposta ${risposta.status}).`
+        );
+        return;
+      }
+      const file = await risposta.blob();
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = b.nomeFile;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErroreBackupSicurezza(String(e));
+    } finally {
+      setBackupSicurezzaInCorso(false);
+    }
   };
 
   // Il file viaggia come argomento di una Server Action, che ha un tetto di
@@ -353,7 +397,8 @@ export function ModuloParametri() {
       // è l'unica via di ritorno se il ripristino è andato storto, e in quel
       // momento nessuno ha la lucidità di ricordarsi di premere un pulsante.
       if (r.backupSicurezza) {
-        scaricaTesto(r.backupSicurezza.nomeFile, r.backupSicurezza.contenuto);
+        setBackupSicurezza(r.backupSicurezza);
+        await scaricaBackupSicurezza(r.backupSicurezza);
       }
       setConfermaRipristino('');
       setProvaOk(false);
@@ -641,13 +686,42 @@ export function ModuloParametri() {
               )}
               {esitoRipristino.fase === 'completato' && (
                 <p className="font-bold">
-                  Ripristino completato: {esitoRipristino.tabelleRipristinate} tabelle. La sessione
-                  corrente non è più valida — occorre rientrare.
+                  Ripristino completato: {esitoRipristino.tabelleRipristinate} tabelle.{' '}
+                  {/* La tabella `sessioni` è quella del backup: se la sessione c'era già
+                      dentro si continua a lavorare, se il backup è vecchio occorre
+                      rientrare. Lo dice il server dopo averlo verificato, e questo
+                      messaggio non deve mandare a rifare il login chi non deve. */}
+                  {esitoRipristino.sessioneValida
+                    ? 'La sessione corrente è ancora valida: si può continuare a lavorare.'
+                    : 'La sessione corrente non è più valida — occorre rientrare.'}
                 </p>
               )}
               {esitoRipristino.problemi?.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
+              {backupSicurezza && !erroreBackupSicurezza && (
+                <p className="text-gray-700">
+                  Stato precedente salvato: {backupSicurezza.nomeFile} (
+                  {Math.round(backupSicurezza.byte / 1024).toLocaleString('it-IT')} KB).
+                </p>
+              )}
+              {backupSicurezza && erroreBackupSicurezza && (
+                <div className="space-y-1">
+                  <p className="font-bold text-red-700">
+                    Il backup dello stato precedente NON è stato scaricato: {erroreBackupSicurezza}
+                  </p>
+                  <p>
+                    La copia è ancora sul server: riprova adesso, finché la pagina resta aperta.
+                  </p>
+                  <button
+                    onClick={() => void scaricaBackupSicurezza(backupSicurezza)}
+                    disabled={backupSicurezzaInCorso}
+                    className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                  >
+                    {backupSicurezzaInCorso ? 'Download in corso...' : 'Riprova il download'}
+                  </button>
+                </div>
+              )}
               {!esitoRipristino.databaseIntatto && !esitoRipristino.success && (
                 <p className="font-bold">
                   Il database NON è integro. Conservare il file scaricato automaticamente qui

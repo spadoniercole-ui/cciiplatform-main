@@ -86,6 +86,28 @@ function serializzaSenzaTipo(valore: unknown): string {
   return `'${String(valore).replace(/'/g, "''")}'`;
 }
 
+/**
+ * Esito del download di un backup, per l'interfaccia.
+ *
+ * Vive qui, in un modulo puro, perché lo usano due mondi che non possono
+ * importarsi a vicenda senza strascichi: la route che consegna il file
+ * (server) e il componente che mostra i conteggi (browser).
+ */
+export interface EsitoBackupInPagina {
+  success: boolean;
+  cifrato?: boolean;
+  nomeFile?: string;
+  schemi?: number;
+  tabelle?: number;
+  righe?: number;
+  byte?: number;
+  /** Esito del controllo d'integrità: un backup non verificato è una promessa. */
+  integrita?: EsitoIntegrita;
+  /** Percorso su disco, se è stato scritto anche lì (portable / server). */
+  percorsoLocale?: string;
+  error?: string;
+}
+
 /** Una tabella inventariata nel catalogo, con il suo conteggio righe. */
 export interface TabellaInventario {
   schema: string;

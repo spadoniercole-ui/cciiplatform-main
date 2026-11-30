@@ -38,17 +38,20 @@
 // NOSTRA transazione e la prova a vuoto diventerebbe una cancellazione vera.
 // ---------------------------------------------------------------------------
 
+import { cookies } from 'next/headers';
 import { pool } from '@/lib/db';
 import { decifra } from '@/lib/portableCrypto';
+import { improntaToken } from '@/lib/improntaToken';
 import {
   leggiBackup,
   sembraCifrato,
   rimuoviTransazione,
   type IntestazioneBackup,
 } from '@/lib/backup/leggi';
-import { generaBackupCompletoAction } from '@/app/actions/backupDatabase';
+import { generaBackupCompleto } from '@/lib/backup/completo';
+import { salvaBackupSicurezza } from '@/lib/backup/sicurezza';
 import { assemblaFrammenti, eliminaFrammenti } from '@/lib/backup/frammentiServer';
-import { richiediSuperadmin } from '@/lib/autorizzazione';
+import { COOKIE_SESSIONE, richiediSuperadmin } from '@/lib/autorizzazione';
 import { dimenticaTabelleGarantite } from '@/db/provision';
 
 export interface RisultatoRipristino {
@@ -67,7 +70,24 @@ export interface RisultatoRipristino {
   problemi?: string[];
   tabelleRipristinate?: number;
   righeRipristinate?: number;
-  backupSicurezza?: { nomeFile: string; contenuto: string; byte: number };
+  /**
+   * Stato salvato prima del ripristino. Il CONTENUTO non viaggia qui: la
+   * risposta di una Server Action viene scartata sopra 4,5 MB, e questo file
+   * è più grande del backup che sostituisce. Resta nello storage privato e
+   * scende da `/api/backup-sicurezza` (vedi `src/lib/backup/sicurezza.ts`).
+   */
+  backupSicurezza?: { nomeFile: string; riferimento: string; byte: number };
+  /**
+   * Dopo un ripristino COMPLETATO: la sessione di chi ha operato esiste ancora?
+   *
+   * Non si può dedurre dal fatto che il ripristino sia riuscito. La tabella
+   * `sessioni` viene sostituita da quella contenuta nel backup: se il backup è
+   * di pochi minuti prima la sessione c'è ancora e si continua a lavorare, se
+   * è di ieri la sessione non esiste più e occorre rientrare. Lo decide una
+   * lettura, non una supposizione — il messaggio a schermo è per l'utente, e
+   * mandarlo a rifare il login quando non serve è un errore come il contrario.
+   */
+  sessioneValida?: boolean;
   error?: string;
 }
 
@@ -152,6 +172,23 @@ async function istruzioniAzzeramento(client: Client): Promise<string[]> {
     ...schemi.rows.map((s) => `DROP SCHEMA IF EXISTS "${String(s.nspname)}" CASCADE`),
     ...tabelle.rows.map((t) => `DROP TABLE IF EXISTS "public"."${String(t.tablename)}" CASCADE`),
   ];
+}
+
+/** Dopo il ripristino: la sessione che sta chiamando è ancora nel database? */
+async function sessioneSopravvissuta(): Promise<boolean> {
+  try {
+    const token = (await cookies()).get(COOKIE_SESSIONE)?.value;
+    if (!token) return false;
+    const r = await pool.query('SELECT 1 FROM sessioni WHERE token = $1 AND expires_at > now()', [
+      improntaToken(token),
+    ]);
+    return r.rows.length > 0;
+  } catch (error: unknown) {
+    // Tabella assente (backup vecchio, senza `sessioni`) o lettura fallita: si
+    // assume il caso prudente, cioè che occorra rientrare.
+    console.error('[ripristino] verifica della sessione non riuscita:', error);
+    return false;
+  }
 }
 
 async function contaTabelle(client: Client): Promise<number> {
@@ -301,16 +338,18 @@ export async function ripristinaDatabaseAction(
   // Backup di sicurezza dello stato corrente. In chiaro di proposito:
   // chiedere una seconda passphrase in un momento di emergenza è un modo per
   // perdere anche quella.
+  //
+  // Il generatore è lo stesso di `/api/backup-database`, chiamato QUI dentro
+  // il server: questo file deve esistere prima che si cancelli qualcosa, e non
+  // può dipendere dal fatto che il browser abbia scaricato qualcos'altro. Il
+  // contenuto però non torna nella risposta (0.256.66): viene depositato
+  // nello storage privato e il browser lo scarica dalla rotta in streaming.
   let backupSicurezza: RisultatoRipristino['backupSicurezza'];
   try {
-    const b = await generaBackupCompletoAction();
-    if (b.success && b.contenuto && b.nomeFile) {
-      backupSicurezza = {
-        nomeFile: b.nomeFile.replace('.sql', '-PRIMA-DEL-RIPRISTINO.sql'),
-        contenuto: b.contenuto,
-        byte: b.byte ?? 0,
-      };
-    }
+    const b = await generaBackupCompleto();
+    const nomeFile = b.nomeFile.replace('.sql', '-PRIMA-DEL-RIPRISTINO.sql');
+    const riferimento = await salvaBackupSicurezza(nomeFile, b.contenuto);
+    backupSicurezza = { nomeFile, riferimento, byte: b.byte };
   } catch (e) {
     console.error('[ripristino] backup di sicurezza non riuscito:', e);
   }
@@ -379,6 +418,7 @@ export async function ripristinaDatabaseAction(
         tabelleRipristinate: tabelle,
         righeRipristinate: prova.intestazione?.righe ?? undefined,
         backupSicurezza,
+        sessioneValida: await sessioneSopravvissuta(),
       };
     } catch (error: unknown) {
       await client.query('ROLLBACK');

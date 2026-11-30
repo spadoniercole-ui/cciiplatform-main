@@ -26,6 +26,81 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.68 — 2026-11-30
+
+LE COPIE DEL BACKUP DI SICUREZZA NON SCARICATE SI CANCELLANO DA SOLE.
+
+- **Che cosa restava.** Il backup di sicurezza di un ripristino viene depositato nello storage
+  privato e cancellato appena il download arriva in fondo. Se il download si interrompeva o la
+  pagina veniva chiusa, la copia restava lì per sempre: un file con dentro hash delle password,
+  segreti TOTP e sessioni, senza scadenza e senza nessuno che se ne ricordasse.
+- **Che cosa succede adesso.** Prima di scrivere una copia nuova si fa pulizia: le copie più
+  vecchie di **24 ore** vengono eliminate. La pulizia vive dove nasce il file
+  (`salvaBackupSicurezza`), quindi non serve un lavoro pianificato a parte e non può essere
+  dimenticata: ogni ripristino la esegue. Ventiquattro ore sono il compromesso fra due esigenze —
+  chi ha appena ripristinato deve poter riprovare il download, e un file con le credenziali non
+  deve restare in giro per settimane.
+- **Non blocca il ripristino.** Se lo storage non risponde, si scrive nei log e si procede: il
+  backup che si sta generando in quel momento conta più della pulizia. `blobStore` ha imparato a
+  elencare i file (`list`), che è la parte che mancava; in locale l'elenco si fa sul disco, nel
+  cloud sullo storage.
+- Il criterio di scadenza sta in una funzione pura (`copieScadute`) con i suoi test: è l'unica
+  cosa che decide se un file con credenziali sparisce.
+
+## 0.256.67 — 2026-11-30
+
+IL MESSAGGIO DOPO IL RIPRISTINO DICE IL VERO SULLA SESSIONE, PERCHÉ LA CONTROLLA.
+
+- **Che cosa diceva.** «La sessione corrente non è più valida — occorre rientrare» era una
+  supposizione scritta dentro il messaggio, non una verifica. Il ripristino sostituisce la
+  tabella `sessioni` con quella contenuta nel backup: se il backup è di pochi minuti prima, la
+  sessione di chi opera c'è ancora e si continua a lavorare — provato: dopo il ripristino la
+  rotta del dump rispondeva 200 con lo stesso cookie — mentre con un backup vecchio la sessione
+  non esiste più e il login serve davvero.
+- **La rotta non può chiedere la sessione.** Verificando il messaggio è emerso il rovescio della
+  medaglia della 0.256.66: se il backup ripristinato è vecchio, dopo il ripristino la sessione
+  non c'è più (è quella del backup), e la rotta del backup di sicurezza — protetta dalla
+  sessione — rispondeva 401 proprio nel caso in cui il file conta di più, lasciando la copia
+  bloccata nello storage. Al posto della sessione c'è ora un riferimento monouso: un UUID di
+  128 bit nel nome del file, che vive solo nella memoria del browser che ha eseguito il
+  ripristino, viaggia nel corpo della richiesta (non nella query string, che finisce nei log) e
+  vale una volta sola, perché la copia è eliminata appena il flusso è arrivato in fondo.
+- **Che cosa dice adesso.** Dopo il COMMIT il server cerca il token della sessione corrente nella
+  tabella appena ripristinata e riporta l'esito (`sessioneValida`) insieme al resto del
+  risultato. La pagina scrive «si può continuare a lavorare» oppure «occorre rientrare» in base a
+  quella lettura, non a un'ipotesi. Se la verifica non è possibile — tabella assente in un backup
+  vecchio, o lettura fallita — vale il caso prudente: occorre rientrare.
+
+## 0.256.66 — 2026-11-30
+
+IL BACKUP DI SICUREZZA DEL RIPRISTINO NON TORNA PIÙ NELLA RISPOSTA: SCENDE DALLA ROTTA.
+
+- **Che cosa succedeva.** Prima di cancellare qualunque cosa, il ripristino salva lo stato
+  corrente e lo restituiva dentro il valore di ritorno della Server Action, perché l'interfaccia
+  lo scaricasse subito. È lo stato INTERO del database: più grande del backup che sta per
+  sostituirlo, quindi sempre oltre i 4,5 MB che la piattaforma di hosting concede ai corpi di
+  risposta. Su un database vero il ripristino andava a termine e con lui andava perduta l'unica
+  via di ritorno — a schermo, ancora una volta, «An unexpected response was received from the
+  server».
+- **Che cosa succede adesso.** Il ripristino genera il backup chiamando direttamente
+  `generaBackupCompleto()`, dentro il server, come prima: l'ordine resta quello che rende
+  reversibile un errore — prima il salvataggio, poi la cancellazione, e senza salvataggio non si
+  cancella nulla. Il contenuto però non torna nella risposta: viene depositato in uno storage
+  privato (Vercel Blob, o la cartella dei blob nel portable e nell'edizione server) con un token
+  casuale nel nome, e scende da `GET /api/backup-sicurezza` in streaming, con guardia
+  Superadmin. La copia è eliminata appena il flusso arriva in fondo.
+- **Se il download si interrompe** la copia resta sul server e la pagina lo dice, con un
+  pulsante «Riprova il download»: il riferimento vive nello stato del componente, e finché la
+  pagina è aperta la via di ritorno è recuperabile. Chiusa la pagina senza scaricarlo, il file
+  resta nello storage privato finché non lo si elimina da lì.
+- **La Server Action del backup sparisce.** `generaBackupCompletoAction` non aveva altri
+  chiamanti — era rimasta solo per il ripristino. Toglierla significa che nel progetto non
+  esiste più alcun endpoint che restituisca un backup intero nel corpo di una risposta. Il tipo
+  dell'esito mostrato in pagina (`EsitoBackupInPagina`) vive ora in `src/lib/backup/formato.ts`,
+  che è un modulo puro.
+- **Stessa via delle altre due.** Le tre consegne del pannello — backup completo, dump dati,
+  backup di sicurezza — passano ora tutte da una rotta che risponde in streaming.
+
 ## 0.256.65 — 2026-11-30
 
 ANCHE IL DUMP DEI DATI ESCE DALLA SERVER ACTION: ROTTA IN STREAMING, STESSO TETTO EVITATO.

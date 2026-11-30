@@ -4,9 +4,9 @@
 // correnti delle sequenze.
 //
 // Vive qui, fuori da 'use server', perché ha DUE chiamanti: la rotta
-// `/api/backup-database` (che consegna il file in streaming) e la Server
-// Action `generaBackupCompletoAction`, che resta per il backup di sicurezza
-// del ripristino. Un solo generatore: due copie divergerebbero.
+// `/api/backup-database` (che consegna il file in streaming) e il ripristino,
+// che lo esegue DENTRO il server per salvarsi lo stato corrente prima di
+// cancellarlo. Un solo generatore: due copie divergerebbero.
 //
 // PERCHÉ NON pg_dump — su Vercel non è installabile alcun binario a runtime.
 // Lo schema viene quindi ricostruito dal catalogo di Postgres, ma NON "a

@@ -6,7 +6,7 @@
 // codice (put/get/del), così i punti che le usano non cambiano logica. Come
 // nel cloud, i file caricati vengono comunque eliminati dopo l'elaborazione:
 // questa è solo la loro sede temporanea.
-import { put as vput, get as vget, del as vdel } from '@vercel/blob';
+import { put as vput, get as vget, del as vdel, list as vlist } from '@vercel/blob';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -55,6 +55,55 @@ export async function get(url: string, opts?: any): Promise<any> {
   if (!fs.existsSync(p)) return { statusCode: 404, stream: null };
   const buf = fs.readFileSync(p);
   return { statusCode: 200, stream: new Blob([new Uint8Array(buf)]).stream() };
+}
+
+/** Un file trovato nello storage, con il momento in cui è stato scritto. */
+export interface VoceArchivio {
+  url: string;
+  pathname: string;
+  uploadedAt: Date;
+}
+
+/**
+ * Elenca i file che cominciano per un prefisso.
+ *
+ * Serve alla pulizia delle copie dimenticate (vedi
+ * `src/lib/backup/sicurezza.ts`): senza un elenco, un file scritto e mai
+ * scaricato resterebbe lì per sempre. La paginazione è quella dello storage:
+ * `cursore` vale `undefined` quando non c'è altro da leggere.
+ *
+ * In locale le cartelle vengono appiattite nel nome (`backup-sicurezza/<x>`
+ * diventa `…__backup-sicurezza_<x>`): il prefisso si cerca in quella forma,
+ * ed è il motivo per cui non basta un `startsWith` sul nome del file.
+ */
+export async function list(
+  prefix: string,
+  opts?: { limit?: number; cursor?: string }
+): Promise<{ voci: VoceArchivio[]; cursore?: string }> {
+  const limite = opts?.limit ?? 100;
+  if (!LOCALE) {
+    const r = await vlist({ prefix, limit: limite, cursor: opts?.cursor });
+    return {
+      voci: (r.blobs ?? []).map((b: any) => ({
+        url: b.url,
+        pathname: b.pathname,
+        uploadedAt: new Date(b.uploadedAt),
+      })),
+      cursore: r.hasMore ? r.cursor : undefined,
+    };
+  }
+  const cartella = cartellaBlob();
+  const cercato = prefix.replace(/\//g, '_');
+  const voci = fs
+    .readdirSync(cartella)
+    .filter((n) => n.includes(cercato))
+    .slice(0, limite)
+    .map((n) => ({
+      url: PREFISSO + n,
+      pathname: n,
+      uploadedAt: fs.statSync(path.join(cartella, n)).mtime,
+    }));
+  return { voci };
 }
 
 export async function del(url: string | string[]): Promise<any> {
