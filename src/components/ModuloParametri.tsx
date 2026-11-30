@@ -20,6 +20,22 @@ import {
   type RisultatoRipristino,
 } from '@/app/actions/ripristinaDatabase';
 
+/**
+ * Fa scaricare un file già in memoria.
+ *
+ * La revoca dell'indirizzo temporaneo è differita di proposito: farla subito
+ * dopo il click è una corsa con l'avvio del salvataggio, e su un file grande
+ * — il backup di un database vero — il browser può restare senza niente.
+ */
+function scaricaBlob(blob: Blob, nomeFile: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomeFile;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function ModuloParametri() {
   const [dumpInCorso, setDumpInCorso] = useState(false);
   // Esito del dump scritto IN PAGINA e non in un toast: nel progetto non è
@@ -103,12 +119,7 @@ export function ModuloParametri() {
 
       // `blob()` legge il flusso senza costruire una stringa unica del dump.
       const blob = await risposta.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nomeFile;
-      a.click();
-      URL.revokeObjectURL(url);
+      scaricaBlob(blob, nomeFile);
       setEsitoDump({
         testo: `Dump scaricato: ${dati.tabelle ?? '?'} tabelle, ${(dati.righe ?? 0).toLocaleString(
           'it-IT'
@@ -184,12 +195,7 @@ export function ModuloParametri() {
       const blob = new Blob([contenuto], {
         type: cifrato ? 'text/plain' : 'application/sql',
       });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nomeFile;
-      a.click();
-      URL.revokeObjectURL(url);
+      scaricaBlob(blob, nomeFile);
       setEsitoBackup({
         success: true,
         cifrato,
@@ -239,13 +245,7 @@ export function ModuloParametri() {
         );
         return;
       }
-      const file = await risposta.blob();
-      const url = URL.createObjectURL(file);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = b.nomeFile;
-      a.click();
-      URL.revokeObjectURL(url);
+      scaricaBlob(await risposta.blob(), b.nomeFile);
     } catch (e) {
       setErroreBackupSicurezza(String(e));
     } finally {

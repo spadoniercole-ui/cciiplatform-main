@@ -38,9 +38,6 @@ const CARTELLA = 'backup-sicurezza/';
  */
 export const ORE_SCADENZA = 24;
 
-/** Oltre questo numero di pagine ci si ferma: la pulizia non deve bloccare nulla. */
-const PAGINE_MASSIME = 5;
-
 /** Forma di un riferimento creato da `salvaBackupSicurezza`, e nient'altro. */
 const TOKEN_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 // Lo storage locale appiattisce le cartelle in `backup-sicurezza_<…>` (vedi
@@ -67,15 +64,12 @@ export function copieScadute(
  * importante della pulizia.
  */
 export async function eliminaCopieScadute(ora: number = Date.now()): Promise<number> {
-  const daEliminare: VoceArchivio[] = [];
+  // Una pagina sola: qui le copie sono una per ripristino, non un archivio.
+  // Se restassero più numerose di quante ne stanno in una pagina, la pulizia
+  // successiva riparte dopo aver tolto le prime e arriva anche alle altre.
+  let daEliminare: VoceArchivio[];
   try {
-    let cursore: string | undefined;
-    for (let pagina = 0; pagina < PAGINE_MASSIME; pagina++) {
-      const r = await list(CARTELLA, { limit: 100, cursor: cursore });
-      daEliminare.push(...copieScadute(r.voci, ora));
-      if (!r.cursore) break;
-      cursore = r.cursore;
-    }
+    daEliminare = copieScadute((await list(CARTELLA, { limit: 100 })).voci, ora);
   } catch (e) {
     console.error('[backup-sicurezza] elenco delle copie non riuscito:', e);
     return 0;
@@ -125,8 +119,8 @@ export function nomeFileDelRiferimento(riferimento: string): string | null {
   } catch {
     return null;
   }
-  if (decodificato.includes('..')) return null;
-  // Tutto ciò che segue il token casuale è il nome originale del file.
+  // Tutto ciò che segue il token casuale è il nome originale del file. La
+  // forma ammessa non contiene separatori, quindi non serve cercare «..».
   return RIFERIMENTO_AMMESSO.exec(decodificato)?.[1] ?? null;
 }
 
@@ -144,7 +138,8 @@ export async function apriBackupSicurezza(
 
 /** Elimina la copia dopo la consegna. Non deve mai bloccare il flusso. */
 export async function eliminaBackupSicurezza(riferimento: string): Promise<void> {
-  if (!nomeFileDelRiferimento(riferimento)) return;
+  // Arriva sempre un riferimento già aperto da `apriBackupSicurezza`: non si
+  // ripete la validazione, si evita soltanto che un errore risalga.
   try {
     await del(riferimento);
   } catch (e) {

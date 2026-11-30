@@ -37,13 +37,9 @@ export const runtime = 'nodejs';
 export const maxDuration = 300;
 
 export async function POST(request: Request): Promise<Response> {
-  let riferimento = '';
-  try {
-    const corpo = (await request.json()) as { rif?: unknown } | null;
-    if (corpo && typeof corpo.rif === 'string') riferimento = corpo.rif;
-  } catch {
-    // Corpo assente o non JSON: si risponde come per un riferimento mancante.
-  }
+  // Corpo assente o non JSON: si risponde come per un riferimento mancante.
+  const corpo = (await request.json().catch(() => null)) as { rif?: unknown } | null;
+  const riferimento = typeof corpo?.rif === 'string' ? corpo.rif : '';
   if (!riferimento) {
     return NextResponse.json({ error: 'Riferimento del backup mancante.' }, { status: 400 });
   }

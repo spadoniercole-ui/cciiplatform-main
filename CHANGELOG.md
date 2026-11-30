@@ -26,6 +26,31 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.69 — 2026-11-30
+
+RILETTURA DELLA CONSEGNA DEL BACKUP DI SICUREZZA: MENO CODICE, STESSO COMPORTAMENTO.
+
+- **Pulizia più semplice.** Le copie scadute si elencano con una sola chiamata allo storage. Il
+  tetto di cinque pagine difendeva da un caso che non esiste — le copie sono una per ripristino,
+  non un archivio — e la seconda pagina non arrivava mai in locale, dove `list` non pagina. Se le
+  copie fossero più di cento, la pulizia successiva riparte dopo aver tolto le prime e arriva
+  anche alle altre.
+- **Controlli non più ripetuti.** Il riferimento si valida una volta, dove si apre: non si ripete
+  prima di eliminare la copia, e non si cerca più «..» in una forma che non può contenere
+  separatori. La validazione resta: è ciò che impedisce alla rotta di consegnare un file
+  qualsiasi dello storage privato al posto del backup.
+- **Il pulsante «Riprova il download» resta**, contro l'ipotesi di toglierlo. Copre un caso
+  stretto ma reale — il download che si ferma per un errore dello storage mentre la copia è
+  ancora là — ed è l'unico consumatore del margine di 24 ore: senza il pulsante quel margine non
+  servirebbe a nessuno.
+- **Un solo scaricamento, invece di tre copie dello stesso blocco.** Dump, backup e backup di
+  sicurezza costruivano l'elemento di scaricamento con le stesse quattro righe ripetute, che
+  revocavano l'indirizzo temporaneo subito dopo il click — una corsa con l'avvio del salvataggio
+  che su un file grande può lasciare il browser senza niente. Ora la funzione è una
+  (`scaricaBlob`) e la revoca è differita di trenta secondi.
+- **Riferimento mancante.** La lettura del corpo della rotta in un'espressione sola: corpo
+  assente, corpo non JSON e corpo senza `rif` finiscono tutti nello stesso 400 di prima.
+
 ## 0.256.68 — 2026-11-30
 
 LE COPIE DEL BACKUP DI SICUREZZA NON SCARICATE SI CANCELLANO DA SOLE.
