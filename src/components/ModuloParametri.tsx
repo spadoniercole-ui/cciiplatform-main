@@ -12,7 +12,6 @@
 import React, { useState } from 'react';
 import { inviaFrammentoBackupAction } from '@/app/actions/frammentiBackup';
 import { toast } from 'sonner';
-import { generaDumpDatiAction } from '@/app/actions/dumpDati';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
 import type { RisultatoBackup } from '@/app/actions/backupDatabase';
 import {
@@ -23,6 +22,11 @@ import {
 
 export function ModuloParametri() {
   const [dumpInCorso, setDumpInCorso] = useState(false);
+  // Esito del dump scritto IN PAGINA e non in un toast: nel progetto non è
+  // montato alcun <Toaster />, quindi i toast non si vedono mai. Senza questa
+  // riga un dump rifiutato (sessione scaduta, errore del database) non
+  // direbbe nulla e il pulsante sembrerebbe non fare niente.
+  const [esitoDump, setEsitoDump] = useState<{ testo: string; errore?: boolean } | null>(null);
   const [backupInCorso, setBackupInCorso] = useState(false);
   const [passphraseBackup, setPassphraseBackup] = useState('');
   const [passphraseConferma, setPassphraseConferma] = useState('');
@@ -49,27 +53,60 @@ export function ModuloParametri() {
   const FRASE_CONFERMA = 'AZZERA TUTTO';
   const FRASE_RIPRISTINO = 'RIPRISTINA E SOVRASCRIVI';
 
+  // Il dump arriva da una ROTTA in streaming, non dal valore di una Server
+  // Action (0.256.65). Vale lo stesso motivo del backup qui sotto: il dump
+  // cresce con i dati e supera i 4,5 MB che la piattaforma di hosting concede
+  // ai corpi di risposta; oltre quella soglia la risposta viene scartata
+  // senza lasciare traccia nei log, e a schermo resta soltanto «An unexpected
+  // response was received from the server».
   const handleScaricaDump = async () => {
     setDumpInCorso(true);
+    setEsitoDump(null);
     try {
-      const risultato = await generaDumpDatiAction();
-      if (!risultato.success || !risultato.sql) {
-        toast.error(risultato.error || 'Impossibile generare il dump.');
+      const risposta = await fetch('/api/dump-dati', { method: 'POST' });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setEsitoDump({
+          testo: dati?.error ?? `Dump non riuscito (risposta ${risposta.status}).`,
+          errore: true,
+        });
         return;
       }
-      const blob = new Blob([risultato.sql], { type: 'application/sql' });
+
+      // I conteggi viaggiano in un'intestazione: il corpo è il file.
+      let dati: { tabelle?: number; righe?: number; nomeFile?: string } = {};
+      const grezzo = risposta.headers.get('x-dump-esito');
+      if (grezzo) {
+        try {
+          dati = JSON.parse(decodeURIComponent(grezzo));
+        } catch {
+          dati = {};
+        }
+      }
+      const nomeDaIntestazione = /filename="([^"]+)"/.exec(
+        risposta.headers.get('content-disposition') ?? ''
+      )?.[1];
+      const nomeFile =
+        dati.nomeFile ??
+        nomeDaIntestazione ??
+        `ccii-dump-dati-${new Date().toISOString().slice(0, 10)}.sql`;
+
+      // `blob()` legge il flusso senza costruire una stringa unica del dump.
+      const blob = await risposta.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `cciiweb_dump_dati_${new Date().toISOString().slice(0, 10)}.sql`;
+      a.download = nomeFile;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(
-        `Dump scaricato: ${risultato.numeroTabelle} tabelle, ${risultato.numeroRighe} righe.`
-      );
+      setEsitoDump({
+        testo: `Dump scaricato: ${dati.tabelle ?? '?'} tabelle, ${(dati.righe ?? 0).toLocaleString(
+          'it-IT'
+        )} righe — ${nomeFile} (${Math.round(blob.size / 1024).toLocaleString('it-IT')} KB).`,
+      });
     } catch (error) {
       console.error(error);
-      toast.error('Errore durante la generazione del dump.');
+      setEsitoDump({ testo: 'Errore durante la generazione del dump.', errore: true });
     } finally {
       setDumpInCorso(false);
     }
@@ -397,6 +434,13 @@ export function ModuloParametri() {
           >
             {dumpInCorso ? 'Generazione in corso...' : 'Scarica dump dati'}
           </button>
+          {esitoDump && (
+            <p
+              className={`text-[11px] font-mono ${esitoDump.errore ? 'text-red-700' : 'text-gray-600'}`}
+            >
+              {esitoDump.testo}
+            </p>
+          )}
         </div>
 
         <div className="space-y-3 pt-4 border-t border-gray-100">

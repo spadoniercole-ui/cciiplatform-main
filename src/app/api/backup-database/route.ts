@@ -22,6 +22,7 @@
 import { NextResponse } from 'next/server';
 import { rifiutaSeNonAutorizzato } from '@/lib/autorizzazione';
 import { generaBackupCompleto, type BackupCompleto } from '@/lib/backup/completo';
+import { flussoDaTesto } from '@/lib/flussoTesto';
 
 export const runtime = 'nodejs';
 // La generazione su un database reale dura decine di secondi: senza questo
@@ -30,9 +31,6 @@ export const maxDuration = 300;
 
 /** Intestazione con i conteggi del backup (URI-encoded: può contenere percorsi). */
 const INTESTAZIONE_ESITO = 'X-Backup-Esito';
-
-/** Dimensione dei pezzi mandati sul flusso: si scrive senza tenere tutto in volo. */
-const PEZZO = 64 * 1024;
 
 function descriviEsito(r: BackupCompleto): string {
   return encodeURIComponent(
@@ -68,20 +66,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const r = await generaBackupCompleto(passphrase);
 
-    const codifica = new TextEncoder();
-    let posizione = 0;
-    const flusso = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (posizione >= r.contenuto.length) {
-          controller.close();
-          return;
-        }
-        controller.enqueue(codifica.encode(r.contenuto.slice(posizione, posizione + PEZZO)));
-        posizione += PEZZO;
-      },
-    });
-
-    return new Response(flusso, {
+    return new Response(flussoDaTesto(r.contenuto), {
       headers: {
         'Content-Type': r.cifrato ? 'text/plain; charset=utf-8' : 'application/sql; charset=utf-8',
         'Content-Disposition': `attachment; filename="${r.nomeFile}"`,

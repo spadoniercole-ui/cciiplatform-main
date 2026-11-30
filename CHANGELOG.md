@@ -26,6 +26,34 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.65 — 2026-11-30
+
+ANCHE IL DUMP DEI DATI ESCE DALLA SERVER ACTION: ROTTA IN STREAMING, STESSO TETTO EVITATO.
+
+- **Che cosa restava indietro.** «Scarica dump dati» restituiva ancora l'intero SQL dentro il
+  valore di ritorno di una Server Action: lo stesso difetto della 0.256.64. Su un database
+  vero sarebbe finito allo stesso modo — la piattaforma di hosting rifiuta i corpi di
+  risposta oltre 4,5 MB, la funzione lavora e la risposta viene scartata senza traccia nei
+  log, e a schermo resta soltanto «An unexpected response was received from the server». Il
+  dump contiene i soli INSERT di tutti gli schemi: cresce con i **dati**, non con lo schema,
+  quindi la soglia la supera presto.
+- **La rotta.** `POST /api/dump-dati`, guardia Superadmin come la rotta del backup, risposta
+  in streaming, nome del file in `Content-Disposition` e conteggi (tabelle, righe, byte,
+  nome file) nell'intestazione `X-Dump-Esito`. La vecchia `generaDumpDatiAction` è stata
+  **rimossa**, non svuotata come quella del backup: non aveva altri chiamanti, e lasciarla lì
+  avrebbe tenuto aperto un endpoint che restituisce il dump intero nel corpo della risposta.
+- **Il generatore** sta in `src/lib/backup/dumpDati.ts`, fuori da 'use server'. L'SQL prodotto
+  è lo stesso di prima, riga per riga: è cambiata solo la via per consegnarlo.
+- **L'esito si legge in pagina.** I `toast` di questa schermata non si vedono: nel progetto non è
+  montato alcun `<Toaster />`. Un dump rifiutato (sessione scaduta, errore del database) non
+  avrebbe quindi detto nulla, e il pulsante sarebbe sembrato inerte — esattamente il guasto che
+  questa consegna doveva chiudere. L'esito, conteggi del file oppure errore, compare ora sotto il
+  pulsante, come già fa il backup.
+- **Lo streaming diventa uno solo.** `src/lib/flussoTesto.ts` costruisce il flusso usato da
+  entrambe le rotte, e taglia il testo senza spezzare le coppie di surrogati UTF-16: separate,
+  sarebbero diventate caratteri di sostituzione dentro il file scaricato — un danno silenzioso
+  proprio nel file che si spera di non dover mai usare.
+
 ## 0.256.64 — 2026-11-30
 
 IL BACKUP COMPLETO ESCE DALLA RISPOSTA DELLA SERVER ACTION: ORA ARRIVA IN STREAMING.
