@@ -26,6 +26,23 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.63 — 2026-11-29
+
+ANCHE LA CONSOLE DEL SUPERADMIN SOTTO I 640 PX DIVENTA UN CASSETTO.
+
+- **La barra si apriva solo per caso, e non si apriva.** Aveva già la
+  traslazione del cassetto (`-translate-x-full` sotto `md`) ma nessuno che la
+  aprisse: i prop `mobileOpen`/`onMobileClose` esistevano e il layout non li
+  passava, quindi da un telefono la console restava senza menu. Ora è lo stesso
+  cassetto dello spazio: chiuso all'inizio, si apre dal bottone «Menu» in cima
+  al contenuto, si chiude toccando fuori, con la X, con Esc o cambiando pagina
+  (`FornitoreMenuSuperadmin` in `src/components/superadmin/MenuSuperadmin.tsx`).
+- **Il bottone sta nel contenuto.** Come nello spazio, è una riga in flusso
+  sopra la barra di stato dell'utente: su un telefono non copre né la
+  navigazione né «Disconnetti».
+- **Da `md` in su non cambia niente.** La barra resta fissa a sinistra, larga
+  320 px (`w-20`, 80 px, se compressa), senza bottone né velo.
+
 ## 0.256.62 — 2026-11-29
 
 IL PIANO DI RIENTRO NASCE DALLA PERCENTUALE IN USO.

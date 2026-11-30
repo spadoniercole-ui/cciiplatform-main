@@ -3,7 +3,9 @@
 import React, { useMemo, Dispatch, SetStateAction } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { X } from 'lucide-react';
 import { Logo } from '@/components/brand/Logo';
+import { useMenuSuperadmin } from '@/components/superadmin/MenuSuperadmin';
 
 interface SubItem {
   label: string;
@@ -25,8 +27,6 @@ interface SidebarProps {
   ruoloUtente?: 'SUPERADMIN' | 'USER';
   licenzaAttiva?: boolean;
   collapsed?: boolean;
-  mobileOpen?: boolean;
-  onMobileClose?: () => void;
   activeRoute?: string;
   moduloAttivo?: string;
   setModuloAttivo?: Dispatch<SetStateAction<string>>;
@@ -36,13 +36,12 @@ export const Sidebar = ({
   ruoloUtente = 'USER',
   licenzaAttiva = false,
   collapsed = false,
-  mobileOpen = false,
-  onMobileClose = () => {},
   activeRoute,
   moduloAttivo = '',
   setModuloAttivo,
 }: SidebarProps) => {
   const pathname = usePathname();
+  const { aperto, chiudi } = useMenuSuperadmin();
   const rottaAttuale = activeRoute || pathname;
 
   // Un utente naviga liberamente se è SUPERADMIN o se la licenza dello workspace è attiva
@@ -84,30 +83,44 @@ export const Sidebar = ({
 
   return (
     <>
-      {mobileOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-950/40 backdrop-blur-sm md:hidden"
-          onClick={onMobileClose}
+      {/* Velo del cassetto: chiude al tocco fuori dal menu, e solo sul telefono. */}
+      {aperto && (
+        <button
+          type="button"
+          aria-label="Chiudi il menu"
+          onClick={chiudi}
+          className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
         />
       )}
 
       <aside
+        id="menu-superadmin"
         className={`
         fixed inset-y-0 left-0 z-50 md:static flex flex-col justify-between p-4 font-mono text-xs
         h-screen bg-slate-950 text-slate-300 border-r border-slate-800 transition-all duration-300
         ${collapsed ? 'w-20' : 'w-80'}
-        ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
+        ${aperto ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}
       `}
       >
         <div className="space-y-6 overflow-y-auto strict-scroll">
           {/* Header */}
-          <div className="p-2 border-b border-slate-800 pb-4">
-            <Logo variante={collapsed ? 'icon' : 'full'} dimensione={collapsed ? 28 : 30} />
-            {!collapsed && (
-              <div className="text-[10px] text-slate-500 mt-1.5 uppercase">
-                Pannello {ruoloUtente}
-              </div>
-            )}
+          <div className="flex items-start justify-between gap-2 p-2 border-b border-slate-800 pb-4">
+            <div className="min-w-0">
+              <Logo variante={collapsed ? 'icon' : 'full'} dimensione={collapsed ? 28 : 30} />
+              {!collapsed && (
+                <div className="text-[10px] text-slate-500 mt-1.5 uppercase">
+                  Pannello {ruoloUtente}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={chiudi}
+              aria-label="Chiudi il menu"
+              className="-mt-1 -mr-1 shrink-0 rounded p-1 text-slate-400 transition-colors hover:text-white md:hidden"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
 
           {/* Navigazione Principale */}
@@ -141,7 +154,7 @@ export const Sidebar = ({
                   key={item.label}
                   href={item.href}
                   onClick={() => {
-                    if (mobileOpen) onMobileClose();
+                    if (aperto) chiudi();
                     if (setModuloAttivo) setModuloAttivo(item.label);
                   }}
                   className={`flex items-center gap-2.5 p-3 rounded-xl transition-all border ${

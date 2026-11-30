@@ -2,6 +2,10 @@ import { cookies } from 'next/headers';
 import { improntaToken } from '@/lib/improntaToken';
 import { redirect } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
+import {
+  BottoneMenuSuperadmin,
+  FornitoreMenuSuperadmin,
+} from '@/components/superadmin/MenuSuperadmin';
 import { TopStatusBar } from '@/components/brand/TopStatusBar';
 import { pool } from '@/lib/db';
 
@@ -43,12 +47,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const licenzaAttiva = true;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-zinc-950">
-      <Sidebar ruoloUtente={ruolo} licenzaAttiva={licenzaAttiva} />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <TopStatusBar nomeUtente="Superadmin" ruolo={ruolo} variante="scuro" />
-        <main className="flex-1 overflow-y-auto p-8 text-white">{children}</main>
+    <FornitoreMenuSuperadmin>
+      <div className="flex h-screen overflow-hidden bg-zinc-950">
+        <Sidebar ruoloUtente={ruolo} licenzaAttiva={licenzaAttiva} />
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Sotto md il menu diventa un cassetto (0.256.63): il bottone sta
+              qui, in flusso sopra la barra di stato, così non copre né la
+              navigazione né l'utente collegato. */}
+          <BottoneMenuSuperadmin descrizione="Superadmin" />
+          <TopStatusBar nomeUtente="Superadmin" ruolo={ruolo} variante="scuro" />
+          <main className="flex-1 overflow-y-auto p-8 text-white">{children}</main>
+        </div>
       </div>
-    </div>
+    </FornitoreMenuSuperadmin>
   );
 }
