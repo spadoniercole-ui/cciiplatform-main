@@ -146,3 +146,59 @@ export async function eliminaBackupSicurezza(riferimento: string): Promise<void>
     console.error('[backup-sicurezza] eliminazione non riuscita:', e);
   }
 }
+
+/** Una copia presente nello storage, come la vede il pannello Parametri. */
+export interface CopiaSicurezza {
+  /** Riferimento da passare al download o all'eliminazione. */
+  riferimento: string;
+  nomeFile: string;
+  /** Quando è stata depositata: l'istante del ripristino che l'ha generata. */
+  istante: Date;
+}
+
+/**
+ * Le copie adesso presenti nello storage, dalla più recente.
+ *
+ * Serve al pannello Parametri (0.256.72). Il riferimento a una copia nasce
+ * dentro la risposta del ripristino e vive nella pagina che l'ha eseguito: se
+ * quella risposta si perde — pagina chiusa, funzione spenta dal tetto di
+ * durata, browser riavviato — il file resta nello storage e nessuno può più
+ * nominarlo. Con un elenco torna raggiungibile.
+ *
+ * Si leggono TUTTE le pagine, al contrario della pulizia che ne guarda una
+ * sola: là le copie sono una per ripristino e l'ordine non conta, qui un
+ * elenco troncato mostrerebbe meno di quel che c'è, e una copia invisibile è
+ * una copia perduta.
+ */
+export async function elencoCopieSicurezza(): Promise<CopiaSicurezza[]> {
+  const voci: VoceArchivio[] = [];
+  let cursore: string | undefined;
+  do {
+    const pagina = await list(CARTELLA, { limit: 100, cursor: cursore });
+    voci.push(...pagina.voci);
+    cursore = pagina.cursore;
+  } while (cursore);
+
+  const copie: CopiaSicurezza[] = [];
+  for (const v of voci) {
+    // Lo storage locale appiattisce la cartella nel `pathname`, quello di
+    // Vercel la tiene nell'indirizzo: si accettano entrambe le forme, e solo
+    // quelle (`nomeFileDelRiferimento` rifiuta tutto il resto).
+    const nomeFile = nomeFileDelRiferimento(v.url) ?? nomeFileDelRiferimento(v.pathname);
+    if (nomeFile) copie.push({ riferimento: v.url, nomeFile, istante: v.uploadedAt });
+  }
+  return copie.sort((a, b) => b.istante.getTime() - a.istante.getTime());
+}
+
+/**
+ * Elimina una copia dell'elenco, senza scaricarla.
+ *
+ * Restituisce false se il riferimento non ha la forma di quelli che generiamo
+ * noi: il pannello non deve poter cancellare qualunque cosa stia nello
+ * storage, nemmeno se qualcuno gli passa un indirizzo costruito a mano.
+ */
+export async function eliminaCopiaSicurezza(riferimento: string): Promise<boolean> {
+  if (!nomeFileDelRiferimento(riferimento)) return false;
+  await del(riferimento);
+  return true;
+}

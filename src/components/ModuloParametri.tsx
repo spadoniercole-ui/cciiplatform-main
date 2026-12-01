@@ -9,7 +9,7 @@
 // bug intermittente, un residuo morto fin dall'inizio. Restano solo le
 // due funzioni reali: Dump e Azzeramento.
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { inviaFrammentoBackupAction } from '@/app/actions/frammentiBackup';
 import { toast } from 'sonner';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
@@ -34,6 +34,20 @@ function scaricaBlob(blob: Blob, nomeFile: string) {
   a.download = nomeFile;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+/** Una copia di sicurezza come la restituisce `/api/backup-sicurezza/copie`. */
+type CopiaSicurezzaInPagina = { riferimento: string; nomeFile: string; istante: string };
+
+/**
+ * Data e ora di una copia, senza dipendere dal fuso di chi guarda.
+ *
+ * La pagina viene disegnata anche sul server, e un orario «locale» diverso fra
+ * i due lati è un errore di idratazione. Qui conta soprattutto QUANDO una
+ * copia è stata depositata rispetto alle altre.
+ */
+function istanteLeggibile(iso: string): string {
+  return `${iso.slice(0, 16).replace('T', ' ')} UTC`;
 }
 
 export function ModuloParametri() {
@@ -73,6 +87,16 @@ export function ModuloParametri() {
   } | null>(null);
   const [backupSicurezzaInCorso, setBackupSicurezzaInCorso] = useState(false);
   const [erroreBackupSicurezza, setErroreBackupSicurezza] = useState<string | null>(null);
+  // Copie di sicurezza rimaste nello storage (0.256.72). Non sostituiscono il
+  // download automatico che segue un ripristino: lo coprono quando quel
+  // download non può avvenire, perché la risposta si è persa e con lei il
+  // riferimento alla copia.
+  const [copieSicurezza, setCopieSicurezza] = useState<CopiaSicurezzaInPagina[] | null>(null);
+  const [copieInCorso, setCopieInCorso] = useState(false);
+  const [erroreCopie, setErroreCopie] = useState<string | null>(null);
+  // Riferimento della copia su cui si sta lavorando: una per volta, perché lo
+  // storage si tocca un file alla volta.
+  const [copiaInCorso, setCopiaInCorso] = useState<string | null>(null);
   const [azzeramentoInCorso, setAzzeramentoInCorso] = useState(false);
   const [confermaAzzeramento, setConfermaAzzeramento] = useState('');
 
@@ -217,21 +241,26 @@ export function ModuloParametri() {
   };
 
   /**
-   * Scarica il backup di sicurezza del ripristino (0.256.66).
+   * Scarica una copia di sicurezza dalla rotta in streaming (0.256.66).
    *
-   * Il file non torna più dentro la risposta della Server Action: è lo stato
+   * Il file non torna dentro la risposta della Server Action: è lo stato
    * INTERO del database com'era un istante prima, quindi più grande del backup
    * che ha sostituito e sempre oltre i 4,5 MB che l'hosting concede ai corpi
-   * di risposta. Il ripristino lo genera e lo deposita in uno storage privato,
-   * e da lì scende in streaming; la copia viene eliminata appena il download
-   * è completato.
+   * di risposta. Il ripristino lo deposita in uno storage privato, e da lì
+   * scende in streaming; la copia viene eliminata appena il download è
+   * completato.
    *
    * Il riferimento viaggia nel corpo della richiesta e non nella query string:
    * vale come lasciapassare monouso, e un indirizzo finisce nei log.
+   *
+   * Restituisce il messaggio d'errore, oppure null se il file è arrivato: i due
+   * chiamanti (il download automatico del ripristino e quello dell'elenco)
+   * mostrano l'errore in punti diversi della pagina, ma il download è lo stesso.
    */
-  const scaricaBackupSicurezza = async (b: { nomeFile: string; riferimento: string }) => {
-    setBackupSicurezzaInCorso(true);
-    setErroreBackupSicurezza(null);
+  const scaricaCopiaDiSicurezza = async (b: {
+    nomeFile: string;
+    riferimento: string;
+  }): Promise<string | null> => {
     try {
       const risposta = await fetch('/api/backup-sicurezza', {
         method: 'POST',
@@ -240,16 +269,104 @@ export function ModuloParametri() {
       });
       if (!risposta.ok) {
         const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
-        setErroreBackupSicurezza(
-          dati?.error ?? `Scaricamento non riuscito (risposta ${risposta.status}).`
-        );
-        return;
+        return dati?.error ?? `Scaricamento non riuscito (risposta ${risposta.status}).`;
       }
       scaricaBlob(await risposta.blob(), b.nomeFile);
+      return null;
     } catch (e) {
-      setErroreBackupSicurezza(String(e));
+      return String(e);
+    }
+  };
+
+  const scaricaBackupSicurezza = async (b: { nomeFile: string; riferimento: string }) => {
+    setBackupSicurezzaInCorso(true);
+    setErroreBackupSicurezza(null);
+    const errore = await scaricaCopiaDiSicurezza(b);
+    if (errore) setErroreBackupSicurezza(errore);
+    setBackupSicurezzaInCorso(false);
+  };
+
+  /**
+   * L'elenco delle copie di sicurezza presenti nello storage (0.256.72).
+   *
+   * Perché serve: il riferimento a una copia nasce nella risposta del
+   * ripristino e vive nella pagina che l'ha eseguito. Se quella risposta si
+   * perde — pagina chiusa, funzione spenta dal tetto di durata, browser
+   * riavviato — il file resta nello storage con dentro hash delle password,
+   * segreti TOTP e sessioni, e nessuno può più nominarlo. L'elenco lo rende di
+   * nuovo raggiungibile, e permette di toglierlo quando non serve.
+   */
+  const caricaCopie = useCallback(async () => {
+    setCopieInCorso(true);
+    setErroreCopie(null);
+    try {
+      const risposta = await fetch('/api/backup-sicurezza/copie', { cache: 'no-store' });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreCopie(dati?.error ?? `Elenco non disponibile (risposta ${risposta.status}).`);
+        return;
+      }
+      const dati = (await risposta.json()) as { copie?: CopiaSicurezzaInPagina[] };
+      setCopieSicurezza(dati.copie ?? []);
+    } catch (e) {
+      setErroreCopie(`Elenco non disponibile: ${String(e)}`);
     } finally {
-      setBackupSicurezzaInCorso(false);
+      setCopieInCorso(false);
+    }
+  }, []);
+
+  // L'elenco si legge all'apertura del pannello: chi arriva qui dopo aver
+  // perso la risposta del ripristino non deve sapere che esiste un pulsante.
+  useEffect(() => {
+    void caricaCopie();
+  }, [caricaCopie]);
+
+  /**
+   * Scarica una copia dell'elenco. Come per il download che segue un
+   * ripristino, la rotta elimina la copia appena il flusso è completo: il file
+   * che arriva sul PC resta l'unica copia.
+   */
+  const scaricaCopia = async (c: CopiaSicurezzaInPagina) => {
+    setCopiaInCorso(c.riferimento);
+    setErroreCopie(null);
+    const errore = await scaricaCopiaDiSicurezza(c);
+    if (errore) setErroreCopie(errore);
+    setCopiaInCorso(null);
+    // Dopo la consegna la copia non c'è più: si rilegge l'elenco, invece di
+    // lasciare a schermo una riga che punta a un file eliminato.
+    await caricaCopie();
+  };
+
+  /**
+   * Elimina una copia senza scaricarla: quella di un ripristino che si è
+   * rivelato buono, o una che si vuole togliere senza aspettare la scadenza.
+   */
+  const eliminaCopia = async (c: CopiaSicurezzaInPagina) => {
+    if (
+      !window.confirm(
+        `Eliminare la copia ${c.nomeFile}? Contiene lo stato del database prima di un ripristino: senza, quel ripristino non ha più una via di ritorno.`
+      )
+    ) {
+      return;
+    }
+    setCopiaInCorso(c.riferimento);
+    setErroreCopie(null);
+    try {
+      const risposta = await fetch('/api/backup-sicurezza/copie', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rif: c.riferimento }),
+      });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreCopie(dati?.error ?? `Eliminazione non riuscita (risposta ${risposta.status}).`);
+        return;
+      }
+      await caricaCopie();
+    } catch (e) {
+      setErroreCopie(`Eliminazione non riuscita: ${String(e)}`);
+    } finally {
+      setCopiaInCorso(null);
     }
   };
 
@@ -400,6 +517,9 @@ export function ModuloParametri() {
         setBackupSicurezza(r.backupSicurezza);
         await scaricaBackupSicurezza(r.backupSicurezza);
       }
+      // L'elenco si rilegge subito: se il download automatico non è riuscito,
+      // la copia appena creata deve comparire lì sotto, senza doverlo chiedere.
+      await caricaCopie();
       setConfermaRipristino('');
       setProvaOk(false);
     } catch (e) {
@@ -687,13 +807,13 @@ export function ModuloParametri() {
               {esitoRipristino.fase === 'completato' && (
                 <p className="font-bold">
                   Ripristino completato: {esitoRipristino.tabelleRipristinate} tabelle.{' '}
-                  {/* La tabella `sessioni` è quella del backup: se la sessione c'era già
-                      dentro si continua a lavorare, se il backup è vecchio occorre
-                      rientrare. Lo dice il server dopo averlo verificato, e questo
-                      messaggio non deve mandare a rifare il login chi non deve. */}
+                  {/* Il server rimette la riga della sessione corrente nella tabella
+                      `sessioni` appena ripristinata: di norma si continua a lavorare
+                      senza rientrare. Se l'inserimento non è riuscito lo dice, invece
+                      di lasciare la pagina a fallire alla prima azione. */}
                   {esitoRipristino.sessioneValida
-                    ? 'La sessione corrente è ancora valida: si può continuare a lavorare.'
-                    : 'La sessione corrente non è più valida — occorre rientrare.'}
+                    ? 'La sessione corrente è stata rimessa nel database: si continua a lavorare.'
+                    : 'La sessione corrente non è stata ripristinata — occorre rientrare.'}
                 </p>
               )}
               {esitoRipristino.problemi?.map((p, i) => (
@@ -711,7 +831,8 @@ export function ModuloParametri() {
                     Il backup dello stato precedente NON è stato scaricato: {erroreBackupSicurezza}
                   </p>
                   <p>
-                    La copia è ancora sul server: riprova adesso, finché la pagina resta aperta.
+                    La copia è ancora sul server: riprova adesso, oppure scaricala più sotto
+                    dall&apos;elenco delle copie presenti.
                   </p>
                   <button
                     onClick={() => void scaricaBackupSicurezza(backupSicurezza)}
@@ -751,6 +872,69 @@ export function ModuloParametri() {
                 {ripristinoInCorso ? 'Ripristino in corso...' : '2. Ripristina ora'}
               </button>
             </div>
+          )}
+        </div>
+
+        <div className="space-y-3 pt-4 border-t border-gray-100">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-xs font-mono font-bold text-gray-400 uppercase block">
+              Copie di Sicurezza nello Storage
+            </span>
+            <button
+              onClick={() => void caricaCopie()}
+              disabled={copieInCorso}
+              className="px-3 py-2 bg-gray-100 hover:bg-gray-200 disabled:bg-gray-100 disabled:text-gray-400 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
+            >
+              {copieInCorso ? 'Lettura...' : 'Aggiorna'}
+            </button>
+          </div>
+          <p className="text-xs font-mono text-gray-500">
+            Lo stato del database salvato prima di ogni ripristino. Il riferimento per scaricarlo
+            nasce nella risposta del ripristino: se quella risposta si perde — pagina chiusa,
+            funzione spenta dal tetto di durata — il file resta qui, e questo elenco è la via per
+            raggiungerlo di nuovo.
+          </p>
+          <p className="text-[11px] font-mono text-gray-500">
+            Una copia scaricata viene eliminata appena arriva: il file sul PC resta l&apos;unica
+            copia. Contiene hash delle password, segreti TOTP e sessioni.
+          </p>
+
+          {erroreCopie && <p className="text-[11px] font-mono text-red-700">{erroreCopie}</p>}
+
+          {copieSicurezza && copieSicurezza.length === 0 && (
+            <p className="text-[11px] font-mono text-gray-500">Nessuna copia presente.</p>
+          )}
+
+          {copieSicurezza && copieSicurezza.length > 0 && (
+            <ul className="space-y-2">
+              {copieSicurezza.map((c) => (
+                <li
+                  key={c.riferimento}
+                  className="flex flex-wrap items-center justify-between gap-2 border border-gray-200 rounded-xl px-3 py-2"
+                >
+                  <span className="font-mono text-[11px] text-gray-800 break-all">
+                    {c.nomeFile}
+                    <span className="text-gray-400"> — {istanteLeggibile(c.istante)}</span>
+                  </span>
+                  <span className="flex gap-2">
+                    <button
+                      onClick={() => void scaricaCopia(c)}
+                      disabled={copiaInCorso !== null}
+                      className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                    >
+                      {copiaInCorso === c.riferimento ? 'Download...' : 'Scarica'}
+                    </button>
+                    <button
+                      onClick={() => void eliminaCopia(c)}
+                      disabled={copiaInCorso !== null}
+                      className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                    >
+                      Elimina
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
 

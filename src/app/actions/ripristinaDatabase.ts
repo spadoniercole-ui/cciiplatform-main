@@ -78,14 +78,16 @@ export interface RisultatoRipristino {
    */
   backupSicurezza?: { nomeFile: string; riferimento: string; byte: number };
   /**
-   * Dopo un ripristino COMPLETATO: la sessione di chi ha operato esiste ancora?
+   * Dopo un ripristino COMPLETATO: la sessione di chi ha operato si può usare?
    *
    * Non si può dedurre dal fatto che il ripristino sia riuscito. La tabella
-   * `sessioni` viene sostituita da quella contenuta nel backup: se il backup è
-   * di pochi minuti prima la sessione c'è ancora e si continua a lavorare, se
-   * è di ieri la sessione non esiste più e occorre rientrare. Lo decide una
-   * lettura, non una supposizione — il messaggio a schermo è per l'utente, e
-   * mandarlo a rifare il login quando non serve è un errore come il contrario.
+   * `sessioni` viene sostituita da quella contenuta nel backup, quindi il
+   * server rimette la riga della sessione corrente dopo il COMMIT (vedi
+   * `reinserisciSessione`). L'inserimento però può non riuscire — un backup
+   * molto vecchio, una tabella riscritta dal file — e allora occorre rientrare.
+   * Lo decide una lettura del database appena ripristinato, non una
+   * supposizione: mandare a rifare il login chi non deve è un errore come il
+   * contrario.
    */
   sessioneValida?: boolean;
   error?: string;
@@ -105,9 +107,12 @@ type Client = {
  * file in frammenti, li invia con più chiamate, e qui passa solo un
  * riferimento `frammenti:<id>` che viene ricomposto.
  *
- * I frammenti vengono sempre eliminati dopo l'uso: contengono tutte le
- * credenziali della piattaforma, e la regola qui è che i file caricati non si
- * conservano mai.
+ * I frammenti contengono tutte le credenziali della piattaforma, e la regola
+ * qui è che i file caricati non si conservano mai: si eliminano quando la
+ * prova fallisce e in ogni uscita del ripristino (vedi `ripristinaDatabaseAction`).
+ * Per quello che non si può intercettare — la funzione spenta dal tetto di
+ * durata, la pagina chiusa a metà — c'è la scadenza di
+ * `src/lib/backup/frammentiServer.ts`.
  */
 const PREFISSO_FRAMMENTI = 'frammenti:';
 
@@ -191,6 +196,71 @@ async function sessioneSopravvissuta(): Promise<boolean> {
   }
 }
 
+/** Una riga di `sessioni`, così com'è: il token qui è già l'impronta. */
+type RigaSessione = {
+  token: string;
+  ruolo: string;
+  workspace_id: number | null;
+  email: string | null;
+  username: string | null;
+  expires_at: Date;
+};
+
+/**
+ * Legge ADESSO la sessione del chiamante. Va fatto prima di toccare il
+ * database: dopo il COMMIT la tabella `sessioni` è quella del backup, e questa
+ * riga non c'è più.
+ */
+async function rigaDellaSessioneCorrente(): Promise<RigaSessione | null> {
+  try {
+    const token = (await cookies()).get(COOKIE_SESSIONE)?.value;
+    if (!token) return null;
+    const r = await pool.query(
+      `SELECT token, ruolo, workspace_id, email, username, expires_at
+         FROM sessioni WHERE token = $1`,
+      [improntaToken(token)]
+    );
+    return (r.rows[0] as RigaSessione | undefined) ?? null;
+  } catch (error: unknown) {
+    console.error('[ripristino] sessione corrente non leggibile:', error);
+    return null;
+  }
+}
+
+/**
+ * Rimette nel database ripristinato la riga della sessione con cui si è appena
+ * ripristinato: stesso token (già in forma di impronta) e stessa scadenza.
+ *
+ * Senza questo, chi ripristina un backup di ieri resta fuori dalla porta: la
+ * tabella `sessioni` che arriva dal file non contiene la sua riga, e il cookie
+ * nel browser non corrisponde a niente. Non è una comodità — un database appena
+ * sostituito è esattamente il momento in cui si deve poter controllare che sia
+ * a posto, e chi ha appena fatto l'operazione non deve sperare che il backup
+ * contenga una sua sessione.
+ *
+ * Funziona perché la riga di `sessioni` basta a sé: ruolo, spazio, identità e
+ * scadenza sono scritti lì. Il Superadmin, l'unico che può ripristinare, non
+ * esiste nemmeno nella tabella degli utenti — le sue credenziali stanno nelle
+ * variabili d'ambiente — quindi nessuna riga del backup può contraddirlo.
+ *
+ * La tabella può mancare o essere più vecchia del codice (un backup senza
+ * `email` e `username`): `assicuraTabellaSessioni` la crea e la completa prima
+ * dell'inserimento.
+ */
+async function reinserisciSessione(riga: RigaSessione): Promise<void> {
+  const { assicuraTabellaSessioni } = await import('@/db/ensureTables');
+  await assicuraTabellaSessioni();
+  // Si toglie l'eventuale riga identica arrivata dal backup, invece di
+  // contare su `ON CONFLICT`: un `sessioni` molto vecchio può non avere il
+  // vincolo di unicità sul token, e l'inserimento fallirebbe senza motivo.
+  await pool.query('DELETE FROM sessioni WHERE token = $1', [riga.token]);
+  await pool.query(
+    `INSERT INTO sessioni (token, ruolo, workspace_id, email, username, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [riga.token, riga.ruolo, riga.workspace_id, riga.email, riga.username, riga.expires_at]
+  );
+}
+
 async function contaTabelle(client: Client): Promise<number> {
   const t = await client.query(
     `SELECT count(*)::int AS n FROM pg_catalog.pg_tables
@@ -203,12 +273,16 @@ async function contaTabelle(client: Client): Promise<number> {
  * Prova il ripristino a vuoto: esegue TUTTA l'operazione — cancellazione
  * compresa — dentro una transazione che viene poi annullata. Il database
  * resta esattamente com'era.
+ *
+ * Funzione interna: non verifica il chiamante e non tocca i frammenti,
+ * perché `ripristinaDatabaseAction` la richiama e poi rilegge lo STESSO
+ * riferimento. L'eliminazione dei frammenti sta ai due punti d'ingresso qui
+ * sotto, che conoscono l'esito dell'operazione intera.
  */
-export async function provaRipristinoAction(
+async function provaRipristino(
   contenutoFile: string,
   passphrase?: string
 ): Promise<RisultatoRipristino> {
-  await richiediSuperadmin();
   let contenuto: string;
   try {
     contenuto = await recuperaContenuto(contenutoFile);
@@ -291,6 +365,20 @@ export async function provaRipristinoAction(
   }
 }
 
+export async function provaRipristinoAction(
+  contenutoFile: string,
+  passphrase?: string
+): Promise<RisultatoRipristino> {
+  await richiediSuperadmin();
+  const esito = await provaRipristino(contenutoFile, passphrase);
+  // Una prova fallita non riuscirà nemmeno al secondo colpo con gli stessi
+  // frammenti: il file va ricaricato, e il browser lo rimanda a ogni
+  // tentativo. Nel frattempo una copia INTERA del database non deve restare
+  // nella tabella di appoggio ad aspettare la scadenza.
+  if (!esito.success) await eliminaTemporaneo(contenutoFile);
+  return esito;
+}
+
 /**
  * Ripristino vero. Rifà da capo validazione e prova — non si fida di una
  * chiamata precedente, perché fra la prova e la conferma il file caricato
@@ -300,12 +388,15 @@ export async function provaRipristinoAction(
  * tutto, o il database resta com'era. Non esiste più lo stato intermedio
  * "azzerato ma non ripristinato" della versione precedente.
  */
-export async function ripristinaDatabaseAction(
+async function ripristina(
   contenutoFile: string,
   passphrase?: string
 ): Promise<RisultatoRipristino> {
-  await richiediSuperadmin();
-  const prova = await provaRipristinoAction(contenutoFile, passphrase);
+  // Prima di qualsiasi cosa: la riga della sessione con cui si sta operando.
+  // Dopo il COMMIT il database è quello del backup e la riga non c'è più.
+  const rigaSessione = await rigaDellaSessioneCorrente();
+
+  const prova = await provaRipristino(contenutoFile, passphrase);
   if (!prova.success) return prova;
 
   let contenuto: string;
@@ -409,7 +500,17 @@ export async function ripristinaDatabaseAction(
       // Gli schemi sono stati cancellati e riscritti dal backup: il DDL già
       // eseguito in questo processo non vale più per loro.
       dimenticaTabelleGarantite();
-      await eliminaTemporaneo(contenutoFile);
+      // Chi ha appena ripristinato non deve restare fuori: la sua riga di
+      // sessione viene rimessa qui, con lo stesso token e la stessa scadenza.
+      // Se non riesce non si annulla niente — il ripristino è già compiuto — e
+      // la verifica qui sotto dirà all'utente che deve rientrare.
+      if (rigaSessione) {
+        try {
+          await reinserisciSessione(rigaSessione);
+        } catch (error: unknown) {
+          console.error('[ripristino] sessione non reinserita:', error);
+        }
+      }
       return {
         success: true,
         fase: 'completato',
@@ -436,5 +537,31 @@ export async function ripristinaDatabaseAction(
     }
   } finally {
     client.release();
+  }
+}
+
+/**
+ * L'unico ingresso del ripristino vero, e il solo punto in cui i frammenti si
+ * eliminano per certo.
+ *
+ * Prima si eliminavano soltanto dopo il COMMIT, cioè solo se il ripristino
+ * riusciva. Ogni altra strada — prova fallita, transazione annullata, errore
+ * di connessione, verifica delle tabelle non superata — lasciava nella
+ * tabella di appoggio una copia completa del database con dentro hash delle
+ * password, segreti TOTP e sessioni. Il `finally` copre tutte le uscite: la
+ * compiuta, le annullate e quella interrotta da un'eccezione imprevista.
+ *
+ * Non copre la funzione spenta dal tetto di durata, che non esegue nessun
+ * `finally`: per quella c'è la scadenza dei frammenti.
+ */
+export async function ripristinaDatabaseAction(
+  contenutoFile: string,
+  passphrase?: string
+): Promise<RisultatoRipristino> {
+  await richiediSuperadmin();
+  try {
+    return await ripristina(contenutoFile, passphrase);
+  } finally {
+    await eliminaTemporaneo(contenutoFile);
   }
 }

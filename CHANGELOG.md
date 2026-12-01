@@ -26,6 +26,67 @@ il terzo per correzioni.
 
 ---
 
+## 0.256.72 — 2026-11-30
+
+LE COPIE DI SICUREZZA NON SI PERDONO PIÙ INSIEME ALLA RISPOSTA CHE LE HA CREATE.
+
+- **Il pannello Parametri elenca le copie presenti nello storage**, con scarica ed elimina per
+  ciascuna. Il riferimento a una copia nasce nella risposta del ripristino e vive nella pagina che
+  l'ha eseguito: se quella risposta si perde — pagina chiusa, funzione spenta dal tetto di durata,
+  browser riavviato — il file resta nello storage con dentro hash delle password, segreti TOTP e
+  sessioni, e nessuno può più nominarlo. L'elenco lo rende di nuovo raggiungibile.
+- **La guardia è `rifiutaSeNonAutorizzato('SUPERADMIN')`**: elenco ed eliminazione passano da
+  `/api/backup-sicurezza/copie`. Il download resta sulla rotta `/api/backup-sicurezza`, che non ha
+  sessione di proposito: deve funzionare proprio quando un ripristino ha sostituito le sessioni.
+- **Scaricare elimina, come prima.** La copia sparisce appena il flusso è arrivato in fondo e
+  l'elenco si rilegge da solo: quello che arriva sul PC è l'unica copia. L'eliminazione senza
+  scaricare chiede conferma, perché toglie l'unica via di ritorno di quel ripristino.
+- **Si eliminano solo copie nostre.** Il riferimento deve avere la forma che generiamo noi
+  (`backup-sicurezza/<uuid>-<nome>.sql`), altrimenti viene rifiutato: il pannello non deve poter
+  cancellare altro nello storage.
+
+## 0.256.71 — 2026-11-30
+
+CHI RIPRISTINA NON RESTA FUORI DAL DATABASE CHE HA APPENA RIPRISTINATO.
+
+- **La sessione dell'operatore torna al suo posto.** La tabella `sessioni` è una di quelle
+  sostituite dal file di backup: se il backup è di ieri, la riga della sessione con cui si sta
+  lavorando non c'è più e il cookie nel browser non corrisponde a niente. Ora il server legge la
+  riga PRIMA del ripristino e la rimette dopo il COMMIT, con lo stesso token e la stessa
+  scadenza. La riga basta a sé — porta dentro ruolo, spazio, identità e scadenza — e il
+  Superadmin, l'unico che può ripristinare, non esiste nemmeno nella tabella degli utenti: le
+  sue credenziali stanno nelle variabili d'ambiente.
+- **Nessun rientro a metà lavoro.** Un database appena sostituito è il momento in cui si deve
+  poter controllare che sia a posto; essere rimandati al login proprio lì è il momento peggiore.
+  Se l'inserimento non riesce — tabella riscritta dal file, backup molto vecchio — il ripristino
+  non viene annullato, perché è già compiuto: la verifica finale dice all'utente che deve
+  rientrare.
+- **Il messaggio in pagina dice cosa è successo**, non cosa avrebbe potuto succedere: «sessione
+  rimessa nel database» oppure «non è stata ripristinata — occorre rientrare».
+
+## 0.256.70 — 2026-11-30
+
+I FRAMMENTI DEL FILE DI RIPRISTINO NON RESTANO PIÙ IN TABELLA QUANDO QUALCOSA VA STORTO.
+
+- **Pulizia anche nel percorso di errore.** I frammenti si eliminavano solo dopo il COMMIT,
+  cioè solo se il ripristino riusciva. Ogni altra strada — prova fallita, transazione
+  annullata, verifica delle tabelle non superata, errore di connessione — lasciava in
+  `backup_frammenti` una copia INTERA del database, con hash delle password, segreti TOTP e
+  sessioni. Ora una prova fallita elimina subito i propri frammenti, e il ripristino li
+  elimina in ogni uscita tramite un `finally`: compiuto, annullato o interrotto.
+- **Una scadenza per ciò che non si può intercettare.** Una funzione spenta dal tetto di durata
+  non esegue nessun `finally`, e una pagina chiusa a metà caricamento non manda niente. Resta la
+  scadenza: un caricamento non portato a termine sparisce da solo dopo un'ora. La pulizia girava
+  soltanto al primo frammento di un caricamento nuovo; ora precede anche la ricomposizione, così
+  un residuo non aspetta che qualcuno ricarichi un file.
+- **Un'ora, non ventiquattro.** I frammenti servono soltanto fra l'invio e la ricomposizione,
+  cioè minuti. Il margine di un giorno ha senso per la copia del backup di sicurezza, che è una
+  via di ritorno da scaricare con calma; non per una copia di lavoro del database.
+- **Il log dell'errore inutile sparisce.** Dopo un ripristino riuscito la tabella di appoggio è
+  stata cancellata dal backup insieme al resto dello schema `public`: eliminare i frammenti
+  trovava «relation does not exist» e lo scriveva nei log. Ora la tabella assente è letta per
+  quello che è — niente da eliminare — mentre un errore vero continua a finire nei log.
+
 ## 0.256.69 — 2026-11-30
 
 RILETTURA DELLA CONSEGNA DEL BACKUP DI SICUREZZA: MENO CODICE, STESSO COMPORTAMENTO.
