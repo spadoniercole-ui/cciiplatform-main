@@ -62,6 +62,12 @@ export interface VoceArchivio {
   url: string;
   pathname: string;
   uploadedAt: Date;
+  /**
+   * Dimensione in byte. Serve al pannello Parametri per dire quanto occupano le
+   * copie di sicurezza rimaste (0.257.0): senza, l'unico modo di saperlo
+   * sarebbe scaricarle tutte.
+   */
+  size?: number;
 }
 
 /**
@@ -88,6 +94,7 @@ export async function list(
         url: b.url,
         pathname: b.pathname,
         uploadedAt: new Date(b.uploadedAt),
+        size: Number(b.size ?? 0),
       })),
       cursore: r.hasMore ? r.cursor : undefined,
     };
@@ -98,11 +105,15 @@ export async function list(
     .readdirSync(cartella)
     .filter((n) => n.includes(cercato))
     .slice(0, limite)
-    .map((n) => ({
-      url: PREFISSO + n,
-      pathname: n,
-      uploadedAt: fs.statSync(path.join(cartella, n)).mtime,
-    }));
+    .map((n) => {
+      const info = fs.statSync(path.join(cartella, n));
+      return {
+        url: PREFISSO + n,
+        pathname: n,
+        uploadedAt: info.mtime,
+        size: info.size,
+      };
+    });
   return { voci };
 }
 

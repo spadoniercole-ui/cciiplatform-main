@@ -10,6 +10,7 @@
 
 import { richiediAccessoScenario, verificaFileDelloSpazio } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { del, get } from '@/lib/blobStore';
 import { bloccoIstruzioniOperatore } from '@/lib/istruzioniOperatore';
@@ -40,13 +41,12 @@ import {
 import type { LetturaPosizionePdf } from '@/lib/posizioneAggiornata/letturaPdf';
 import { leggiPosizioneDaPdf } from '@/lib/posizioneAggiornata/letturaPdfServer';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
 // timeout esplicito + maxRetries: 1 (non il default 2): due chiamate pesanti in
 // parallelo su PDF grandi, con due retry a 150s l'una, sforerebbero il limite
 // della funzione serverless e la farebbero uccidere da Vercel PRIMA di
 // rispondere (spinner infinito lato browser). A difesa ulteriore, un
 // AbortController con scadenza esplicita attorno alle chiamate.
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 // Scadenza complessiva dell'analisi documenti, sotto il maxDuration della
 // pagina: se le chiamate AI non rientrano, si abortisce e si restituisce un
@@ -243,6 +243,7 @@ export async function caricaDocumentiRiceventeAction(
   // Prima lettura: se non riesce, i documenti restano caricati e
   // classificati dal nome del file; l'inquadramento si compila a mano.
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic)
       return {
         success: true,
@@ -435,6 +436,7 @@ export async function analizzaDocumentiRiceventeAction(
   ].filter((d): d is DocumentoPdf => d !== null);
   let valutazioneRiuscita = false;
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return {
         success: false,

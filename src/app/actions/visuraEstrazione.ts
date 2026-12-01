@@ -23,13 +23,13 @@
 // caricato su questa piattaforma.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { richiediSessione } from '@/lib/autorizzazione';
 import { consumaQuotaAi, rimborsaQuotaAi } from '@/lib/limiteAi';
 import { pool } from '@/lib/db';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 120 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 120 * 1000, maxRetries: 1 } as const;
 
 export interface AnagraficaEstratta {
   ragioneSociale: string | null;
@@ -101,6 +101,7 @@ export async function estraiAnagraficaDaVisuraAction(
 ): Promise<RisultatoEstrazione> {
   try {
     const sessione = await richiediSessione();
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return {
         success: false,

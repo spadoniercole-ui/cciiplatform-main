@@ -15,6 +15,7 @@ import {
   verificaFileDelloSpazio,
 } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { del, get } from '@/lib/blobStore';
 import { pool } from '@/lib/db';
@@ -27,11 +28,10 @@ import {
 } from '@/lib/checklist/scoring';
 import { ottieniStoricoXbrlAzienda } from '@/app/actions/xbrlAzienda';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
 // maxRetries: 1 — con timeout a 150s, i due retry di default rischiano di
 // sforare il limite della funzione serverless e farla uccidere da Vercel
 // (spinner infinito lato browser). Stesso principio dello screening ENTE.
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 function validaSchema(nomeSchema: string): boolean {
   return /^[a-z0-9_]+$/.test(nomeSchema);
@@ -191,6 +191,7 @@ export async function generaPreCompilazioneMinisterialeAction(
     };
   }
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return {
         success: false,

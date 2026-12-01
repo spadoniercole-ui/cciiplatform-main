@@ -6,6 +6,7 @@
 // conserva.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { del, get } from '@/lib/blobStore';
 import { richiediAccessoScenario, verificaFileDelloSpazio } from '@/lib/autorizzazione';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
@@ -13,8 +14,7 @@ import { verificaScenarioNonBloccato } from '@/app/actions/scenari';
 import type { LetturaPosizionePdf } from '@/lib/posizioneAggiornata/letturaPdf';
 import { leggiPosizioneDaPdf } from '@/lib/posizioneAggiornata/letturaPdfServer';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 120 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 120 * 1000, maxRetries: 1 } as const;
 
 export async function leggiPosizioneDaPdfAction(
   nomeSchema: string,
@@ -31,6 +31,7 @@ export async function leggiPosizioneDaPdfAction(
       return { success: false, error: 'Nome schema non valido.' };
     const bloccato = await verificaScenarioNonBloccato(nomeSchema, scenarioId);
     if (bloccato) return { success: false, error: bloccato };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return { success: false, error: messaggioChiaveAiMancante() };
 
     const r = await get(documento.url, { access: 'private' });

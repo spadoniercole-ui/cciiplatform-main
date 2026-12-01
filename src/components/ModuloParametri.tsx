@@ -14,11 +14,19 @@ import { inviaFrammentoBackupAction } from '@/app/actions/frammentiBackup';
 import { toast } from 'sonner';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
 import type { EsitoBackupInPagina } from '@/lib/backup/formato';
+import { anteprimaBackup } from '@/lib/backup/leggi';
+import type { VoceRegistro } from '@/lib/backup/registro';
 import {
+  elencoRipristiniAction,
   provaRipristinoAction,
+  ripristinaDaCopiaAction,
   ripristinaDatabaseAction,
   type RisultatoRipristino,
 } from '@/app/actions/ripristinaDatabase';
+import {
+  ripristinaSpazioAction,
+  type RisultatoRipristinoSpazio,
+} from '@/app/actions/ripristinaSpazio';
 
 /**
  * Fa scaricare un file già in memoria.
@@ -37,7 +45,20 @@ function scaricaBlob(blob: Blob, nomeFile: string) {
 }
 
 /** Una copia di sicurezza come la restituisce `/api/backup-sicurezza/copie`. */
-type CopiaSicurezzaInPagina = { riferimento: string; nomeFile: string; istante: string };
+type CopiaSicurezzaInPagina = {
+  riferimento: string;
+  nomeFile: string;
+  istante: string;
+  byte: number;
+  scadeIl: string;
+};
+
+/** Byte in una forma leggibile: un backup è di MB, non di 10485760 byte. */
+function byteLeggibili(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '0 KB';
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024)).toLocaleString('it-IT')} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+}
 
 /**
  * Data e ora di una copia, senza dipendere dal fuso di chi guarda.
@@ -97,11 +118,44 @@ export function ModuloParametri() {
   // Riferimento della copia su cui si sta lavorando: una per volta, perché lo
   // storage si tocca un file alla volta.
   const [copiaInCorso, setCopiaInCorso] = useState<string | null>(null);
+  const [copieTotaleByte, setCopieTotaleByte] = useState(0);
+  // Ripristino DIRETTO da una copia (0.257.0): la copia è la sorgente, non
+  // un file da scaricare e ricaricare, e non viene consumata.
+  const [copiaDaRipristinare, setCopiaDaRipristinare] = useState<CopiaSicurezzaInPagina | null>(
+    null
+  );
+  const [confermaCopia, setConfermaCopia] = useState('');
+  const [copiaRipristinoInCorso, setCopiaRipristinoInCorso] = useState(false);
+  // Ripristino di UN solo spazio (0.257.0). Lo schema arriva dal file, non
+  // dal browser: la lista la produce la prova, che ha già letto il backup.
+  const [spazioScelto, setSpazioScelto] = useState('');
+  const [confermaSpazio, setConfermaSpazio] = useState('');
+  const [spazioInCorso, setSpazioInCorso] = useState(false);
+  const [esitoSpazio, setEsitoSpazio] = useState<RisultatoRipristinoSpazio | null>(null);
+  // Registro dei ripristini: sopravvive al COMMIT e alle risposte perse.
+  const [registro, setRegistro] = useState<VoceRegistro[] | null>(null);
+  const [erroreRegistro, setErroreRegistro] = useState<string | null>(null);
   const [azzeramentoInCorso, setAzzeramentoInCorso] = useState(false);
   const [confermaAzzeramento, setConfermaAzzeramento] = useState('');
 
   const FRASE_CONFERMA = 'AZZERA TUTTO';
   const FRASE_RIPRISTINO = 'RIPRISTINA E SOVRASCRIVI';
+  const FRASE_COPIA = 'RIPRISTINA QUESTA COPIA';
+  const FRASE_SPAZIO = 'RIPRISTINA LO SPAZIO';
+
+  /**
+   * Che cosa dire quando la richiesta non ha ricevuto risposta.
+   *
+   * Una Server Action senza risposta lascia due possibilità opposte: la
+   * richiesta non è mai arrivata, oppure è arrivata, ha fatto il lavoro e si è
+   * persa la risposta. In quel momento né «intatto» né «non integro» sono
+   * affermazioni vere, e il testo grezzo dell'eccezione («Failed to fetch») non
+   * dice a chi opera se il database è ancora quello di prima. Lo stato è
+   * «ignoto», e il messaggio dice ciò che il codice garantisce — la
+   * transazione unica non lascia stati intermedi — e dove guardare.
+   */
+  const MESSAGGIO_ESITO_IGNOTO =
+    "La transazione unica non lascia stati intermedi: il database è quello di prima oppure quello del file, ma la conferma non è arrivata. Non ripetere l'operazione: controlla il registro dei ripristini e l'elenco delle copie di sicurezza qui sotto — una copia creata adesso vuol dire che il ripristino ha lavorato.";
 
   // Il dump arriva da una ROTTA in streaming, non dal valore di una Server
   // Action (0.256.65). Vale lo stesso motivo del backup qui sotto: il dump
@@ -306,8 +360,12 @@ export function ModuloParametri() {
         setErroreCopie(dati?.error ?? `Elenco non disponibile (risposta ${risposta.status}).`);
         return;
       }
-      const dati = (await risposta.json()) as { copie?: CopiaSicurezzaInPagina[] };
+      const dati = (await risposta.json()) as {
+        copie?: CopiaSicurezzaInPagina[];
+        totaleByte?: number;
+      };
       setCopieSicurezza(dati.copie ?? []);
+      setCopieTotaleByte(dati.totaleByte ?? 0);
     } catch (e) {
       setErroreCopie(`Elenco non disponibile: ${String(e)}`);
     } finally {
@@ -315,11 +373,26 @@ export function ModuloParametri() {
     }
   }, []);
 
+  // Il registro dei ripristini (0.257.0). Si legge all'apertura: è la risposta
+  // a «il database era già così ieri?», e non dipende dall'aver visto la
+  // risposta di un ripristino.
+  const caricaRegistro = useCallback(async () => {
+    setErroreRegistro(null);
+    try {
+      const r = await elencoRipristiniAction();
+      if (r.success) setRegistro(r.voci ?? []);
+      else setErroreRegistro(r.error ?? 'Registro non disponibile.');
+    } catch (e) {
+      setErroreRegistro(`Registro non disponibile: ${String(e)}`);
+    }
+  }, []);
+
   // L'elenco si legge all'apertura del pannello: chi arriva qui dopo aver
   // perso la risposta del ripristino non deve sapere che esiste un pulsante.
   useEffect(() => {
     void caricaCopie();
-  }, [caricaCopie]);
+    void caricaRegistro();
+  }, [caricaCopie, caricaRegistro]);
 
   /**
    * Scarica una copia dell'elenco. Come per il download che segue un
@@ -351,6 +424,10 @@ export function ModuloParametri() {
     }
     setCopiaInCorso(c.riferimento);
     setErroreCopie(null);
+    if (copiaDaRipristinare?.riferimento === c.riferimento) {
+      setCopiaDaRipristinare(null);
+      setConfermaCopia('');
+    }
     try {
       const risposta = await fetch('/api/backup-sicurezza/copie', {
         method: 'DELETE',
@@ -399,6 +476,11 @@ export function ModuloParametri() {
     setProvaOk(false);
     setEsitoRipristino(null);
     setConfermaRipristino('');
+    // Gli spazi del file precedente non valgono per questo: la lista arriva
+    // dalla verifica del file appena scelto (0.257.0).
+    setSpazioScelto('');
+    setConfermaSpazio('');
+    setEsitoSpazio(null);
     if (!f) {
       setFileRipristino(null);
       return;
@@ -489,11 +571,17 @@ export function ModuloParametri() {
       setEsitoRipristino(r);
       setProvaOk(r.success);
     } catch (e) {
+      // La prova si annulla sempre con ROLLBACK, anche quando la risposta si
+      // perde: qui «intatto» è un fatto, non una supposizione. Manca però la
+      // verifica del file, quindi il pulsante definitivo resta spento.
+      console.error(e);
       setEsitoRipristino({
         success: false,
         fase: 'prova',
         databaseIntatto: true,
-        problemi: [String(e)],
+        problemi: [
+          'La verifica non ha ricevuto risposta: il database non è stato toccato, perché la prova si annulla comunque, ma il file non risulta verificato. Ripetere la verifica.',
+        ],
       });
       setProvaOk(false);
     } finally {
@@ -504,6 +592,11 @@ export function ModuloParametri() {
   const handleRipristina = async () => {
     if (!fileRipristino || !provaOk || confermaRipristino !== FRASE_RIPRISTINO) return;
     setRipristinoInCorso(true);
+    // La copia mostrata finora è di un'altra operazione: lasciarla a schermo
+    // la farebbe sembrare quella di questo ripristino, e il suo riferimento
+    // non c'entra con quel che sta per accadere.
+    setBackupSicurezza(null);
+    setErroreBackupSicurezza(null);
     try {
       const r = await ripristinaDatabaseAction(
         await riferimentoDelFile(),
@@ -520,17 +613,103 @@ export function ModuloParametri() {
       // L'elenco si rilegge subito: se il download automatico non è riuscito,
       // la copia appena creata deve comparire lì sotto, senza doverlo chiedere.
       await caricaCopie();
+      await caricaRegistro();
       setConfermaRipristino('');
       setProvaOk(false);
     } catch (e) {
+      console.error(e);
       setEsitoRipristino({
         success: false,
         fase: 'esecuzione',
-        databaseIntatto: false,
-        problemi: [String(e)],
+        // La risposta è persa: il ripristino può essere stato eseguito o no.
+        databaseIntatto: null,
+        problemi: [MESSAGGIO_ESITO_IGNOTO],
       });
     } finally {
       setRipristinoInCorso(false);
+    }
+  };
+
+  /**
+   * Ripristino DIRETTO da una copia di sicurezza (0.257.0).
+   *
+   * Prima, per tornare alla copia di un ripristino sbagliato, bisognava
+   * scaricarla e ricaricarla — e il download la elimina dallo storage, quindi
+   * il percorso aveva un solo tentativo. Qui la copia resta al suo posto:
+   * consumarla vorrebbe dire consumare la via di ritorno.
+   */
+  const handleRipristinaDaCopia = async () => {
+    if (!copiaDaRipristinare || confermaCopia !== FRASE_COPIA) return;
+    setCopiaRipristinoInCorso(true);
+    setEsitoRipristino(null);
+    setErroreCopie(null);
+    setBackupSicurezza(null);
+    setErroreBackupSicurezza(null);
+    try {
+      const r = await ripristinaDaCopiaAction(
+        copiaDaRipristinare.riferimento,
+        copiaDaRipristinare.nomeFile
+      );
+      setEsitoRipristino(r);
+      if (r.backupSicurezza) {
+        setBackupSicurezza(r.backupSicurezza);
+        await scaricaBackupSicurezza(r.backupSicurezza);
+      }
+      setConfermaCopia('');
+      setCopiaDaRipristinare(null);
+      await caricaCopie();
+      await caricaRegistro();
+    } catch (e) {
+      console.error(e);
+      setEsitoRipristino({
+        success: false,
+        fase: 'esecuzione',
+        databaseIntatto: null,
+        problemi: [MESSAGGIO_ESITO_IGNOTO],
+      });
+    } finally {
+      setCopiaRipristinoInCorso(false);
+    }
+  };
+
+  /**
+   * Ripristino di UN SOLO spazio (0.257.0).
+   *
+   * Gli schemi proposti sono quelli che la PROVA ha letto dentro il file: una
+   * lista scritta a mano dal browser sarebbe un modo per chiedere al server di
+   * ricreare uno schema che non esiste.
+   */
+  const handleRipristinaSpazio = async () => {
+    if (!fileRipristino || !spazioScelto || confermaSpazio !== FRASE_SPAZIO) return;
+    setSpazioInCorso(true);
+    setEsitoSpazio(null);
+    setBackupSicurezza(null);
+    setErroreBackupSicurezza(null);
+    try {
+      const r = await ripristinaSpazioAction(
+        await riferimentoDelFile(),
+        spazioScelto,
+        passphraseRipristino || undefined,
+        fileRipristino.nome
+      );
+      setEsitoSpazio(r);
+      if (r.backupSicurezza) {
+        setBackupSicurezza(r.backupSicurezza);
+        await scaricaBackupSicurezza(r.backupSicurezza);
+      }
+      setConfermaSpazio('');
+      await caricaCopie();
+      await caricaRegistro();
+    } catch (e) {
+      console.error(e);
+      setEsitoSpazio({
+        success: false,
+        fase: 'esecuzione',
+        databaseIntatto: null,
+        problemi: [MESSAGGIO_ESITO_IGNOTO],
+      });
+    } finally {
+      setSpazioInCorso(false);
     }
   };
 
@@ -554,6 +733,51 @@ export function ModuloParametri() {
     } finally {
       setAzzeramentoInCorso(false);
     }
+  };
+
+  // Anteprima dell'intestazione, calcolata sul contenuto già in memoria: legge
+  // le prime e le ultime righe, non tutto il file. Un file cifrato non si
+  // apre senza passphrase, e l'anteprima lo dice invece di inventare.
+  const anteprima = fileRipristino ? anteprimaBackup(fileRipristino.contenuto) : null;
+
+  /**
+   * La copia di sicurezza dell'operazione appena conclusa, con l'esito del
+   * download automatico.
+   *
+   * Sta in una funzione perché serve in DUE riquadri: il ripristino completo e
+   * il ripristino di un solo spazio producono entrambi una copia. Prima stava
+   * solo nel primo, e un download fallito dopo un ripristino di spazio non si
+   * vedeva da nessuna parte: la copia restava sul server senza che nessuno lo
+   * sapesse.
+   */
+  const riquadroCopiaSicurezza = () => {
+    if (!backupSicurezza) return null;
+    if (!erroreBackupSicurezza) {
+      return (
+        <p className="text-gray-700">
+          Stato precedente salvato: {backupSicurezza.nomeFile} (
+          {Math.round(backupSicurezza.byte / 1024).toLocaleString('it-IT')} KB).
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-1">
+        <p className="font-bold text-red-700">
+          Il backup dello stato precedente NON è stato scaricato: {erroreBackupSicurezza}
+        </p>
+        <p>
+          La copia è ancora sul server: riprova adesso, oppure scaricala più sotto dall&apos;elenco
+          delle copie presenti.
+        </p>
+        <button
+          onClick={() => void scaricaBackupSicurezza(backupSicurezza)}
+          disabled={backupSicurezzaInCorso}
+          className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+        >
+          {backupSicurezzaInCorso ? 'Download in corso...' : 'Riprova il download'}
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -590,7 +814,8 @@ export function ModuloParametri() {
           </span>
           <p className="text-xs font-mono text-gray-500">
             Esporta tutti i dati (non lo schema) di ogni spazio in un file .sql scaricabile —
-            pensato per una futura migrazione, non come backup di sicurezza (per quello, Railway).
+            pensato per una futura migrazione, non come backup di sicurezza: per quello c&apos;è il
+            backup completo qui sotto, che porta con sé schema, vincoli, indici e sequenze.
           </p>
           <button
             onClick={handleScaricaDump}
@@ -723,6 +948,12 @@ export function ModuloParametri() {
             ; se non funziona lì, ci si ferma senza aver toccato nulla. Solo dopo viene salvato lo
             stato corrente — scaricato automaticamente — e infine si sostituisce.
           </p>
+          <p className="text-[11px] font-mono text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+            Da fare in una finestra di manutenzione. Chi sta lavorando perde la sessione e il
+            collegamento al database per tutta la durata: il pannello dice quanti utenti sono
+            collegati prima di confermare. Un secondo ripristino simultaneo viene rifiutato, invece
+            di cancellare il database mentre il primo lo sta riscrivendo.
+          </p>
 
           <div>
             <label className="text-[10px] font-mono font-bold text-gray-400 uppercase block mb-1">
@@ -735,6 +966,36 @@ export function ModuloParametri() {
               className="w-full text-xs font-mono text-gray-900 file:mr-3 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-gray-900 file:text-white file:font-bold file:uppercase file:text-[10px]"
             />
           </div>
+
+          {anteprima && (
+            <div className="text-[11px] font-mono border border-gray-200 rounded-xl p-3 space-y-1">
+              {anteprima.cifrato ? (
+                <p className="text-gray-600">
+                  File cifrato: l&apos;intestazione non è leggibile senza la passphrase. Versione e
+                  conteggi arrivano dalla verifica (passo 1), che il file lo apre davvero.
+                </p>
+              ) : !anteprima.riconosciuto ? (
+                <p className="text-red-700">
+                  Il file non ha l&apos;intestazione di un backup di CCIIPlatform: la verifica dirà
+                  se è utilizzabile, e un ripristino da un altro file non è previsto.
+                </p>
+              ) : (
+                <>
+                  <p className="text-gray-800">
+                    Backup della versione {anteprima.versioneApp ?? '?'} · generato il{' '}
+                    {anteprima.generatoIl?.slice(0, 10) ?? '?'} · {anteprima.schemi ?? '?'} schemi ·{' '}
+                    {anteprima.tabelle ?? '?'} tabelle ·{' '}
+                    {anteprima.righe?.toLocaleString('it-IT') ?? '?'} righe.
+                  </p>
+                  <p className={anteprima.sembraCompleto ? 'text-emerald-700' : 'text-red-700'}>
+                    {anteprima.sembraCompleto
+                      ? 'Il file termina con COMMIT: non sembra troncato.'
+                      : 'Il file NON termina con COMMIT: è troncato, ed è il guasto peggiore perché ha l’aria di essere a posto.'}
+                  </p>
+                </>
+              )}
+            </div>
+          )}
 
           <div>
             <label className="text-[10px] font-mono font-bold text-gray-400 uppercase block mb-1">
@@ -798,6 +1059,23 @@ export function ModuloParametri() {
                   {esitoRipristino.intestazione.righe?.toLocaleString('it-IT') ?? '?'} righe.
                 </p>
               )}
+              {esitoRipristino.avvisi?.map((a, i) => (
+                <p
+                  key={i}
+                  className={
+                    a.livello === 'attenzione' ? 'text-amber-800 font-bold' : 'text-gray-700'
+                  }
+                >
+                  {a.testo}
+                </p>
+              ))}
+              {(esitoRipristino.sessioniAttive ?? 0) > 0 && (
+                <p className="text-amber-800">
+                  In questo momento ci sono {esitoRipristino.sessioniAttive} altri utenti collegati:
+                  dopo il ripristino le loro sessioni non esisteranno più e dovranno rientrare. Se è
+                  possibile, avvisarli prima di confermare.
+                </p>
+              )}
               {esitoRipristino.fase === 'prova' && esitoRipristino.success && (
                 <p className="font-bold">
                   Il file è valido ed è stato eseguito con successo su un database di prova. Il
@@ -819,34 +1097,16 @@ export function ModuloParametri() {
               {esitoRipristino.problemi?.map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
-              {backupSicurezza && !erroreBackupSicurezza && (
-                <p className="text-gray-700">
-                  Stato precedente salvato: {backupSicurezza.nomeFile} (
-                  {Math.round(backupSicurezza.byte / 1024).toLocaleString('it-IT')} KB).
+              {riquadroCopiaSicurezza()}
+              {esitoRipristino.databaseIntatto === null && !esitoRipristino.success && (
+                <p className="font-bold">
+                  Esito ignoto: non sappiamo se il ripristino è stato eseguito.
                 </p>
               )}
-              {backupSicurezza && erroreBackupSicurezza && (
-                <div className="space-y-1">
-                  <p className="font-bold text-red-700">
-                    Il backup dello stato precedente NON è stato scaricato: {erroreBackupSicurezza}
-                  </p>
-                  <p>
-                    La copia è ancora sul server: riprova adesso, oppure scaricala più sotto
-                    dall&apos;elenco delle copie presenti.
-                  </p>
-                  <button
-                    onClick={() => void scaricaBackupSicurezza(backupSicurezza)}
-                    disabled={backupSicurezzaInCorso}
-                    className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
-                  >
-                    {backupSicurezzaInCorso ? 'Download in corso...' : 'Riprova il download'}
-                  </button>
-                </div>
-              )}
-              {!esitoRipristino.databaseIntatto && !esitoRipristino.success && (
+              {esitoRipristino.databaseIntatto === false && !esitoRipristino.success && (
                 <p className="font-bold">
-                  Il database NON è integro. Conservare il file scaricato automaticamente qui
-                  accanto: contiene lo stato precedente al ripristino.
+                  Il database NON è integro. Conservare la copia dello stato precedente qui accanto:
+                  è la via di ritorno.
                 </p>
               )}
             </div>
@@ -876,6 +1136,128 @@ export function ModuloParametri() {
         </div>
 
         <div className="space-y-3 pt-4 border-t border-gray-100">
+          <span className="text-xs font-mono font-bold text-gray-400 uppercase block">
+            Ripristino di un Solo Spazio
+          </span>
+          <p className="text-xs font-mono text-gray-500">
+            Riporta indietro i dati di UN ente senza toccare gli altri: lo schema dello spazio
+            scelto viene eliminato e ricreato dal file. Utenti, licenze, sessioni e gli altri spazi
+            restano quelli di adesso. L&apos;anagrafica dello spazio in piattaforma (descrizione,
+            tipo, flag demo) non viene riportata indietro.
+          </p>
+          <p className="text-[11px] font-mono text-gray-500">
+            Gli spazi disponibili sono quelli che la verifica ha letto DENTRO il file: prima serve
+            «1. Verifica il file».
+          </p>
+          {(esitoRipristino?.schemiTenant?.length ?? 0) === 0 ? (
+            <p className="text-[11px] font-mono text-gray-500">
+              Nessuno spazio disponibile: eseguire la verifica del file qui sopra.
+            </p>
+          ) : (
+            <>
+              <select
+                value={spazioScelto}
+                onChange={(e) => {
+                  setSpazioScelto(e.target.value);
+                  setConfermaSpazio('');
+                }}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl font-mono text-xs text-gray-900 bg-white"
+              >
+                <option value="">Scegli lo spazio da ripristinare...</option>
+                {esitoRipristino?.schemiTenant?.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              {spazioScelto && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-mono text-red-600 font-bold">
+                    I dati attuali dello spazio {spazioScelto} vengono cancellati e sostituiti con
+                    quelli del file.
+                  </p>
+                  <input
+                    type="text"
+                    value={confermaSpazio}
+                    onChange={(e) => setConfermaSpazio(e.target.value)}
+                    placeholder={`Scrivi "${FRASE_SPAZIO}" per abilitare`}
+                    className="w-full px-3 py-2 border border-red-200 rounded-xl font-mono text-xs text-gray-900 bg-white"
+                  />
+                  <button
+                    onClick={() => void handleRipristinaSpazio()}
+                    disabled={
+                      confermaSpazio !== FRASE_SPAZIO ||
+                      spazioInCorso ||
+                      caricamentoInCorso ||
+                      ripristinoInCorso
+                    }
+                    className="px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"
+                  >
+                    {spazioInCorso ? 'Ripristino in corso...' : 'Ripristina lo spazio'}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+          {esitoSpazio && (
+            <div
+              className={`text-[11px] font-mono space-y-1 border rounded-xl p-3 ${
+                esitoSpazio.success
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : 'border-red-200 bg-red-50 text-red-800'
+              }`}
+            >
+              {esitoSpazio.success && (
+                <p className="font-bold">
+                  Spazio {esitoSpazio.schema} ripristinato: {esitoSpazio.tabelleRipristinate}{' '}
+                  tabelle, {esitoSpazio.righeRipristinate?.toLocaleString('it-IT')} righe
+                  verificate.
+                </p>
+              )}
+              {/* Gli avvisi di versione valgono anche qui: il file di uno spazio
+                  è lo stesso backup completo, e le strutture mancanti sono le
+                  stesse. Senza, l'unico posto che li diceva era l'altro
+                  riquadro, che dopo un ripristino di spazio resta vuoto. */}
+              {esitoSpazio.avvisi?.map((a, i) => (
+                <p
+                  key={i}
+                  className={
+                    a.livello === 'attenzione' ? 'text-amber-800 font-bold' : 'text-gray-700'
+                  }
+                >
+                  {a.testo}
+                </p>
+              ))}
+              {(esitoSpazio.righeIncoerenti?.length ?? 0) > 0 && (
+                <div className="space-y-0.5">
+                  <p className="font-bold">
+                    Tabelle con un numero di righe diverso da quello scritto nel file:
+                  </p>
+                  {esitoSpazio.righeIncoerenti?.slice(0, 10).map((r) => (
+                    <p key={r.tabella}>
+                      {r.tabella}: {r.lette.toLocaleString('it-IT')} righe invece di{' '}
+                      {r.attese.toLocaleString('it-IT')}
+                    </p>
+                  ))}
+                  {(esitoSpazio.righeIncoerenti?.length ?? 0) > 10 && (
+                    <p>…e altre {(esitoSpazio.righeIncoerenti?.length ?? 0) - 10}.</p>
+                  )}
+                </div>
+              )}
+              {esitoSpazio.databaseIntatto === null && !esitoSpazio.success && (
+                <p className="font-bold">
+                  Esito ignoto: non sappiamo se il ripristino dello spazio è stato eseguito.
+                </p>
+              )}
+              {esitoSpazio.problemi?.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+              {riquadroCopiaSicurezza()}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 pt-4 border-t border-gray-100">
           <div className="flex items-start justify-between gap-3">
             <span className="text-xs font-mono font-bold text-gray-400 uppercase block">
               Copie di Sicurezza nello Storage
@@ -898,6 +1280,13 @@ export function ModuloParametri() {
             Una copia scaricata viene eliminata appena arriva: il file sul PC resta l&apos;unica
             copia. Contiene hash delle password, segreti TOTP e sessioni.
           </p>
+          {copieTotaleByte > 0 && (
+            <p className="text-[11px] font-mono text-gray-700">
+              {copieSicurezza?.length ?? 0} {copieSicurezza?.length === 1 ? 'copia' : 'copie'} nello
+              storage, {byteLeggibili(copieTotaleByte)} in tutto. Ogni copia sparisce da sola dopo
+              24 ore se nessuno la scarica.
+            </p>
+          )}
 
           {erroreCopie && <p className="text-[11px] font-mono text-red-700">{erroreCopie}</p>}
 
@@ -914,24 +1303,114 @@ export function ModuloParametri() {
                 >
                   <span className="font-mono text-[11px] text-gray-800 break-all">
                     {c.nomeFile}
-                    <span className="text-gray-400"> — {istanteLeggibile(c.istante)}</span>
+                    <span className="text-gray-400">
+                      {' '}
+                      — {istanteLeggibile(c.istante)} · {byteLeggibili(c.byte)} · sparisce il{' '}
+                      {istanteLeggibile(c.scadeIl)}
+                    </span>
                   </span>
-                  <span className="flex gap-2">
+                  <span className="flex flex-wrap gap-2">
                     <button
                       onClick={() => void scaricaCopia(c)}
-                      disabled={copiaInCorso !== null}
-                      className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                      disabled={copiaInCorso !== null || copiaRipristinoInCorso}
+                      className="px-3 py-2 bg-gray-700 hover:bg-gray-800 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
                     >
                       {copiaInCorso === c.riferimento ? 'Download...' : 'Scarica'}
                     </button>
                     <button
+                      onClick={() => {
+                        setCopiaDaRipristinare(c);
+                        setConfermaCopia('');
+                        setEsitoRipristino(null);
+                      }}
+                      disabled={copiaInCorso !== null || copiaRipristinoInCorso}
+                      className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                    >
+                      Ripristina
+                    </button>
+                    <button
                       onClick={() => void eliminaCopia(c)}
-                      disabled={copiaInCorso !== null}
+                      disabled={copiaInCorso !== null || copiaRipristinoInCorso}
                       className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
                     >
                       Elimina
                     </button>
                   </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {copiaDaRipristinare && (
+            <div className="space-y-2 border border-amber-200 bg-amber-50 rounded-xl p-3">
+              <p className="text-[11px] font-mono text-amber-900">
+                Stai per ripristinare il database dalla copia {copiaDaRipristinare.nomeFile}. Prima
+                viene salvata una nuova copia dello stato attuale, e questa copia NON viene
+                consumata: resta al suo posto fino alla scadenza o finché non la elimini.
+              </p>
+              <input
+                type="text"
+                value={confermaCopia}
+                onChange={(e) => setConfermaCopia(e.target.value)}
+                placeholder={`Scrivi "${FRASE_COPIA}" per abilitare`}
+                className="w-full px-3 py-2 border border-amber-300 rounded-xl font-mono text-xs text-gray-900 bg-white"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => void handleRipristinaDaCopia()}
+                  disabled={confermaCopia !== FRASE_COPIA || copiaRipristinoInCorso}
+                  className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"
+                >
+                  {copiaRipristinoInCorso ? 'Ripristino in corso...' : 'Ripristina dalla copia'}
+                </button>
+                <button
+                  onClick={() => {
+                    setCopiaDaRipristinare(null);
+                    setConfermaCopia('');
+                  }}
+                  disabled={copiaRipristinoInCorso}
+                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
+                >
+                  Annulla
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3 pt-4 border-t border-gray-100">
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-xs font-mono font-bold text-gray-400 uppercase block">
+              Registro dei Ripristini
+            </span>
+            <button
+              onClick={() => void caricaRegistro()}
+              className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
+            >
+              Aggiorna
+            </button>
+          </div>
+          <p className="text-xs font-mono text-gray-500">
+            Chi ha ripristinato, quando e da quale file. Sopravvive al ripristino: le righe vengono
+            rilette PRIMA e riscritte DOPO, come per le sessioni — altrimenti la cancellazione dello
+            schema public porterebbe via anche la sua storia.
+          </p>
+          {erroreRegistro && <p className="text-[11px] font-mono text-red-700">{erroreRegistro}</p>}
+          {registro && registro.length === 0 && (
+            <p className="text-[11px] font-mono text-gray-500">Nessun ripristino registrato.</p>
+          )}
+          {registro && registro.length > 0 && (
+            <ul className="space-y-1">
+              {registro.map((v, i) => (
+                <li
+                  key={`${v.istante}-${i}`}
+                  className="text-[11px] font-mono text-gray-700 border-b border-gray-100 py-1"
+                >
+                  <span className="text-gray-500">{istanteLeggibile(v.istante)}</span> ·{' '}
+                  {v.operazione} · {v.esito} · {v.file ?? 'file non indicato'} ·{' '}
+                  {v.versione ?? 'versione ?'} · {v.tabelle ?? '?'} tabelle
+                  {v.copia ? ` · copia ${v.copia}` : ''} · {v.operatore ?? '?'}
+                  {v.dettaglio && <span className="block text-gray-400">{v.dettaglio}</span>}
                 </li>
               ))}
             </ul>
@@ -943,10 +1422,13 @@ export function ModuloParametri() {
             Azzeramento Completo del Database
           </span>
           <p className="text-xs font-mono text-gray-500">
-            Elimina ogni spazio e svuota tutte le tabelle globali. <strong>Irreversibile.</strong>{' '}
+            Elimina ogni spazio e svuota <em>tutte</em> le tabelle globali, comprese quelle nate
+            dopo questo pannello: chiavi dei servizi esterni, credenziali MFA, tentativi di accesso,
+            registro dei ripristini e frammenti di backup rimasti. <strong>Irreversibile.</strong>{' '}
             Pensato per un solo uso, subito prima di consegnare un ambiente pulito su una versione
-            definitiva già stabile — fare un dump prima, se serve conservare qualcosa. Le mappature
-            dei tag XBRL si ripopolano da sole subito dopo, nella stessa operazione.
+            definitiva già stabile — fare un dump prima, se serve conservare qualcosa. Dopo
+            l&apos;azzeramento le chiavi dei servizi esterni vanno reinserite. Le mappature dei tag
+            XBRL si ripopolano da sole subito dopo, nella stessa operazione.
           </p>
           <div className="flex items-center gap-2">
             <input

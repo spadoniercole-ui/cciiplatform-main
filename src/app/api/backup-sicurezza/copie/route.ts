@@ -23,11 +23,15 @@
 
 import { NextResponse } from 'next/server';
 import { rifiutaSeNonAutorizzato } from '@/lib/autorizzazione';
-import { elencoCopieSicurezza, eliminaCopiaSicurezza } from '@/lib/backup/sicurezza';
+import {
+  elencoCopieSicurezza,
+  eliminaCopiaSicurezza,
+  spazioOccupato,
+} from '@/lib/backup/sicurezza';
 
 export const runtime = 'nodejs';
 
-/** Le copie presenti, dalla più recente. */
+/** Le copie presenti, dalla più recente, con spazio occupato e scadenza. */
 export async function GET(): Promise<Response> {
   const rifiuto = await rifiutaSeNonAutorizzato('SUPERADMIN');
   if (rifiuto) return rifiuto;
@@ -40,7 +44,12 @@ export async function GET(): Promise<Response> {
           riferimento: c.riferimento,
           nomeFile: c.nomeFile,
           istante: c.istante.toISOString(),
+          byte: c.byte,
+          // La scadenza viaggia con la copia: il pannello non deve ricalcolarla
+          // da una regola che vive in un altro file (0.257.0).
+          scadeIl: c.scadeIl.toISOString(),
         })),
+        totaleByte: spazioOccupato(copie),
       },
       // Un elenco di file con le credenziali della piattaforma non va in
       // nessuna cache, nemmeno quella del browser.

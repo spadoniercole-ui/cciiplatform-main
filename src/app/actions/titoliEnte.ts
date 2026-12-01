@@ -19,6 +19,7 @@
 import { after } from 'next/server';
 import { richiediAccessoSchema } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { pool } from '@/lib/db';
 import { assicuraTabelleParametriSpazio, assicuraTabelleTl } from '@/db/provision';
@@ -55,8 +56,7 @@ import {
   type StatoMateria,
 } from '@/lib/titoliEnte/materie';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 60 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 60 * 1000, maxRetries: 1 } as const;
 
 function validaSchema(nomeSchema: string): boolean {
   return /^[a-z0-9_]+$/.test(nomeSchema);
@@ -203,6 +203,7 @@ export async function importaAnagraficaCodiciAction(
 
 async function riscontraSuFonti(prompt: string, domini: string[]): Promise<RiscontroFonte> {
   const adesso = new Date().toISOString();
+  const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
   if (!anthropic) {
     return {
       ...RISCONTRO_VUOTO,
@@ -755,6 +756,7 @@ export async function ricercaMateriaAction(
     ]);
     if (m.rows.length === 0) return { success: false, error: 'Materia non trovata.' };
     const materia = materiaDaRiga(m.rows[0]);
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic)
       return {
         success: false,
@@ -1026,6 +1028,7 @@ export async function avviaRicercaDifferitaAction(
     const contesto = await ottieniContestoAccessoSpazio(codiceSpazio);
     if (!contesto || contesto.modalita === 'OPERATORE')
       return { success: false, error: 'Operazione riservata all’Admin di Spazio.' };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic)
       return {
         success: false,
@@ -1108,6 +1111,7 @@ export async function verificaRicercaDifferitaAction(codiceSpazio: string): Prom
     const contesto = await ottieniContestoAccessoSpazio(codiceSpazio);
     if (!contesto || contesto.modalita === 'OPERATORE')
       return { success: false, error: 'Operazione riservata all’Admin di Spazio.' };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic)
       return { success: false, error: 'Servizio AI non disponibile in questo ambiente.' };
     const nomeSchema = contesto.nomeSchema;

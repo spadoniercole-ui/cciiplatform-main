@@ -126,6 +126,56 @@ export function leggiBackup(contenuto: string): EsitoLettura {
 }
 
 /**
+ * Che cosa si può dire di un file appena scelto, PRIMA di caricarlo.
+ *
+ * Costa la lettura delle prime righe e delle ultime, non la scansione
+ * completa: l'anteprima deve arrivare mentre l'utente sta ancora guardando la
+ * pagina, non dopo. Il conteggio delle istruzioni e la validazione vera
+ * arrivano dalla prova, che il file lo esegue davvero.
+ *
+ * Un file cifrato NON si apre qui: la passphrase serve alla prova, e fingere
+ * di averne letto l'intestazione sarebbe peggio che dire che non si può.
+ */
+export function anteprimaBackup(contenuto: string): {
+  cifrato: boolean;
+  riconosciuto: boolean;
+  versioneApp: string | null;
+  generatoIl: string | null;
+  schemi: number | null;
+  tabelle: number | null;
+  righe: number | null;
+  /** Il file finisce con COMMIT: probabile che non sia troncato. */
+  sembraCompleto: boolean;
+} {
+  const cifrato = sembraCifrato(contenuto);
+  if (cifrato) {
+    return {
+      cifrato: true,
+      riconosciuto: false,
+      versioneApp: null,
+      generatoIl: null,
+      schemi: null,
+      tabelle: null,
+      righe: null,
+      sembraCompleto: false,
+    };
+  }
+
+  const testa = (contenuto || '').slice(0, 2000);
+  const coda = (contenuto || '').slice(-200);
+  return {
+    cifrato: false,
+    riconosciuto: testa.includes('CCIIPlatform — BACKUP COMPLETO DEL DATABASE'),
+    versioneApp: testa.match(/Versione applicazione:\s*(\S+)/)?.[1] ?? null,
+    generatoIl: testa.match(/Generato il:\s*(\S+)/)?.[1] ?? null,
+    schemi: numeroDa(testa, 'Schemi'),
+    tabelle: numeroDa(testa, 'Tabelle'),
+    righe: numeroDa(testa, 'Righe'),
+    sembraCompleto: /COMMIT;\s*$/.test(coda.trimEnd()),
+  };
+}
+
+/**
  * Toglie dallo script il BEGIN e il COMMIT che lo racchiudono.
  *
  * ATTENZIONE — questa funzione è il perno della sicurezza della prova a

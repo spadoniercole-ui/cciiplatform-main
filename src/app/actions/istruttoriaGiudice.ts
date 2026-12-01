@@ -20,6 +20,7 @@
 // restano i dati letti e il confronto, che bastano a rigenerare il testo.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { pool } from '@/lib/db';
 import { richiediAccessoScenario, verificaFileDelloSpazio } from '@/lib/autorizzazione';
 import { del, get } from '@/lib/blobStore';
@@ -77,8 +78,7 @@ export interface StatoIstruttoriaGiudice {
   error?: string;
 }
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
 const DIMENSIONE_MASSIMA_FILE = 20 * 1024 * 1024;
@@ -418,6 +418,7 @@ export async function caricaDocumentiProvvedimentoAction(
     });
     for (const d of documenti) verificaFileDelloSpazio(contesto, d.url);
     if (!schemaOk(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return { success: false, error: messaggioChiaveAiMancante() };
     const bloccato = await verificaScenarioNonBloccato(nomeSchema, scenarioId);
     if (bloccato) return { success: false, error: bloccato };
@@ -576,6 +577,7 @@ export async function generaAnalisiCriticaAction(
       livello: 'SCRITTURA',
     });
     if (!schemaOk(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return { success: false, error: messaggioChiaveAiMancante() };
     const bloccato = await verificaScenarioNonBloccato(nomeSchema, scenarioId);
     if (bloccato) return { success: false, error: bloccato };

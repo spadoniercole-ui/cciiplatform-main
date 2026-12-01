@@ -8,6 +8,7 @@
 
 import { ErroreAutorizzazione, richiediAccessoScenario } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno } from '@/lib/serviziEsterni';
 import { pool } from '@/lib/db';
 import { assicuraTabellaConfrontoLiquidatorio } from '@/db/provision';
@@ -18,11 +19,10 @@ import { saldoRigaDebitoEnte } from '@/lib/debitiEnte/tipoDebito';
 import { ottieniStoricoXbrlAzienda } from '@/app/actions/xbrlAzienda';
 import { ottienePosizioneAggiornata } from '@/app/actions/posizioneAggiornata';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
 // timeout esplicito + maxRetries: 1 (non il default 2): evita che un retry
 // lento sfori il limite della funzione serverless e la faccia uccidere da
 // Vercel (spinner infinito lato browser).
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 /** Ore prima delle quali un confronto già generato è considerato ancora valido — non si rifà la ricerca web a ogni singolo livello del Brogliaccio se ne è già stata fatta una da poco. */
 const ORE_FRESCHEZZA = 24;
@@ -106,6 +106,7 @@ export async function generaConfrontoLiquidatorioSeNecessarioAction(
   await richiediAccessoScenario(nomeSchema, scenarioId);
   await verificaAziendaDelloScenario(nomeSchema, scenarioId, aziendaId);
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return; // silenzioso — non è un'azione esplicita dell'utente
     if (!validaSchema(nomeSchema)) return;
     await assicuraTabellaConfrontoLiquidatorio(nomeSchema);
@@ -251,6 +252,7 @@ export async function generaConfrontoLiquidatorioRedigenteSeNecessarioAction(
   await richiediAccessoScenario(nomeSchema, scenarioId);
   await verificaAziendaDelloScenario(nomeSchema, scenarioId, aziendaId);
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return; // silenzioso — non è un'azione esplicita dell'utente
     if (!validaSchema(nomeSchema)) return;
     await assicuraTabellaConfrontoLiquidatorio(nomeSchema);

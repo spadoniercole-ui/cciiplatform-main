@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ETICHETTA_STATO, leggiAnthropic, leggiGitHub, servizioNonConfigurato } from './crediti';
+import {
+  ETICHETTA_STATO,
+  leggiAnthropic,
+  leggiGitHub,
+  servizioNonConfigurato,
+  verdettoChiaveAi,
+} from './crediti';
 
 describe('leggiAnthropic', () => {
   it('una risposta 200 è disponibile', () => {
@@ -26,6 +32,36 @@ describe('leggiAnthropic', () => {
     const l = leggiAnthropic(500, '');
     expect(l.stato).toBe('NON_RAGGIUNGIBILE');
     expect(ETICHETTA_STATO[l.stato]).toBe('Non raggiungibile');
+  });
+});
+
+describe('verdettoChiaveAi', () => {
+  it('una chiave che risponde si salva, senza avvertenze', () => {
+    expect(verdettoChiaveAi(leggiAnthropic(200, '{"data":[]}'))).toEqual({ salva: true });
+  });
+
+  it('il credito esaurito non ferma il salvataggio: la chiave è buona, il conto no', () => {
+    const v = verdettoChiaveAi(leggiAnthropic(400, '{"error":{"message":"credit too low"}}'));
+    expect(v.salva).toBe(true);
+    expect(v.salva ? v.avvertenza : '').toMatch(/conto, non la chiave/);
+  });
+
+  it('un 429 non ferma il salvataggio, ma resta un’avvertenza', () => {
+    const v = verdettoChiaveAi(leggiAnthropic(429, ''));
+    expect(v.salva).toBe(true);
+    expect(v.salva ? v.avvertenza : '').toMatch(/limite/i);
+  });
+
+  it('una chiave revocata è l’unico rifiuto che impedisce il salvataggio', () => {
+    const v = verdettoChiaveAi(leggiAnthropic(401, ''));
+    expect(v.salva).toBe(false);
+    expect(v.salva ? '' : v.problema).toMatch(/rifiutata/i);
+  });
+
+  it('un fornitore muto non trasforma una chiave valida in un errore', () => {
+    const v = verdettoChiaveAi(leggiAnthropic(500, ''));
+    expect(v.salva).toBe(true);
+    expect(v.salva ? v.avvertenza : '').toMatch(/risposta utile/);
   });
 });
 

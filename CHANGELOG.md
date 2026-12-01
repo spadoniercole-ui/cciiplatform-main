@@ -26,6 +26,258 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.6 — 2026-12-01
+
+L'AZZERAMENTO SVUOTA DAVVERO TUTTE LE TABELLE GLOBALI.
+
+L'azzeramento del pannello elencava a mano le tabelle globali da svuotare. Quella lista si era
+fermata alle tabelle di allora e non conosceva quelle nate dopo: `uso_ai`, `tentativi_accesso`,
+`mfa_credenziali`, `mfa_challenge`, `impostazioni_segreti`, `ripristini_registro`,
+`ripristino_blocco` e `backup_frammenti`. Un azzeramento fatto per consegnare un ambiente pulito
+lasciava quindi in piedi le credenziali MFA, i tentativi di accesso e — la peggiore — i frammenti
+di backup rimasti, che contengono hash delle password, segreti TOTP e sessioni.
+
+- **Le tabelle si leggono dal catalogo** (`src/lib/backup/azzeramento.ts`): si svuotano tutte
+  quelle presenti in `public` in quel momento. Una tabella aggiunta in futuro viene svuotata senza
+  che nessuno debba ricordarsi di aggiornare un elenco — la stessa lezione del conteggio delle
+  righe attese (0.257.5), che ora nasce dal file e non da una lista scritta a mano.
+- **Le strutture restano**: `TRUNCATE` svuota, non elimina, quindi l'applicazione continua a usare
+  le stesse tabelle subito dopo. Le sequenze ripartono da 1 (`RESTART IDENTITY`).
+- **Le mappature XBRL si ripopolano** nella stessa operazione, come prima.
+
+Conseguenza da conoscere: dopo l'azzeramento vanno reinserite le chiavi dei servizi esterni, che
+prima sopravvivevano. È il senso di «ambiente pulito», ed è scritto anche nel pannello.
+
+Provato su PGlite in `src/lib/backup/azzeramento.test.ts`: una tabella che nessun elenco
+conosceva viene svuotata come le altre, e gli schemi `tenant_*` spariscono.
+
+## 0.257.5 — 2026-12-01
+
+TRE SEMPLIFICAZIONI DEL RIPRISTINO: UN CONTEGGIO, UNA LETTURA, UN MODULO.
+
+Le tre cose vengono dalla revisione della 0.257.0 e hanno tutte la stessa forma: lo stesso lavoro
+fatto in due posti, che nel tempo diverge.
+
+- **Un solo conteggio delle righe attese.** `righeAtteseNelBackup` conta gli INSERT e mette a zero
+  ogni `CREATE TABLE`: le tabelle VUOTE ora fanno parte del confronto. Da lì una tabella persa non
+  si confonde più con una tabella vuota — `contaRighe` non la trova e il confronto la segnala con
+  `-1` — e il numero di tabelle è semplicemente la lunghezza della mappa. È sparito il confronto
+  separato «N tabelle dichiarate / N trovate» (`contaTabelle` in `orchestrazione.ts`), che era lo
+  stesso controllo fatto peggio: due tabelle in meno e una in più davano il totale giusto.
+- **Una sola preparazione del file.** `preparaFile` decifra, valida, e ricava intestazione, avvisi,
+  spazi e righe attese una volta sola; la prova a vuoto e l'esecuzione vera ricevono lo stesso
+  oggetto. Prima il ripristino completo chiamava `preparaScript` due volte sullo stesso contenuto,
+  con due decifrature AES-GCM complete per un file cifrato — e due occasioni di leggere due file
+  diversi.
+- **I pezzi comuni in `src/lib/backup/fileRipristino.ts`.** Lettura del file (frammenti, copia di
+  sicurezza, contenuto diretto), eliminazione dei frammenti, preparazione, copia dello stato prima
+  del ripristino: prima erano duplicati fra `ripristinaDatabase.ts` e `ripristinaSpazio.ts`, che
+  copiavano anche i prefissi `frammenti:` e `copia:`. Il ritaglio di uno spazio non porta più una
+  propria mappa di righe attese: le conta `eseguiRitaglio` dallo script che esegue, e restituisce
+  anche il totale delle righe.
+
+---
+
+## 0.257.4 — 2026-12-01
+
+UNA CHIAVE AI BUONA NON VIENE PIÙ RIFIUTATA PERCHÉ IL CONTO È SENZA CREDITO.
+
+La prova della chiave, prima di salvarla, classificava la risposta del fornitore e fermava il
+salvataggio per ogni esito diverso da «ok» e da «non raggiungibile». Fra quegli esiti ci sono il
+credito esaurito e il limite di richieste (429): due risposte che parlano del conto, non della
+chiave. Il risultato era il peggiore possibile: chi incollava una chiave perfettamente valida si
+sentiva dire «La chiave non è stata accettata dal fornitore», la rigenerava (o rinunciava alle
+funzioni AI) e restava senza capire che il problema era altrove — mentre il credito non si risolve
+cambiando chiave.
+
+- **La domanda è una sola: la chiave è valida?** Il verdetto ora vive in `verdettoChiaveAi`
+  (`src/lib/serviziEsterni/crediti.ts`), con i suoi test: solo un rifiuto della credenziale (401, 403) impedisce il salvataggio. Credito esaurito, limite raggiunto e fornitore muto salvano la
+  chiave con un'**avvertenza**, come già succedeva quando il server non era raggiungibile: la chiave
+  resta buona, è il conto che va sistemato.
+- **Il pannello distingue tre toni.** `ok` (verde), `avvertenza` (giallo), `errore` (rosso). Prima
+  qualsiasi avvertenza su un salvataggio riuscito veniva colorata come un errore, perché il tono
+  era dedotto dalla sola presenza del testo.
+- **Il testo sotto il campo lo dice prima.** «Un conto senza credito o un limite raggiunto non
+  impediscono il salvataggio — la chiave è buona, manca il conto ».
+
+---
+
+## 0.257.3 — 2026-12-01
+
+QUANDO LA RISPOSTA NON ARRIVA, IL PANNELLO DICE «ESITO IGNOTO» INVECE DI «DATABASE NON INTEGRO».
+
+Un ripristino ha due esiti possibili — eseguito, non eseguito — ma un terzo stato reale: **non
+sappiamo**. È quello in cui si finisce quando la richiesta non riceve risposta: la funzione può non
+essere mai stata invocata, oppure aver finito il lavoro e aver perso solo il viaggio di ritorno. Il
+pannello, in quel caso, scriveva «Il database NON è integro» con dentro il testo grezzo
+dell'eccezione (`String(e)`, cioè spesso solo «Failed to fetch»): un'affermazione mai verificata,
+nel momento in cui si ha più bisogno di sapere cosa è successo.
+
+- **Terzo stato, `databaseIntatto: null`.** Le azioni continuano a dire `true` (non toccato) o
+  `false` (toccato) quando lo sanno; il `null` significa «la risposta non è arrivata». Il riquadro
+  mostra un'intestazione «Esito ignoto» e un messaggio che dice ciò che il codice garantisce — la
+  transazione unica non lascia stati intermedi, quindi il database è quello di prima oppure quello
+  del file — e dove guardare: registro dei ripristini e copie di sicurezza. L'eccezione grezza resta
+  nella console, non a schermo.
+- **La prova a vuoto resta «intatta»**, ed è un fatto: si annulla sempre con ROLLBACK, anche quando
+  la risposta si perde. Cambia solo il testo: il file non risulta verificato.
+- **La copia di sicurezza mostrata si azzera a inizio operazione.** Prima restava a schermo quella
+  del ripristino precedente, con il suo riferimento e il suo eventuale errore: sembrava appartenere
+  all'operazione appena avviata.
+- **L'errore del download automatico si vede anche dopo un ripristino di spazio.** Il riquadro della
+  copia esisteva solo dentro l'esito del ripristino completo, ma anche il ripristino di uno spazio
+  produce una copia: se il download falliva, la copia restava sul server senza che nessuno lo
+  sapesse. Ora è lo stesso riquadro nei due posti, con il pulsante per riprovare.
+- **Avvisi di versione e righe incoerenti nella scheda dello spazio.** Il riquadro del ripristino di
+  uno spazio mostrava solo i problemi: gli avvisi sul file (versione più vecchia o più recente,
+  tabelle mancanti) e le tabelle con un numero di righe diverso da quello dichiarato non comparivano
+  da nessuna parte, perché l'altro riquadro — quello del ripristino completo — resta vuoto.
+
+---
+
+## 0.257.2 — 2026-12-01
+
+DUE DIFETTI DEL RIPRISTINO DI UN SOLO SPAZIO: IL REGISTRO CHE RADDOPPIAVA E IL BLOCCO CHE MANCAVA.
+
+Il registro dei ripristini si legge **prima** del COMMIT e si riscrive **dopo**, ed è giusto così per il
+ripristino completo: la tabella è stata cancellata insieme a `public`, e l'unico modo di conservarne la
+storia è rimetterla dentro. Il ripristino di un solo spazio però non cancella `public` — cambia solo lo
+schema dell'ente — e usava la stessa strada: leggeva le voci già presenti e le reinseriva tutte. Ogni
+ripristino di spazio, quindi, duplicava la storia che trovava, e il registro diventava presto
+illeggibile proprio nelle ore in cui serve.
+
+- **Una voce sola, aggiunta.** Il ripristino di uno spazio scrive soltanto la propria voce
+  (`aggiungiVoceRegistro`), lasciando le altre dove sono. Il tetto delle 50 voci resta: oltre quello
+  si eliminano le più vecchie, così la tabella non cresce all'infinito. Il ripristino completo
+  continua a riscrivere la storia, perché per lui è l'unica possibilità.
+- **Il ripristino di spazio prende il blocco unico.** Prima ne era esente, con la motivazione che non
+  cancella le sessioni né `public`: ma i due si contendono gli **schemi**, e un ripristino completo
+  avviato mentre uno spazio veniva ricreato — o il contrario — lasciava un database che nessuno dei
+  due stati descriveva. Ora la seconda operazione riceve la stessa spiegazione del ripristino
+  completo: chi sta lavorando, da quando, e quanto attendere. Il blocco si prende prima della prova a
+  vuoto, che cancella gli schemi dentro la sua transazione.
+
+---
+
+## 0.257.1 — 2026-12-01
+
+IL DOWNLOAD DELLA COPIA DI SICUREZZA NON PASSA PIÙ DALLA MEMORIA TUTTA INSIEME.
+
+La cifratura a riposo (0.257.0) aveva un prezzo che non si vedeva finché la copia era piccola: per
+consegnare un `.sql` leggibile la rotta decifrava il file **intero in RAM**, tenendo insieme il
+base64 (un terzo in più), i byte cifrati e il testo in chiaro. La copia è lo stato completo del
+database, quindi il caso grande non è un'eccezione: è la produzione. E il momento in cui il file
+serve è quello in cui il processo rischia di morire per memoria — cioè si perderebbe l'unica via di
+ritorno proprio quando la si sta usando.
+
+- **Decifratura a blocchi.** La rotta non carica più il file: legge l'intestazione, decodifica il
+  base64 a pezzi (la coda incompleta si completa col pezzo dopo, non si decodifica a metà) e
+  decifra a blocchi e consegna man mano (`decodificaBase64`, `trasformazioneDecifra`,
+  `apriFlussoCopiaSicurezza`). La memoria resta piatta qualunque sia la dimensione della copia.
+- **La chiave si verifica PRIMA di consegnare un byte.** AES-GCM controlla il tag alla fine del
+  flusso: consegnando subito, una chiave sbagliata avrebbe prodotto un `.sql` troncato con l'aria
+  di essere completo. Per questo `apriFlussoCopiaSicurezza` fa una prima passata che decifra e
+  **butta** l'uscita: se la chiave è quella sbagliata si risponde 409 con il messaggio di prima,
+  invece di un file rotto. Costa una seconda lettura dallo storage, che è il prezzo giusto.
+- **Il messaggio dice che cosa fare**, e distingue i due casi: _chiave diversa_ — rimettere la
+  password del Superadmin o la stringa di connessione com'erano al deposito, oppure impostare
+  `CHIAVE_SERVER` con la chiave di allora, e riscaricare entro le 24 ore; _nessuna chiave_ —
+  impostare `CHIAVE_SERVER`; _copia danneggiata_ — usare il backup completo del pannello, che è in
+  chiaro. Il download non è più «l'unica via di ritorno senza spiegazione».
+- **La copia si elimina a trasferimento finito**, non appena la risposta è costruita: prima con un
+  file consegnato a blocchi la cancellazione sarebbe arrivata mentre il file veniva ancora letto.
+  Un download interrotto (rete, scheda chiusa) lascia la copia nello storage, così si può riprovare
+  entro la scadenza.
+- **Ripristino diretto da una copia**: invariato, e continua a leggere il testo intero — lì il
+  contenuto serve per intero alle funzioni di lettura del backup, e il file è già stato scaricato
+  una volta dall'utente.
+
+## 0.257.0 — 2026-12-01
+
+IL PANNELLO DI RIPRISTINO GUARDA PRIMA DI CANCELLARE — E DUE RIPRISTINI NON POSSONO PIÙ
+INCROCIARSI.
+
+Tutte le idee emerse dall'analisi del pannello, insieme. Le prime tre erano quelle che
+contavano davvero: un ripristino che non si accorge di perdere righe, un ripristino da una
+versione più vecchia che spegne le funzioni nuove senza dirlo, e la copia di sicurezza che
+stava in chiaro nello storage.
+
+- **La copia di sicurezza è cifrata a riposo.** Prima era in chiaro di proposito, per non
+  chiedere una seconda passphrase in emergenza. La passphrase giusta non è una seconda password
+  da ricordare: è una chiave che il server ha già (`src/lib/chiaveServer.ts`, da `CHIAVE_SERVER`
+  oppure derivata da `SUPERADMIN_PASSWORD`/`DATABASE_URL`). Il file nello storage è cifrato, il
+  download lo decifra mentre consegna, quindi chi scarica riceve lo stesso `.sql` di prima.
+  Se la chiave del server cambia, le copie già depositate non si aprono più: vivono 24 ore, ed è
+  il motivo per cui questo compromesso è accettabile.
+- **Il ripristino conta le RIGHE, non solo le tabelle.** Il controllo diceva «N tabelle
+  dichiarate, N ripristinate»: un file che perde metà delle righe di una tabella passava. Adesso
+  dentro la transazione, prima del COMMIT, i `count(*)` si confrontano tabella per tabella con gli
+  INSERT scritti nel file; una differenza annulla tutto. La scheda dice quali tabelle non
+  tornavano e di quanto.
+- **La versione del file si confronta con quella installata.** Un backup di tre consegne fa non
+  contiene le tabelle aggiunte dopo, e fino a ieri lo si scopriva giorni dopo, da una pagina che
+  si apriva vuota. Ora l'avviso arriva PRIMA della conferma, e distingue il backup più vecchio,
+  quello più recente e quello che non dichiara la versione.
+- **Un ripristino alla volta.** Due ripristini simultanei — due finestre, due Superadmin, un
+  secondo clic mentre il primo è in corso — si sarebbero cancellati il database a vicenda. Un
+  blocco in `public.ripristino_blocco` (atomico, con scadenza a un'ora per le operazioni uccise
+  dal tetto di durata) fa sì che il secondo riceva la spiegazione di chi sta lavorando. È la
+  condizione che non si era mai potuta provare: da soli non si verifica.
+  Il blocco è provato nei test (`src/lib/backup/blocco.test.ts`, comprese due richieste
+  simultanee), ma una prova su due processi veri richiede due client e due finestre: la
+  procedura è — due sessioni Superadmin in due browser, il ripristino avviato su entrambe nello
+  stesso momento; una procede, l'altra deve rispondere «Un altro ripristino è in corso … da
+  <chi> dalle <ora>» senza toccare il database. Su questa macchina non l'ho potuta eseguire:
+  non c'è un PostgreSQL locale con cui farlo.
+- **Chi altro è collegato si sa prima.** Prima di confermare, il pannello dice quanti utenti
+  hanno una sessione attiva e perderanno l'accesso, e invita a operare in una finestra di
+  manutenzione.
+- **Ripristino diretto da una copia di sicurezza.** Prima, per tornare alla copia di un ripristino
+  sbagliato, bisognava scaricarla e ricaricarla — e il download la elimina, quindi il percorso
+  aveva un solo tentativo. Ora la copia è la sorgente, non viene consumata, e resta la via di
+  ritorno fino alla scadenza. Ha la sua frase di conferma come il file.
+- **Ripristino di UN SOLO spazio.** Per un ente con i dati rovinati, il ripristino completo
+  riporta indietro anche tutti gli altri. Si può ora ricreare il solo schema dello spazio scelto
+  (`tenant_…`), con gli stessi passi — prova a vuoto, copia di sicurezza, transazione unica,
+  verifica delle righe — e senza buttare fuori chi sta lavorando. Gli spazi proposti sono quelli
+  letti DENTRO il file, e il nome dello schema deve corrispondere a uno spazio esistente.
+  È il solo pezzo nuovo che tocca il database, e adesso è provato su un database vero:
+  `src/lib/backup/ritaglio.suDatabase.test.ts` genera un backup con due spazi, ritaglia quello di
+  uno solo e lo esegue in un PGlite VUOTO, poi confronta tabelle e righe con l'originale (valori
+  con a capo, punto e virgola e apice compresi), verifica che l'altro spazio resti quello di oggi
+  e che un file a cui manca una riga venga fermato dal confronto, con il `ROLLBACK` che tiene.
+  L'esecuzione del ritaglio è stata spostata in `src/lib/backup/ritaglio.ts` proprio per questo:
+  il test esegue la stessa funzione della Server Action, non una copia.
+- **Anteprima del file prima della prova.** Versione, data, schemi, tabelle, righe e l'avviso di
+  troncamento arrivano leggendo solo l'intestazione e la coda: si sa che cosa si sta per caricare
+  prima di caricarlo. Un file cifrato lo dice, invece di far finta di averlo letto.
+- **Registro dei ripristini che sopravvive al ripristino.** Chi, quando, da quale file, con quante
+  tabelle e righe, con quale copia di sicurezza. Le righe si leggono PRIMA del COMMIT e si
+  riscrivono DOPO, come per le sessioni: la cancellazione di `public` portava via anche la storia
+  di chi l'aveva fatta.
+- **Le copie dicono quanto occupano e quando spariscono**, con il totale dello storage: prima
+  l'unico modo di saperlo era scaricarle.
+- **Il dump non rimanda più a «Railway»**: il servizio che quel testo nominava non c'entra con
+  questa piattaforma, e per il backup di sicurezza c'è la sezione qui sotto.
+
+## LA CHIAVE DELLE FUNZIONI AI SI SCRIVE DAL PANNELLO, CIFRATA NEL DATABASE
+
+- **Pannello Servizi a pagamento → Chiave delle funzioni AI.** Si incolla la chiave, si salva, si
+  può rimuovere. Vive in `public.impostazioni_segreti` cifrata con la chiave del server: in chiaro
+  non esiste su nessun supporto e non torna mai al browser, che vede solo le ultime quattro cifre
+  e da dove viene (pannello o variabile d'ambiente).
+- **Prima di salvare, la chiave si prova** sul fornitore: una chiave revocata non viene accettata,
+  e il messaggio dice perché (chiave non valida, credito esaurito, limite). Se il server non
+  raggiunge il fornitore la chiave si salva lo stesso, con un avvertimento.
+- **Tutte le funzioni AI la usano a ogni chiamata**, non all'avvio del processo: è il motivo per cui
+  sedici file smettono di leggere `ANTHROPIC_API_KEY` all'import e chiamano `clientAi()`. La
+  variabile d'ambiente resta come ripiego, quindi un'installazione già configurata (cloud con i
+  secret, portable con `apikey.txt`) continua a funzionare senza toccare niente.
+- **Predisposizione per i fornitori futuri.** La riga ha una colonna `provider` e il registro
+  `src/lib/ai/providers.ts` dice come si chiama ciascun fornitore, dove si prende la chiave e quale
+  variabile lo accende: un secondo fornitore — o uno diverso per una sola funzione — è una voce in
+  quel registro e una riga in tabella, non una ricerca in tutto `src/app/actions`.
+
 ## 0.256.72 — 2026-11-30
 
 LE COPIE DI SICUREZZA NON SI PERDONO PIÙ INSIEME ALLA RISPOSTA CHE LE HA CREATE.

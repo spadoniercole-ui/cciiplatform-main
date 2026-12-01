@@ -8,26 +8,22 @@
 // l'ambiente pulito. IRREVERSIBILE — la conferma forte sta
 // nell'interfaccia (va scritta una frase esatta), non qui: questa
 // funzione esegue senza ulteriori domande una volta chiamata.
+//
+// DALLA 0.257.6 LE TABELLE NON SONO PIÙ UN ELENCO. La lista scritta a mano si
+// era fermata alle tabelle di allora: `uso_ai`, `tentativi_accesso`, le due
+// tabelle MFA, `impostazioni_segreti`, `ripristini_registro`,
+// `ripristino_blocco` e `backup_frammenti` erano nate dopo, e un azzeramento
+// per «consegnare un ambiente pulito» le lasciava intatte. Fra queste
+// `backup_frammenti` contiene frammenti di backup completi, cioè hash delle
+// password, segreti TOTP e sessioni. Adesso le tabelle si leggono dal catalogo
+// (`src/lib/backup/azzeramento.ts`): si svuota tutto ciò che in `public` c'è,
+// e una tabella aggiunta domani non richiede di ricordarsi questa action.
 
 import { pool } from '@/lib/db';
 import { seedXbrlTagMappings } from '@/db/seedXbrlTagMappings';
 import { dimenticaTabelleGarantite } from '@/db/provision';
 import { richiediSuperadmin } from '@/lib/autorizzazione';
-
-const TABELLE_GLOBALI = [
-  'spazi',
-  'licenze_spazio',
-  'licenze',
-  'sessioni',
-  'analisi_xbrl_storico',
-  'xbrl_tag_mappings',
-  'admin_spazio_index',
-  'utente_spazio_index',
-  'checklist_modello_base',
-  'dati_settore_cache',
-  'dati_settore_ultima_chiamata',
-  'parametri_sistema',
-];
+import { azzeraSpaziETabelle } from '@/lib/backup/azzeramento';
 
 export interface RisultatoAzzeramento {
   success: boolean;
@@ -39,36 +35,21 @@ export interface RisultatoAzzeramento {
 export async function azzeraDatabaseCompletoAction(): Promise<RisultatoAzzeramento> {
   try {
     await richiediSuperadmin();
-    const schemiRis = await pool.query(
-      `SELECT nspname FROM pg_catalog.pg_namespace WHERE nspname LIKE 'tenant\\_%'`
-    );
-    for (const { nspname } of schemiRis.rows) {
-      await pool.query(`DROP SCHEMA IF EXISTS "${nspname.replace(/"/g, '""')}" CASCADE`);
-    }
+    const esito = await azzeraSpaziETabelle(pool);
     // Il DDL idempotente è già stato eseguito in questo processo: senza
     // dimenticarlo, i nuovi schemi con lo stesso nome non lo riceverebbero
     // più (le tabelle non verrebbero create).
     dimenticaTabelleGarantite();
 
-    let tabelleSvuotate = 0;
-    for (const tabella of TABELLE_GLOBALI) {
-      const esisteRis = await pool.query(
-        `SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1`,
-        [tabella]
-      );
-      if (esisteRis.rows.length === 0) continue;
-      await pool.query(`TRUNCATE TABLE public."${tabella}" RESTART IDENTITY CASCADE`);
-      tabelleSvuotate += 1;
-    }
-
-    // Prima un passo manuale a parte, facile da dimenticare: ora fa
-    // parte della stessa operazione atomica di azzeramento.
+    // Le mappature XBRL sono l'unica tabella globale che deve ripopolarsi da
+    // sola: senza, gli indici non trovano i tag e ogni bilancio risulta non
+    // classificabile. Fa parte della stessa operazione, non è un passo manuale.
     await seedXbrlTagMappings();
 
     return {
       success: true,
-      schemiEliminati: schemiRis.rows.length,
-      tabelleSvuotate,
+      schemiEliminati: esito.schemi.length,
+      tabelleSvuotate: esito.tabelle.length,
     };
   } catch (error: any) {
     console.error('[azzeraDatabaseCompletoAction] Errore:', error);

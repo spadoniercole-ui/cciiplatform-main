@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { NextRequest, NextResponse } from 'next/server';
 import { rifiutaSeNonAutorizzato } from '@/lib/autorizzazione';
@@ -49,14 +50,14 @@ export interface ReportRequestBody {
   andamentoStorico?: AndamentoStoricoInput | null;
 }
 
-// Inizializzazione SDK
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
+// Il client si costruisce a ogni richiesta: la chiave può arrivare dal
+// pannello Servizi e cambiare senza riavvio (0.257.0).
 
 export async function POST(req: NextRequest) {
   try {
     const rifiuto = await rifiutaSeNonAutorizzato('SUPERADMIN');
     if (rifiuto) return rifiuto;
+    const anthropic: Anthropic | null = await clientAi();
     if (!anthropic) {
       return NextResponse.json({ error: messaggioChiaveAiMancante() }, { status: 500 });
     }

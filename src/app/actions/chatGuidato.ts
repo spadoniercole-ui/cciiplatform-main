@@ -14,6 +14,7 @@
 
 import { richiediAccessoAzienda, richiediAccessoScenario } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { ottieniEtichetteAnagraficaEnte } from '@/app/actions/anagraficaEnteConfig';
 import { ottieniAnagraficaEnte, salvaAnagraficaEnteAction } from '@/app/actions/anagraficaEnte';
@@ -21,9 +22,6 @@ import { aggiungiRigaDebitoEnteAction, ottieniDebitiEnte } from '@/app/actions/d
 import { TIPI_DEBITO_ENTE, type TipoDebitoEnte } from '@/lib/debitiEnte/tipoDebito';
 import { salvaRispostaChecklistAction } from '@/app/actions/checklist';
 import type { SezioneChecklist } from '@/lib/checklist/ministeriale';
-
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 export interface MessaggioChatGuidato {
   ruolo: 'utente' | 'assistente';
@@ -70,6 +68,7 @@ export async function chiediGuidaAnagrafica(
   messaggio: string
 ): Promise<RisultatoChatGuidato> {
   await richiediAccessoAzienda(nomeSchema, aziendaId);
+  const anthropic: Anthropic | null = await clientAi();
   if (!anthropic) {
     return { success: false, error: messaggioChiaveAiMancante() };
   }
@@ -236,6 +235,7 @@ export async function chiediGuidaDebitiEnte(
   messaggio: string
 ): Promise<RisultatoChatGuidato> {
   await richiediAccessoAzienda(nomeSchema, aziendaId);
+  const anthropic: Anthropic | null = await clientAi();
   if (!anthropic) {
     return { success: false, error: messaggioChiaveAiMancante() };
   }
@@ -384,6 +384,7 @@ export async function chiediGuidaChecklist(
   messaggio: string
 ): Promise<RisultatoChatGuidato> {
   await richiediAccessoScenario(nomeSchema, scenarioId);
+  const anthropic: Anthropic | null = await clientAi();
   if (!anthropic) {
     return { success: false, error: messaggioChiaveAiMancante() };
   }
@@ -566,6 +567,7 @@ export async function chiediGuidaProposta(
   messaggio: string
 ): Promise<RisultatoChatGuidato> {
   await richiediAccessoScenario(nomeSchema, scenarioId);
+  const anthropic: Anthropic | null = await clientAi();
   if (!anthropic) {
     return { success: false, error: messaggioChiaveAiMancante() };
   }

@@ -18,11 +18,9 @@
 // deve mai andare a cercare altrove.
 
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { richiediSessione } from '@/lib/autorizzazione';
-
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 export interface MessaggioChat {
   ruolo: 'utente' | 'assistente';
@@ -71,6 +69,9 @@ export async function chiediAssistente(
   domanda: string
 ): Promise<RisultatoChiediAssistente> {
   await richiediSessione();
+  // La chiave si legge a ogni chiamata: quella scritta dal pannello vive nel
+  // database e può cambiare senza riavviare il server (0.257.0).
+  const anthropic: Anthropic | null = await clientAi();
   if (!anthropic) {
     return { success: false, error: messaggioChiaveAiMancante() };
   }

@@ -36,40 +36,114 @@
 // NOTA CRITICA: lo script del backup contiene un proprio BEGIN/COMMIT. Va
 // rimosso (`rimuoviTransazione`), altrimenti quel COMMIT chiuderebbe la
 // NOSTRA transazione e la prova a vuoto diventerebbe una cancellazione vera.
+//
+// ---------------------------------------------------------------------------
+// QUELLO CHE È CAMBIATO NELLA 0.257.0
+//
+// 1. UN RIPRISTINO ALLA VOLTA. Due ripristini contemporanei — due finestre,
+//    due Superadmin, o un secondo clic mentre il primo è ancora in corso —
+//    si sarebbero cancellati il database a vicenda. Un lock applicativo
+//    (`src/lib/backup/blocco.ts`) lo impedisce: il secondo riceve una
+//    spiegazione, non un database rotto. Sorprendentemente, questa era la
+//    sola condizione mai provata davvero: si prova sempre da soli.
+//
+// 2. SI CONTANO LE RIGHE, NON SOLO LE TABELLE. Prima la verifica diceva
+//    «il file dichiara N tabelle, ne risultano N»: un ripristino che perde
+//    metà delle righe di una tabella passava. Adesso, DENTRO la transazione,
+//    si confrontano i `count(*)` con gli INSERT scritti nel file, tabella per
+//    tabella, e in caso di differenza si annulla tutto.
+//
+//    Dalla 0.257.5 il conteggio comprende le tabelle VUOTE (una tabella che
+//    non è tornata non si legge, e il confronto la segnala): è lo stesso
+//    controllo che diceva il numero di tabelle, fatto su ogni tabella invece
+//    che sul totale. Il confronto separato «N tabelle dichiarate / N trovate»
+//    è stato tolto, e con lui un conteggio che poteva sbagliare da solo.
+//
+// 3. LA VERSIONE DEL BACKUP SI CONFRONTA CON QUELLA INSTALLATA. Un file di
+//    tre consegne fa non ha le tabelle aggiunte dopo: il ripristino ora lo
+//    dice PRIMA, invece di lasciare che sia una pagina vuota a scoprirlo.
+//
+// 4. IL REGISTRO SOPRAVVIVE AL RIPRISTINO. Chi, quando, da quale file, con
+//    quale copia di sicurezza: le righe si leggono prima del COMMIT e si
+//    riscrivono dopo (vedi `src/lib/backup/registro.ts`).
+//
+// 5. SI PUÒ RIPRISTINARE DIRETTAMENTE UNA COPIA DI SICUREZZA. Fino a ieri
+//    per tornare a quella copia bisognava scaricarla e ricaricarla — con il
+//    file che passa dal disco di chi opera e la copia eliminata al download.
+//    Adesso la copia è la sorgente, e non viene consumata: resta la via di
+//    ritorno finché non scade.
+//
+// 6. LA COPIA DI SICUREZZA È CIFRATA A RIPOSO (vedi `sicurezza.ts`).
 // ---------------------------------------------------------------------------
 
-import { cookies } from 'next/headers';
+import crypto from 'node:crypto';
 import { pool } from '@/lib/db';
-import { decifra } from '@/lib/portableCrypto';
-import { improntaToken } from '@/lib/improntaToken';
-import {
-  leggiBackup,
-  sembraCifrato,
-  rimuoviTransazione,
-  type IntestazioneBackup,
-} from '@/lib/backup/leggi';
-import { generaBackupCompleto } from '@/lib/backup/completo';
-import { salvaBackupSicurezza } from '@/lib/backup/sicurezza';
-import { assemblaFrammenti, eliminaFrammenti } from '@/lib/backup/frammentiServer';
-import { COOKIE_SESSIONE, richiediSuperadmin } from '@/lib/autorizzazione';
+import { type IntestazioneBackup } from '@/lib/backup/leggi';
+import { nomeFileDelRiferimento } from '@/lib/backup/sicurezza';
+import { richiediSuperadmin } from '@/lib/autorizzazione';
 import { dimenticaTabelleGarantite } from '@/db/provision';
+import { type AvvisoVersione } from '@/lib/backup/versione';
+import { confrontaRighe, type RigaIncoerente } from '@/lib/backup/spazio';
+import { leggiRegistro, type VoceRegistro } from '@/lib/backup/registro';
+import { prendiBlocco, rilasciaBlocco } from '@/lib/backup/blocco';
+import {
+  PREFISSO_COPIA,
+  eliminaTemporaneo,
+  preparaFile,
+  recuperaContenuto,
+  salvaCopiaPrimaDelRipristino,
+  type EsitoPreparazione,
+  type Preparato,
+} from '@/lib/backup/fileRipristino';
+import {
+  apriConnessione,
+  chiStaOperando,
+  contaRighe,
+  istruzioniAzzeramento,
+  registroDopoIlRipristino,
+  registroPrimaDelRipristino,
+  reinserisciSessione,
+  rigaDellaSessioneCorrente,
+  sessioniAttiveOltre,
+  sessioneSopravvissuta,
+  tokenCorrente,
+  type Client,
+} from '@/lib/backup/orchestrazione';
 
 export interface RisultatoRipristino {
   success: boolean;
   fase:
     | 'lettura'
     | 'validazione'
+    | 'blocco'
     | 'prova'
     | 'backup_sicurezza'
     | 'esecuzione'
     | 'verifica'
     | 'completato';
-  /** true se il database NON e' stato toccato: l'errore e' recuperabile. */
-  databaseIntatto: boolean;
+  /**
+   * true se il database NON e' stato toccato, false se lo e' stato, null se non
+   * lo sappiamo.
+   *
+   * Il `null` esiste per il caso in cui la risposta non arrivi affatto: la
+   * richiesta può non essere mai arrivata, oppure essere arrivata, aver fatto
+   * il lavoro e aver perso solo la risposta. Dire «intatto» o «non integro» in
+   * quel momento sarebbe un'affermazione che nessuno ha verificato: il
+   * pannello dice «esito ignoto» e indica cosa guardare per saperne di più.
+   */
+  databaseIntatto: boolean | null;
   intestazione?: IntestazioneBackup;
   problemi?: string[];
+  /** Che cosa aspettarsi dalla versione del file rispetto a quella installata. */
+  avvisi?: AvvisoVersione[];
+  /** Gli spazi presenti nel file: servono al ripristino di un solo spazio. */
+  schemiTenant?: string[];
+  /** Quanti altri utenti collegati perderanno la sessione. */
+  sessioniAttive?: number;
   tabelleRipristinate?: number;
   righeRipristinate?: number;
+  /** Tabelle le cui righe non corrispondevano a quelle scritte nel file. */
+  righeIncoerenti?: RigaIncoerente[];
   /**
    * Stato salvato prima del ripristino. Il CONTENUTO non viaggia qui: la
    * risposta di una Server Action viene scartata sopra 4,5 MB, e questo file
@@ -93,180 +167,61 @@ export interface RisultatoRipristino {
   error?: string;
 }
 
-type Client = {
-  query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
-  release: () => void;
-};
-
-/**
- * Recupera il contenuto del backup.
- *
- * Due strade, perché i file grandi non possono attraversare una Server
- * Action: sopra i ~4,5 MB la piattaforma di hosting respinge la richiesta
- * prima ancora di invocare la funzione. In quel caso il browser spezza il
- * file in frammenti, li invia con più chiamate, e qui passa solo un
- * riferimento `frammenti:<id>` che viene ricomposto.
- *
- * I frammenti contengono tutte le credenziali della piattaforma, e la regola
- * qui è che i file caricati non si conservano mai: si eliminano quando la
- * prova fallisce e in ogni uscita del ripristino (vedi `ripristinaDatabaseAction`).
- * Per quello che non si può intercettare — la funzione spenta dal tetto di
- * durata, la pagina chiusa a metà — c'è la scadenza di
- * `src/lib/backup/frammentiServer.ts`.
- */
-const PREFISSO_FRAMMENTI = 'frammenti:';
-
-async function recuperaContenuto(riferimento: string): Promise<string> {
-  if (!riferimento.startsWith(PREFISSO_FRAMMENTI)) return riferimento;
-  return assemblaFrammenti(riferimento.slice(PREFISSO_FRAMMENTI.length));
+/** Nome del file per il registro: il browser può dire qualunque cosa. */
+function nomeFilePulito(nome?: string): string | null {
+  if (!nome) return null;
+  // Caratteri di controllo tolti uno per uno, non con un'espressione
+  // regolare: un intervallo che li nomina è esattamente ciò che la regola
+  // `no-control-regex` vieta, e la variante esplicita si legge meglio.
+  const pulito = Array.from(nome)
+    .filter((c) => {
+      const codice = c.codePointAt(0) ?? 0;
+      return codice >= 0x20 && codice !== 0x7f;
+    })
+    .join('')
+    .trim();
+  return pulito ? pulito.slice(0, 200) : null;
 }
 
 /**
- * Elimina i frammenti temporanei. Non deve mai bloccare il flusso, ma non va
- * saltata: contengono le credenziali della piattaforma e non devono
- * sopravvivere all'operazione.
+ * Prepara il file e, se non si può, la risposta già pronta per il pannello.
+ *
+ * `preparaFile` era fuori da qualunque try: un'eccezione (memoria esaurita su
+ * un file grande, un'espressione regolare che esplode) usciva dal confine
+ * della Server Action, e in produzione Next nasconde il messaggio lasciando
+ * solo un digest. Nessuna eccezione deve poter uscire senza una spiegazione
+ * leggibile, e la stessa preparazione serve a due chiamanti.
  */
-async function eliminaTemporaneo(riferimento: string): Promise<void> {
-  if (!riferimento.startsWith(PREFISSO_FRAMMENTI)) return;
-  await eliminaFrammenti(riferimento.slice(PREFISSO_FRAMMENTI.length));
-}
-
-async function preparaScript(
-  contenutoFile: string,
+async function preparaOErrore(
+  contenuto: string,
   passphrase?: string
-): Promise<
-  { ok: true; sql: string; intestazione?: IntestazioneBackup } | { ok: false; problemi: string[] }
-> {
-  let testo = contenutoFile;
-
-  if (sembraCifrato(contenutoFile)) {
-    if (!passphrase) {
-      return {
-        ok: false,
-        problemi: ['Il file risulta cifrato: serve la passphrase con cui è stato generato.'],
-      };
-    }
-    try {
-      testo = decifra(Buffer.from(contenutoFile, 'base64'), passphrase).toString('utf8');
-    } catch {
-      // AES-GCM ha un tag di autenticazione: una passphrase errata fallisce
-      // qui, non produce testo plausibile.
-      return {
-        ok: false,
-        problemi: [
-          'Decifratura non riuscita: la passphrase è errata, oppure il file è danneggiato.',
-        ],
-      };
-    }
-  }
-
-  const esito = leggiBackup(testo);
-  if (!esito.valido) return { ok: false, problemi: esito.problemi };
-  return { ok: true, sql: rimuoviTransazione(testo), intestazione: esito.intestazione };
-}
-
-/** Istruzioni di cancellazione dello schema esistente. */
-async function istruzioniAzzeramento(client: Client): Promise<string[]> {
-  const schemi = await client.query(
-    `SELECT nspname FROM pg_catalog.pg_namespace WHERE nspname LIKE 'tenant\\_%'`
-  );
-  const tabelle = await client.query(
-    `SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = 'public'`
-  );
-  return [
-    ...schemi.rows.map((s) => `DROP SCHEMA IF EXISTS "${String(s.nspname)}" CASCADE`),
-    ...tabelle.rows.map((t) => `DROP TABLE IF EXISTS "public"."${String(t.tablename)}" CASCADE`),
-  ];
-}
-
-/** Dopo il ripristino: la sessione che sta chiamando è ancora nel database? */
-async function sessioneSopravvissuta(): Promise<boolean> {
+): Promise<{ ok: true; prep: Preparato } | { ok: false; esito: RisultatoRipristino }> {
+  let prep: EsitoPreparazione;
   try {
-    const token = (await cookies()).get(COOKIE_SESSIONE)?.value;
-    if (!token) return false;
-    const r = await pool.query('SELECT 1 FROM sessioni WHERE token = $1 AND expires_at > now()', [
-      improntaToken(token),
-    ]);
-    return r.rows.length > 0;
+    prep = await preparaFile(contenuto, passphrase);
   } catch (error: unknown) {
-    // Tabella assente (backup vecchio, senza `sessioni`) o lettura fallita: si
-    // assume il caso prudente, cioè che occorra rientrare.
-    console.error('[ripristino] verifica della sessione non riuscita:', error);
-    return false;
+    return {
+      ok: false,
+      esito: {
+        success: false,
+        fase: 'validazione',
+        databaseIntatto: true,
+        problemi: [`Lettura del file non riuscita: ${(error as Error).message}`],
+      },
+    };
   }
-}
-
-/** Una riga di `sessioni`, così com'è: il token qui è già l'impronta. */
-type RigaSessione = {
-  token: string;
-  ruolo: string;
-  workspace_id: number | null;
-  email: string | null;
-  username: string | null;
-  expires_at: Date;
-};
-
-/**
- * Legge ADESSO la sessione del chiamante. Va fatto prima di toccare il
- * database: dopo il COMMIT la tabella `sessioni` è quella del backup, e questa
- * riga non c'è più.
- */
-async function rigaDellaSessioneCorrente(): Promise<RigaSessione | null> {
-  try {
-    const token = (await cookies()).get(COOKIE_SESSIONE)?.value;
-    if (!token) return null;
-    const r = await pool.query(
-      `SELECT token, ruolo, workspace_id, email, username, expires_at
-         FROM sessioni WHERE token = $1`,
-      [improntaToken(token)]
-    );
-    return (r.rows[0] as RigaSessione | undefined) ?? null;
-  } catch (error: unknown) {
-    console.error('[ripristino] sessione corrente non leggibile:', error);
-    return null;
+  if (!prep.ok) {
+    return {
+      ok: false,
+      esito: {
+        success: false,
+        fase: 'validazione',
+        databaseIntatto: true,
+        problemi: prep.problemi,
+      },
+    };
   }
-}
-
-/**
- * Rimette nel database ripristinato la riga della sessione con cui si è appena
- * ripristinato: stesso token (già in forma di impronta) e stessa scadenza.
- *
- * Senza questo, chi ripristina un backup di ieri resta fuori dalla porta: la
- * tabella `sessioni` che arriva dal file non contiene la sua riga, e il cookie
- * nel browser non corrisponde a niente. Non è una comodità — un database appena
- * sostituito è esattamente il momento in cui si deve poter controllare che sia
- * a posto, e chi ha appena fatto l'operazione non deve sperare che il backup
- * contenga una sua sessione.
- *
- * Funziona perché la riga di `sessioni` basta a sé: ruolo, spazio, identità e
- * scadenza sono scritti lì. Il Superadmin, l'unico che può ripristinare, non
- * esiste nemmeno nella tabella degli utenti — le sue credenziali stanno nelle
- * variabili d'ambiente — quindi nessuna riga del backup può contraddirlo.
- *
- * La tabella può mancare o essere più vecchia del codice (un backup senza
- * `email` e `username`): `assicuraTabellaSessioni` la crea e la completa prima
- * dell'inserimento.
- */
-async function reinserisciSessione(riga: RigaSessione): Promise<void> {
-  const { assicuraTabellaSessioni } = await import('@/db/ensureTables');
-  await assicuraTabellaSessioni();
-  // Si toglie l'eventuale riga identica arrivata dal backup, invece di
-  // contare su `ON CONFLICT`: un `sessioni` molto vecchio può non avere il
-  // vincolo di unicità sul token, e l'inserimento fallirebbe senza motivo.
-  await pool.query('DELETE FROM sessioni WHERE token = $1', [riga.token]);
-  await pool.query(
-    `INSERT INTO sessioni (token, ruolo, workspace_id, email, username, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [riga.token, riga.ruolo, riga.workspace_id, riga.email, riga.username, riga.expires_at]
-  );
-}
-
-async function contaTabelle(client: Client): Promise<number> {
-  const t = await client.query(
-    `SELECT count(*)::int AS n FROM pg_catalog.pg_tables
-      WHERE schemaname = 'public' OR schemaname LIKE 'tenant\\_%'`
-  );
-  return Number((t.rows[0] as { n: number })?.n ?? 0);
+  return { ok: true, prep };
 }
 
 /**
@@ -274,56 +229,27 @@ async function contaTabelle(client: Client): Promise<number> {
  * compresa — dentro una transazione che viene poi annullata. Il database
  * resta esattamente com'era.
  *
+ * Riceve il file GIÀ preparato: la prova e l'esecuzione vera condividono la
+ * stessa lettura, invece di decifrare e rileggere il file una volta per una.
+ *
+ * Le righe non si verificano qui: la prova serve a sapere se lo script gira,
+ * e la verifica è dell'esecuzione. Il numero di tabelle è quello che il file
+ * descrive — tabelle vuote comprese — non un conteggio del catalogo: se ne
+ * manca una, è il confronto delle righe a nominarla.
+ *
  * Funzione interna: non verifica il chiamante e non tocca i frammenti,
  * perché `ripristinaDatabaseAction` la richiama e poi rilegge lo STESSO
- * riferimento. L'eliminazione dei frammenti sta ai due punti d'ingresso qui
+ * riferimento. L'eliminazione dei frammenti sta ai punti d'ingresso qui
  * sotto, che conoscono l'esito dell'operazione intera.
  */
-async function provaRipristino(
-  contenutoFile: string,
-  passphrase?: string
-): Promise<RisultatoRipristino> {
-  let contenuto: string;
-  try {
-    contenuto = await recuperaContenuto(contenutoFile);
-  } catch (error: unknown) {
-    return {
-      success: false,
-      fase: 'lettura',
-      databaseIntatto: true,
-      problemi: [(error as Error).message],
-    };
-  }
-
-  // preparaScript era fuori da qualunque try: un'eccezione qui (memoria
-  // esaurita su un file grande, un'espressione regolare che esplode)
-  // usciva dal confine della Server Action, e in produzione Next nasconde il
-  // messaggio lasciando solo un digest. Nessuna eccezione deve poter uscire
-  // di qui senza una spiegazione leggibile.
-  let prep: Awaited<ReturnType<typeof preparaScript>>;
-  try {
-    prep = await preparaScript(contenuto, passphrase);
-  } catch (error: unknown) {
-    return {
-      success: false,
-      fase: 'validazione',
-      databaseIntatto: true,
-      problemi: [`Lettura del file non riuscita: ${(error as Error).message}`],
-    };
-  }
-  if (!prep.ok) {
-    return { success: false, fase: 'validazione', databaseIntatto: true, problemi: prep.problemi };
-  }
-
-  let client: Client;
-  try {
-    client = (await pool.connect()) as Client;
-  } catch (error: unknown) {
+async function provaContenuto(prep: Preparato): Promise<RisultatoRipristino> {
+  const client: Client | null = await apriConnessione();
+  if (!client) {
     return {
       success: false,
       fase: 'prova',
       databaseIntatto: true,
-      problemi: [`Connessione al database non riuscita: ${(error as Error).message}`],
+      problemi: ['Connessione al database non riuscita.'],
     };
   }
 
@@ -334,14 +260,18 @@ async function provaRipristino(
         await client.query(istruzione);
       }
       await client.query(prep.sql);
-      const tabelle = await contaTabelle(client);
 
       return {
         success: true,
         fase: 'prova',
         databaseIntatto: true,
         intestazione: prep.intestazione,
-        tabelleRipristinate: tabelle,
+        avvisi: prep.avvisi,
+        // Gli spazi del file: il pannello li offre per il ripristino di uno
+        // solo. Si leggono nella preparazione, una volta per tutto.
+        schemiTenant: prep.schemiTenant,
+        sessioniAttive: await sessioniAttiveOltre(await tokenCorrente()),
+        tabelleRipristinate: prep.atteseRighe.size,
       };
     } finally {
       // SEMPRE, anche in caso di successo: questa è una prova, non il
@@ -355,6 +285,7 @@ async function provaRipristino(
       fase: 'prova',
       databaseIntatto: true,
       intestazione: prep.intestazione,
+      avvisi: prep.avvisi,
       problemi: [
         `Lo script non è eseguibile: ${(error as Error).message}`,
         'La prova è stata annullata: il database non è stato toccato.',
@@ -370,13 +301,52 @@ export async function provaRipristinoAction(
   passphrase?: string
 ): Promise<RisultatoRipristino> {
   await richiediSuperadmin();
-  const esito = await provaRipristino(contenutoFile, passphrase);
+  let contenuto: string;
+  try {
+    contenuto = await recuperaContenuto(contenutoFile);
+  } catch (error: unknown) {
+    return {
+      success: false,
+      fase: 'lettura',
+      databaseIntatto: true,
+      problemi: [(error as Error).message],
+    };
+  }
+
+  const preparato = await preparaOErrore(contenuto, passphrase);
+  const esito = preparato.ok ? await provaContenuto(preparato.prep) : preparato.esito;
   // Una prova fallita non riuscirà nemmeno al secondo colpo con gli stessi
   // frammenti: il file va ricaricato, e il browser lo rimanda a ogni
   // tentativo. Nel frattempo una copia INTERA del database non deve restare
   // nella tabella di appoggio ad aspettare la scadenza.
   if (!esito.success) await eliminaTemporaneo(contenutoFile);
   return esito;
+}
+
+/** La voce di registro di questa operazione. */
+function voceDelRipristino(dati: {
+  operatore: string;
+  operazione: string;
+  nomeFile: string | null;
+  intestazione?: IntestazioneBackup;
+  tabelle?: number;
+  esito: string;
+  copia?: string | null;
+  dettaglio?: string | null;
+}): VoceRegistro {
+  return {
+    istante: new Date().toISOString(),
+    operatore: dati.operatore,
+    operazione: dati.operazione,
+    file: dati.nomeFile,
+    versione: dati.intestazione?.versioneApp ?? null,
+    schemi: dati.intestazione?.schemi ?? null,
+    tabelle: dati.tabelle ?? dati.intestazione?.tabelle ?? null,
+    righe: dati.intestazione?.righe ?? null,
+    esito: dati.esito,
+    copia: dati.copia ?? null,
+    dettaglio: dati.dettaglio ?? null,
+  };
 }
 
 /**
@@ -390,14 +360,48 @@ export async function provaRipristinoAction(
  */
 async function ripristina(
   contenutoFile: string,
-  passphrase?: string
+  passphrase: string | undefined,
+  nomeFile: string | null,
+  operazione: 'completo' | 'da-copia'
 ): Promise<RisultatoRipristino> {
   // Prima di qualsiasi cosa: la riga della sessione con cui si sta operando.
   // Dopo il COMMIT il database è quello del backup e la riga non c'è più.
   const rigaSessione = await rigaDellaSessioneCorrente();
+  const operatore = chiStaOperando(rigaSessione);
 
-  const prova = await provaRipristino(contenutoFile, passphrase);
-  if (!prova.success) return prova;
+  // IL BLOCCO, PRIMA DI TUTTO (0.257.0). Prenderlo qui e non dopo la prova
+  // significa che due richieste simultanee non arrivano nemmeno a generare
+  // due copie di sicurezza: la seconda si ferma subito, con la spiegazione di
+  // chi sta lavorando. Il suffisso casuale rende il blocco nostro e di
+  // nessun altro, così il rilascio non cancella quello di un altro processo.
+  const chiBlocco = `${operatore} · ${crypto.randomUUID().slice(0, 8)}`;
+  const blocco = await prendiBlocco(pool, chiBlocco);
+  if (!blocco.ok) {
+    return {
+      success: false,
+      fase: 'blocco',
+      databaseIntatto: true,
+      problemi: [blocco.messaggio ?? 'Un altro ripristino è in corso.'],
+    };
+  }
+
+  try {
+    return await eseguiRipristino(contenutoFile, passphrase, nomeFile, operazione, rigaSessione);
+  } finally {
+    await rilasciaBlocco(pool, chiBlocco);
+  }
+}
+
+async function eseguiRipristino(
+  contenutoFile: string,
+  passphrase: string | undefined,
+  nomeFile: string | null,
+  operazione: 'completo' | 'da-copia',
+  rigaSessione: Awaited<ReturnType<typeof rigaDellaSessioneCorrente>>
+): Promise<RisultatoRipristino> {
+  const operatore = chiStaOperando(rigaSessione);
+  // Il registro va letto PRIMA: dopo il COMMIT la tabella è quella del file.
+  const registroPrecedente = await registroPrimaDelRipristino();
 
   let contenuto: string;
   try {
@@ -411,36 +415,50 @@ async function ripristina(
     };
   }
 
-  let prep: Awaited<ReturnType<typeof preparaScript>>;
-  try {
-    prep = await preparaScript(contenuto, passphrase);
-  } catch (error: unknown) {
-    return {
-      success: false,
-      fase: 'validazione',
-      databaseIntatto: true,
-      problemi: [`Lettura del file non riuscita: ${(error as Error).message}`],
-    };
+  // UNA SOLA PREPARAZIONE DEL FILE (0.257.5). Prima il file veniva decifrato
+  // e riletto due volte — una per la prova, una per eseguire — e fra le due
+  // letture poteva persino cambiare. Qui si legge una volta, e prova ed
+  // esecuzione ricevono lo stesso oggetto.
+  const preparato = await preparaOErrore(contenuto, passphrase);
+  if (!preparato.ok) {
+    // Un tentativo fallito è un'informazione che serve: si scrive nel
+    // registro, dove il database è intatto e sopravvive alla lettura.
+    await registroDopoIlRipristino(
+      registroPrecedente,
+      voceDelRipristino({
+        operatore,
+        operazione,
+        nomeFile,
+        esito: `annullato (${preparato.esito.fase})`,
+        dettaglio: preparato.esito.problemi?.join(' ') ?? null,
+      })
+    );
+    return preparato.esito;
   }
-  if (!prep.ok) {
-    return { success: false, fase: 'validazione', databaseIntatto: true, problemi: prep.problemi };
+  const prep = preparato.prep;
+
+  const prova = await provaContenuto(prep);
+  if (!prova.success) {
+    // La prova ha già la forma della risposta: si registra e si restituisce.
+    await registroDopoIlRipristino(
+      registroPrecedente,
+      voceDelRipristino({
+        operatore,
+        operazione,
+        nomeFile,
+        intestazione: prep.intestazione,
+        esito: `annullato (${prova.fase})`,
+        dettaglio: prova.problemi?.join(' ') ?? null,
+      })
+    );
+    return prova;
   }
 
-  // Backup di sicurezza dello stato corrente. In chiaro di proposito:
-  // chiedere una seconda passphrase in un momento di emergenza è un modo per
-  // perdere anche quella.
-  //
-  // Il generatore è lo stesso di `/api/backup-database`, chiamato QUI dentro
-  // il server: questo file deve esistere prima che si cancelli qualcosa, e non
-  // può dipendere dal fatto che il browser abbia scaricato qualcos'altro. Il
-  // contenuto però non torna nella risposta (0.256.66): viene depositato
-  // nello storage privato e il browser lo scarica dalla rotta in streaming.
+  // Backup di sicurezza dello stato corrente, generato e depositato da un solo
+  // posto condiviso con il ripristino di spazio (`fileRipristino.ts`).
   let backupSicurezza: RisultatoRipristino['backupSicurezza'];
   try {
-    const b = await generaBackupCompleto();
-    const nomeFile = b.nomeFile.replace('.sql', '-PRIMA-DEL-RIPRISTINO.sql');
-    const riferimento = await salvaBackupSicurezza(nomeFile, b.contenuto);
-    backupSicurezza = { nomeFile, riferimento, byte: b.byte };
+    backupSicurezza = await salvaCopiaPrimaDelRipristino('-PRIMA-DEL-RIPRISTINO.sql');
   } catch (e) {
     console.error('[ripristino] backup di sicurezza non riuscito:', e);
   }
@@ -457,16 +475,14 @@ async function ripristina(
     };
   }
 
-  let client: Client;
-  try {
-    client = (await pool.connect()) as Client;
-  } catch (error: unknown) {
+  const client = await apriConnessione();
+  if (!client) {
     return {
       success: false,
       fase: 'esecuzione',
       databaseIntatto: true,
       backupSicurezza,
-      problemi: [`Connessione al database non riuscita: ${(error as Error).message}`],
+      problemi: ['Connessione al database non riuscita.'],
     };
   }
 
@@ -478,19 +494,43 @@ async function ripristina(
       }
       await client.query(prep.sql);
 
-      const tabelle = await contaTabelle(client);
-      const attese = prova.intestazione?.tabelle ?? null;
-
-      if (attese !== null && tabelle !== attese) {
-        // Discrepanza: si annulla, invece di lasciare un database dubbio.
+      // LE RIGHE, E CON LORO LE TABELLE (0.257.5). Il file dichiara le righe
+      // di ogni tabella, comprese quelle VUOTE: una tabella che non è tornata
+      // non si legge, e `confrontaRighe` la segnala con `-1`. Il numero di
+      // tabelle non si confronta più a parte: era lo stesso controllo fatto
+      // peggio — due tabelle in meno e una in più davano il totale giusto.
+      const tabelle = prep.atteseRighe.size;
+      const lette = await contaRighe(client, prep.atteseRighe.keys());
+      const righeIncoerenti = confrontaRighe(prep.atteseRighe, lette);
+      if (righeIncoerenti.length > 0) {
         await client.query('ROLLBACK');
+        await registroDopoIlRipristino(
+          registroPrecedente,
+          voceDelRipristino({
+            operatore,
+            operazione,
+            nomeFile,
+            intestazione: prep.intestazione,
+            tabelle,
+            esito: 'annullato (righe non corrispondenti)',
+            copia: backupSicurezza.nomeFile,
+            dettaglio: righeIncoerenti
+              .slice(0, 5)
+              .map((r) => `${r.tabella} ${r.lette}/${r.attese}`)
+              .join(', '),
+          })
+        );
         return {
           success: false,
           fase: 'verifica',
           databaseIntatto: true,
           backupSicurezza,
+          righeIncoerenti,
           problemi: [
-            `Il backup dichiarava ${attese} tabelle, dopo il ripristino ne risultano ${tabelle}.`,
+            `${righeIncoerenti.length} ${righeIncoerenti.length === 1 ? 'tabella non corrisponde' : 'tabelle non corrispondono'} al contenuto del file (prime: ${righeIncoerenti
+              .slice(0, 3)
+              .map((r) => `${r.tabella} ${r.lette}/${r.attese}`)
+              .join(', ')}).`,
             'L’operazione è stata annullata: il database è rimasto quello di prima.',
           ],
         };
@@ -511,18 +551,52 @@ async function ripristina(
           console.error('[ripristino] sessione non reinserita:', error);
         }
       }
+
+      // Il registro: la tabella è stata cancellata dal file, quindi si
+      // riscrive da zero con le voci di prima e questa.
+      await registroDopoIlRipristino(
+        registroPrecedente,
+        voceDelRipristino({
+          operatore,
+          operazione,
+          nomeFile,
+          intestazione: prep.intestazione,
+          tabelle,
+          esito: 'completato',
+          copia: backupSicurezza.nomeFile,
+          dettaglio:
+            righeIncoerenti.length === 0 && tabelle > 0
+              ? `righe verificate su ${tabelle} tabelle`
+              : null,
+        })
+      );
+
       return {
         success: true,
         fase: 'completato',
         databaseIntatto: false,
-        intestazione: prova.intestazione,
+        intestazione: prep.intestazione,
+        avvisi: prep.avvisi,
+        schemiTenant: prep.schemiTenant,
         tabelleRipristinate: tabelle,
-        righeRipristinate: prova.intestazione?.righe ?? undefined,
+        righeRipristinate: prep.intestazione?.righe ?? undefined,
         backupSicurezza,
         sessioneValida: await sessioneSopravvissuta(),
       };
     } catch (error: unknown) {
       await client.query('ROLLBACK');
+      await registroDopoIlRipristino(
+        registroPrecedente,
+        voceDelRipristino({
+          operatore,
+          operazione,
+          nomeFile,
+          intestazione: prep.intestazione,
+          esito: 'annullato (esecuzione)',
+          copia: backupSicurezza.nomeFile,
+          dettaglio: (error as Error).message.slice(0, 500),
+        })
+      );
       return {
         success: false,
         fase: 'esecuzione',
@@ -556,12 +630,66 @@ async function ripristina(
  */
 export async function ripristinaDatabaseAction(
   contenutoFile: string,
-  passphrase?: string
+  passphrase?: string,
+  nomeFile?: string
 ): Promise<RisultatoRipristino> {
   await richiediSuperadmin();
   try {
-    return await ripristina(contenutoFile, passphrase);
+    return await ripristina(contenutoFile, passphrase, nomeFilePulito(nomeFile), 'completo');
   } finally {
     await eliminaTemporaneo(contenutoFile);
+  }
+}
+
+/**
+ * Ripristino DIRETTO da una copia di sicurezza (0.257.0).
+ *
+ * Prima, tornare alla copia di un ripristino sbagliato voleva dire scaricarla
+ * sul PC e ricaricarla — e il download la elimina dallo storage, quindi il
+ * percorso aveva un solo tentativo e passava da un file che nel frattempo
+ * poteva finire in una cartella sbagliata. Qui la copia è la sorgente: onorata
+ * con gli stessi passi del ripristino da file (blocco, prova, copia dello
+ * stato corrente, transazione, verifica delle righe).
+ *
+ * La copia NON viene consumata: resta la via di ritorno finché non scade o
+ * qualcuno la elimina dal pannello. Proprio per questo la scelta non può
+ * essere un clic: serve la frase di conferma, come per il file.
+ */
+export async function ripristinaDaCopiaAction(
+  riferimento: string,
+  nomeFile?: string
+): Promise<RisultatoRipristino> {
+  await richiediSuperadmin();
+  if (!nomeFileDelRiferimento(riferimento)) {
+    return {
+      success: false,
+      fase: 'lettura',
+      databaseIntatto: true,
+      problemi: ['Il riferimento non è una copia di sicurezza di questa piattaforma.'],
+    };
+  }
+  return ripristina(
+    `${PREFISSO_COPIA}${riferimento}`,
+    undefined,
+    nomeFilePulito(nomeFile) ?? nomeFileDelRiferimento(riferimento),
+    'da-copia'
+  );
+}
+
+/**
+ * Il registro dei ripristini (0.257.0). Letto dal pannello Parametri: senza,
+ * le risposte alle domande «chi ha ripristinato e quando» restano nella
+ * memoria di chi c'era.
+ */
+export async function elencoRipristiniAction(): Promise<{
+  success: boolean;
+  voci?: VoceRegistro[];
+  error?: string;
+}> {
+  await richiediSuperadmin();
+  try {
+    return { success: true, voci: await leggiRegistro(pool) };
+  } catch (error: unknown) {
+    return { success: false, error: (error as Error).message };
   }
 }

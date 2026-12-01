@@ -27,9 +27,24 @@
 //   - viene accettato solo se ha la forma dei riferimenti che generiamo noi
 //     (`src/lib/backup/sicurezza.ts`), e la copia è eliminata appena il
 //     flusso è arrivato in fondo: al secondo tentativo non c'è più niente.
+//
+// COSA CAMBIA CON LA CIFRATURA A RIPOSO (0.257.0). La copia nello storage è
+// cifrata con la chiave del server; chi scarica deve ricevere un .sql
+// leggibile, quindi la decifratura avviene qui, una volta, e il file consegnato
+// è quello di sempre. Se la chiave del server è cambiata dopo il deposito la
+// copia non si apre: 409 con la spiegazione, invece di un file di rumore.
+//
+// COME AVVIENE ADESSO LA DECIFRATURA (0.257.1). A blocchi, non tutta insieme:
+// la copia di un database vero può essere grande, e caricarla in memoria
+// poteva far morire il processo proprio quando quel file è la via di ritorno.
+// `apriFlussoCopiaSicurezza` verifica la chiave in una passata che non
+// consegna nulla (GCM controlla il tag alla fine) e poi restituisce il flusso
+// decifrato. Per questo il 409 resta possibile PRIMA che parta un byte: se la
+// chiave è quella sbagliata non si scarica un file troncato, si legge un
+// messaggio che dice cosa fare.
 
 import { NextResponse } from 'next/server';
-import { apriBackupSicurezza, eliminaBackupSicurezza } from '@/lib/backup/sicurezza';
+import { apriFlussoCopiaSicurezza, eliminaBackupSicurezza } from '@/lib/backup/sicurezza';
 
 export const runtime = 'nodejs';
 // La consegna di un file grande è un trasferimento, non un calcolo: il tetto
@@ -45,38 +60,38 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    const aperto = await apriBackupSicurezza(riferimento);
+    const aperto = await apriFlussoCopiaSicurezza(riferimento);
     if (!aperto) {
       return NextResponse.json(
         { error: 'Backup di sicurezza non trovato, oppure già scaricato ed eliminato.' },
         { status: 404 }
       );
     }
+    if ('errore' in aperto) {
+      return NextResponse.json({ error: aperto.errore }, { status: 409 });
+    }
 
-    // Il flusso viene riversato nel corpo e la copia eliminata solo alla fine:
-    // cancellarla subito spezzerebbe un trasferimento ancora in corso.
-    const lettore = aperto.stream.getReader();
-    const flusso = new ReadableStream<Uint8Array>({
-      async pull(controller) {
-        const pezzo = await lettore.read();
-        if (pezzo.done) {
-          controller.close();
-          await eliminaBackupSicurezza(riferimento);
-          return;
-        }
-        controller.enqueue(pezzo.value);
-      },
-      cancel() {
-        void lettore.cancel();
-        void eliminaBackupSicurezza(riferimento);
-      },
-    });
+    // La copia si elimina quando il flusso è arrivato in fondo, non prima: il
+    // file viene letto mentre viene consegnato, e cancellarlo all'inizio
+    // significherebbe chiudere il rubinetto mentre l'acqua scorre. Se il
+    // download si interrompe (rete, scheda chiusa) la copia RESTA, così si può
+    // riprovare entro le ventiquattro ore.
+    const consegna = aperto.flusso.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        flush() {
+          return eliminaBackupSicurezza(riferimento);
+        },
+      })
+    );
 
-    return new Response(flusso, {
+    return new Response(consegna, {
       headers: {
         'Content-Type': 'application/sql; charset=utf-8',
         'Content-Disposition': `attachment; filename="${aperto.nomeFile}"`,
         'Cache-Control': 'no-store',
+        // Se era cifrata a riposo, chi scarica lo sa: il file che riceve è in
+        // chiaro, e vale la pena dirlo senza doverlo dedurre.
+        'X-Copia-Cifrata-A-Riposo': aperto.cifrata ? 'si' : 'no',
       },
     });
   } catch (error: unknown) {

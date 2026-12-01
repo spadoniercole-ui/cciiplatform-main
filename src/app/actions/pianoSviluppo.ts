@@ -15,6 +15,7 @@ import { storicoDaStatoAttuale, type PartenzaPiano } from '@/lib/piano/statoAttu
 import { DATI_VUOTI } from '@/lib/posizioneAggiornata/schemaCampi';
 import { ottieniContestoAccessoSpazio } from '@/app/actions/spazi';
 import Anthropic from '@anthropic-ai/sdk';
+import { chiaveAi } from '@/lib/ai/cliente';
 import { istruzioniLessicoPerPrompt } from '@/lib/lessico/lessico';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { consumaQuotaAi, rimborsaQuotaAi } from '@/lib/limiteAi';
@@ -868,7 +869,9 @@ export async function elaboraPianoConAiAction(
     // riscontri. La quota si consuma dopo i controlli che non costano nulla
     // (scenario bloccato, variante «elaborazione-ai» già progetto, contesto
     // completo) e prima del modello: un rifiuto non fa aspettare e non spende.
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    // La chiave si legge a ogni chiamata: quella del pannello vive nel
+    // database e può cambiare senza riavviare il server (0.257.0).
+    const apiKey = (await chiaveAi()).chiave ?? undefined;
     if (!apiKey) return { success: false, error: messaggioChiaveAiMancante() };
     // La quota si paga solo se il lavoro si fa: se il modello non risponde il
     // contatore torna indietro (`rimborsaQuotaAi`), anche a metà dei tre giri
@@ -1185,12 +1188,11 @@ export async function commentaSoluzionePianoAction(
     });
     const bloccato = await verificaScenarioNonBloccato(contestoSpazio.nomeSchema, scenarioId);
     if (bloccato) return { success: false, error: bloccato };
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = (await chiaveAi()).chiave ?? undefined;
     if (!apiKey)
       return {
         success: false,
-        error:
-          'Chiave API ANTHROPIC_API_KEY non configurata nel server: la soluzione è calcolata, la lettura dell’AI non è disponibile.',
+        error: `La soluzione è calcolata, la lettura dell’AI non è disponibile. ${messaggioChiaveAiMancante()}`,
       };
     // ANCHE LA LETTURA DELLA SOLUZIONE È UNA CHIAMATA A PAGAMENTO (0.256.54):
     // parte con la sola sessione come l'elaborazione del piano, e consuma la

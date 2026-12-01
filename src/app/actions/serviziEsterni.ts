@@ -21,6 +21,7 @@ import {
   type LetturaCredito,
 } from '@/lib/serviziEsterni/crediti';
 import type { EsitoServiziEsterni, UsoAi, VoceServizio } from '@/lib/serviziEsterni/tipi';
+import { chiaveAi, statoChiaveAi } from '@/lib/ai/cliente';
 
 /** Le chiavi che accendono i servizi a consumo. */
 const CHIAVI = {
@@ -103,11 +104,24 @@ export async function verificaServiziEsterniAction(): Promise<EsitoServiziEstern
   const voci: VoceServizio[] = [];
 
   // 1. Anthropic — il servizio che costa per chiamata.
+  //
+  // La chiave può venire da due posti (0.257.0): la riga cifrata scritta dal
+  // pannello qui sotto, oppure la variabile d'ambiente che resta come ripiego.
+  // Si dichiara QUALE delle due, perché «configurata» senza sapere dove è una
+  // risposta che non aiuta quando qualcosa smette di funzionare.
+  const statoAi = await statoChiaveAi();
+  const { chiave: chiaveAiInUso } = await chiaveAi();
   voci.push({
-    nome: 'Funzioni AI (Anthropic)',
-    chiave: CHIAVI.anthropic,
-    configurazione: env.ANTHROPIC_API_KEY ? 'PRESENTE' : 'ASSENTE',
-    lettura: await verificaAnthropic(env.ANTHROPIC_API_KEY),
+    nome: statoAi.etichettaProvider,
+    chiave: statoAi.origine === 'PANNELLO' ? 'impostazioni_segreti.AI' : CHIAVI.anthropic,
+    configurazione: statoAi.presente ? 'PRESENTE' : 'ASSENTE',
+    lettura: statoAi.problemaLettura
+      ? {
+          stato: 'CREDENZIALE_NON_VALIDA',
+          dettaglio: statoAi.problemaLettura,
+          rimedio: 'Reinserire la chiave dal pannello qui sopra.',
+        }
+      : await verificaAnthropic(chiaveAiInUso ?? undefined),
   });
 
   // 2. GitHub — la consegna si verifica dalle sue API.

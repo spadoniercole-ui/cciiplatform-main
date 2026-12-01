@@ -14,6 +14,7 @@ import {
   verificaFileDelloSpazio,
 } from '@/lib/autorizzazione';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { del, get } from '@/lib/blobStore';
 import { pool } from '@/lib/db';
 import { assicuraTabelleParametriSpazio } from '@/db/provision';
@@ -34,8 +35,7 @@ import { ETICHETTA_RIGA } from '@/lib/piano/piano';
 import { soglieValide, type SoglieConfronto } from '@/lib/piano/confronto';
 import type { PuntoSerie } from '@/lib/piano/automatico';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 const valida = (s: string) => /^[a-z0-9_]+$/.test(s);
 
@@ -319,6 +319,7 @@ export async function estraiPianoAziendaleDaPdfAction(
     if (!contesto) return { success: false, error: 'Accesso non valido.' };
     // Il file deve appartenere a questo spazio prima di leggerlo o cancellarlo.
     verificaFileDelloSpazio(contesto, url);
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       await del(url).catch(() => undefined);
 

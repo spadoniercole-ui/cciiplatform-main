@@ -89,6 +89,41 @@ export function leggiAnthropic(statoHttp: number, corpo: string): LetturaCredito
   };
 }
 
+/**
+ * Se una chiave, alla luce della risposta del fornitore, si può salvare.
+ *
+ * La domanda è una sola — la chiave è valida? — e NON è «il servizio risponde
+ * senza problemi?». Un conto senza credito o un limite di richieste raggiunto
+ * sono risposte che parlano del conto: la chiave è stata letta e accettata, e
+ * rifiutarla manderebbe chi la configura a rigenerare una chiave buona, o a
+ * rinunciare alle funzioni AI. Restano però un'avvertenza, perché finché il
+ * conto non è a posto le funzioni risponderanno «non disponibile».
+ *
+ * L'unico rifiuto che impedisce il salvataggio è quello della credenziale
+ * (401, 403): lì la chiave davvero non va bene.
+ */
+export type VerdettoChiave =
+  { salva: true; avvertenza?: string } | { salva: false; problema: string };
+
+export function verdettoChiaveAi(lettura: LetturaCredito): VerdettoChiave {
+  if (lettura.stato === 'OK') return { salva: true };
+  if (lettura.stato === 'CREDENZIALE_NON_VALIDA') {
+    return { salva: false, problema: `${lettura.dettaglio} ${lettura.rimedio}` };
+  }
+  if (lettura.stato === 'CREDITO_ESAURITO' || lettura.stato === 'LIMITE_RAGGIUNGIMENTO') {
+    return {
+      salva: true,
+      avvertenza: `La chiave è stata salvata: il rifiuto del fornitore riguarda il conto, non la chiave. ${lettura.dettaglio} ${lettura.rimedio}`,
+    };
+  }
+  // Non raggiungibile, o una risposta che non si sa leggere: la chiave non è
+  // stata smentita, quindi si salva, ma senza la conferma che servirebbe.
+  return {
+    salva: true,
+    avvertenza: `La chiave è stata salvata, ma la prova non ha dato una risposta utile: ${lettura.dettaglio}`,
+  };
+}
+
 /** Il corpo di `GET /rate_limit` di GitHub. */
 export interface RateLimitGitHub {
   remaining: number;

@@ -15,6 +15,7 @@ import { pool } from '@/lib/db';
 import { richiediAccessoSchema } from '@/lib/autorizzazione';
 import { assicuraTabelleScenariTriage } from '@/db/provision';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import {
   RANGHI,
@@ -45,8 +46,7 @@ const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
 const num = (v: unknown): number | null =>
   v === null || v === undefined || v === '' ? null : Number(v);
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 export interface RisultatoParametri {
   success: boolean;
@@ -213,6 +213,7 @@ export async function cercaParametriScenariWebAction(
   try {
     await richiediAccessoSchema(nomeSchema, { soloAdmin: true });
     if (!schemaOk(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) return { success: false, error: messaggioChiaveAiMancante() };
 
     const elencoRanghi = RANGHI.map((r) => `- ${r.codice} (${r.etichetta}): ${r.aiuto}`).join('\n');

@@ -13,6 +13,7 @@ import { perimetroPerPrompt } from '@/lib/revisore/perimetro';
 import { correggiConRevisore, notaCorrezione } from '@/lib/revisore/correzioneServer';
 import { istruzioniLessicoPerPrompt } from '@/lib/lessico/lessico';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { pool } from '@/lib/db';
 import { assicuraTabellaDocumentiCorredo } from '@/db/provision';
@@ -25,11 +26,10 @@ import { ottieniConfrontoLiquidatorio } from '@/app/actions/confrontoLiquidatori
 import { ottieniTestPraticoAzienda } from '@/app/actions/testPraticoAzienda';
 import { DOCUMENTI_CORREDO, type TipoDocumentoCorredo } from '@/lib/documentiCorredo/costanti';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
 // timeout esplicito + maxRetries: 1 (non il default 2): evita che un retry
 // lento sfori il limite della funzione serverless e la faccia uccidere da
 // Vercel (spinner infinito lato browser).
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 function validaSchema(nomeSchema: string): boolean {
   return /^[a-z0-9_]+$/.test(nomeSchema);
@@ -170,6 +170,7 @@ export async function generaDocumentoCorredoAction(
       modulo: ['report'],
       livello: 'SCRITTURA',
     });
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return { success: false, error: messaggioChiaveAiMancante() };
     }

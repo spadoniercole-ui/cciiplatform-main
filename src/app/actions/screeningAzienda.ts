@@ -20,6 +20,7 @@ import {
 import { registraDocumentoOrigineAction } from '@/app/actions/documentiOrigine';
 import { istruzioniLessicoPerPrompt } from '@/lib/lessico/lessico';
 import Anthropic from '@anthropic-ai/sdk';
+import { clientAi } from '@/lib/ai/cliente';
 import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
 import { del, get } from '@/lib/blobStore';
 import { pool } from '@/lib/db';
@@ -55,7 +56,6 @@ import {
 } from '@/lib/normativa/riscontri';
 import type { SezioneChecklist, PesoDomanda } from '@/lib/checklist/ministeriale';
 
-const apiKey = process.env.ANTHROPIC_API_KEY;
 // Timeout esplicito, più stretto del limite di 300s di Vercel apposta:
 // se una chiamata rallenta davvero, meglio che fallisca qui con un
 // errore leggibile (gestito dal try/catch sotto) che essere uccisa
@@ -67,7 +67,7 @@ const apiKey = process.env.ANTHROPIC_API_KEY;
 // il browser resterebbe appeso (spinner infinito). Un solo retry copre il
 // sovraccarico transitorio senza rischiare lo sforamento; a difesa
 // ulteriore c'è comunque un AbortController con scadenza esplicita.
-const anthropic = apiKey ? new Anthropic({ apiKey, timeout: 150 * 1000, maxRetries: 1 }) : null;
+const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 // Scadenza complessiva della generazione screening, sotto il maxDuration=180s
 // della pagina: se le chiamate AI non rientrano, si abortisce e si restituisce
@@ -485,6 +485,7 @@ export async function generaScreeningAziendaAction(
   if (!contesto) return { success: false, error: 'Operazione non autorizzata.' };
   let generazioneRiuscita = false;
   try {
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return {
         success: false,
@@ -1273,6 +1274,7 @@ export async function correggiPolaritaScreeningAction(
 ): Promise<RisultatoCorrezionePolarita> {
   try {
     await richiediAccessoSchema(nomeSchema, { soloAdmin: true });
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return {
         success: false,
