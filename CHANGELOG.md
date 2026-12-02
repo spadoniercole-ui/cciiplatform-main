@@ -26,6 +26,37 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.8 — 2026-12-01
+
+RIPRISTINARE UN SOLO SPAZIO SI PUÒ FARE ANCHE DA UNA COPIA DI SICUREZZA.
+
+Il pannello sapeva ripristinare un solo spazio da un file caricato, e il database intero da una
+copia depositata dallo storage. Il ripristino di uno spazio da una copia mancava solo all'ingresso:
+il server accettava già `copia:<riferimento>`, perché `recuperaContenuto` è lo stesso per entrambe
+le operazioni (0.257.0).
+
+- **La sorgente si sceglie nel riquadro «Ripristino di un Solo Spazio»**: «Da un file caricato»
+  oppure «Da una copia di sicurezza», con l'elenco delle copie presenti (nome, istante, peso).
+- **La prova viene prima, e la fa il server**: «1. Verifica la copia» esegue l'intero ripristino
+  dentro una transazione e la annulla, come per il file. Gli spazi del menu sono quelli letti
+  DENTRO la copia, mai una lista del browser; senza prova il pulsante resta spento.
+- **La copia non viene consumata**: resta nello storage fino alla scadenza, perché è la via di
+  ritorno di qualcos'altro.
+- **La frase di conferma è la stessa** (`RIPRISTINA LO SPAZIO`): il gesto è lo stesso, cambia solo
+  da dove arriva il testo.
+- **Se la copia scelta viene eliminata o scaricata**, la prova e lo spazio selezionato si azzerano:
+  meglio ripartire dalla verifica che restare agganciati a un file che non c'è più.
+- **I prefissi del protocollo hanno un modulo proprio** (`src/lib/backup/riferimenti.ts`): il
+  pannello è un Client Component e non può importare `fileRipristino`, che porta con sé lo storage
+  e `node:crypto`. Una definizione sola, due lettori; `fileRipristino` li ri-esporta, così chi già
+  li importava da lì non cambia una riga.
+- **La lista degli spazi «da un file caricato» compare solo dopo la verifica di quel file**: il
+  riquadro leggeva gli spazi da uno stato condiviso con il ripristino completo e con quello da
+  copia, che vi depositano gli spazi del loro file. Senza verifica restava un menu di spazi
+  estranei al file in mano e un pulsante che non faceva nulla.
+
+Verificato: type-check, lint, 248 file di test, build.
+
 ## 0.257.7 — 2026-12-01
 
 L'AVVIO DA ZERO NON RINOMINA PIÙ LA TABELLA CHE HA APPENA CREATO.

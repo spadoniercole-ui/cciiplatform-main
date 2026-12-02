@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
 import type { EsitoBackupInPagina } from '@/lib/backup/formato';
 import { anteprimaBackup } from '@/lib/backup/leggi';
+import { PREFISSO_COPIA } from '@/lib/backup/riferimenti';
 import type { VoceRegistro } from '@/lib/backup/registro';
 import {
   elencoRipristiniAction,
@@ -132,6 +133,16 @@ export function ModuloParametri() {
   const [confermaSpazio, setConfermaSpazio] = useState('');
   const [spazioInCorso, setSpazioInCorso] = useState(false);
   const [esitoSpazio, setEsitoSpazio] = useState<RisultatoRipristinoSpazio | null>(null);
+  // Sorgente del ripristino di UNO spazio (0.257.8): il file appena caricato,
+  // oppure una copia già depositata dallo storage. Il server conosce lo stesso
+  // riferimento `copia:` in entrambi i casi — cambia solo da dove arriva il
+  // testo, e la copia non viene consumata.
+  const [sorgenteSpazio, setSorgenteSpazio] = useState<'file' | 'copia'>('file');
+  const [copiaPerSpazio, setCopiaPerSpazio] = useState('');
+  const [provaCopiaSpazioInCorso, setProvaCopiaSpazioInCorso] = useState(false);
+  const [esitoProvaCopiaSpazio, setEsitoProvaCopiaSpazio] = useState<RisultatoRipristino | null>(
+    null
+  );
   // Registro dei ripristini: sopravvive al COMMIT e alle risposte perse.
   const [registro, setRegistro] = useState<VoceRegistro[] | null>(null);
   const [erroreRegistro, setErroreRegistro] = useState<string | null>(null);
@@ -428,6 +439,14 @@ export function ModuloParametri() {
       setCopiaDaRipristinare(null);
       setConfermaCopia('');
     }
+    // Anche il ripristino di uno spazio non deve restare agganciato a una
+    // copia che non c'è più: la prova che l'ha letta non vale più nulla.
+    if (copiaPerSpazio === c.riferimento) {
+      setCopiaPerSpazio('');
+      setEsitoProvaCopiaSpazio(null);
+      setSpazioScelto('');
+      setConfermaSpazio('');
+    }
     try {
       const risposta = await fetch('/api/backup-sicurezza/copie', {
         method: 'DELETE',
@@ -485,6 +504,10 @@ export function ModuloParametri() {
       setFileRipristino(null);
       return;
     }
+    // Scegliere un file è un'intenzione esplicita: se si stava guardando la
+    // strada della copia, il riquadro dello spazio torna sul file appena
+    // scelto invece di restare sulla sorgente che non si sta usando.
+    setSorgenteSpazio('file');
 
     // Lettura tollerante ai file prodotti dalle versioni 0.109.34-0.109.38,
     // che salvavano i backup cifrati in BINARIO anziché in base64. Si legge
@@ -673,24 +696,66 @@ export function ModuloParametri() {
   };
 
   /**
-   * Ripristino di UN SOLO spazio (0.257.0).
+   * La prova della COPIA come sorgente di un ripristino di spazio (0.257.8).
    *
-   * Gli schemi proposti sono quelli che la PROVA ha letto dentro il file: una
-   * lista scritta a mano dal browser sarebbe un modo per chiedere al server di
-   * ricreare uno schema che non esiste.
+   * È la stessa prova del file — esecuzione intera dentro una transazione e
+   * ROLLBACK — ma sulla copia: la lista degli spazi che finisce nel menu è
+   * quella che il server ha letto DENTRO la copia, non una lista del browser.
+   * La copia non si consuma: `copia:` la apre e la lascia al suo posto fino
+   * alla scadenza, perché è la via di ritorno di qualcos'altro.
+   */
+  const handleProvaCopiaSpazio = async () => {
+    const copia = copieSicurezza?.find((c) => c.riferimento === copiaPerSpazio);
+    if (!copia) return;
+    setProvaCopiaSpazioInCorso(true);
+    setEsitoProvaCopiaSpazio(null);
+    setSpazioScelto('');
+    setConfermaSpazio('');
+    try {
+      const r = await provaRipristinoAction(`${PREFISSO_COPIA}${copia.riferimento}`);
+      setEsitoProvaCopiaSpazio(r);
+    } catch (e) {
+      // Come per il file: la prova si annulla sempre con ROLLBACK, quindi
+      // «intatto» è un fatto; manca però la verifica, e il pulsante resta spento.
+      console.error(e);
+      setEsitoProvaCopiaSpazio({
+        success: false,
+        fase: 'prova',
+        databaseIntatto: true,
+        problemi: [
+          'La verifica non ha ricevuto risposta: il database non è stato toccato, ma gli spazi contenuti nella copia non sono noti. Ripetere la verifica.',
+        ],
+      });
+    } finally {
+      setProvaCopiaSpazioInCorso(false);
+    }
+  };
+
+  /**
+   * Ripristino di UN SOLO spazio (0.257.0), da un file o da una copia (0.257.8).
+   *
+   * Gli schemi proposti sono quelli che la PROVA ha letto dentro la sorgente:
+   * una lista scritta a mano dal browser sarebbe un modo per chiedere al server
+   * di ricreare uno schema che non esiste.
    */
   const handleRipristinaSpazio = async () => {
-    if (!fileRipristino || !spazioScelto || confermaSpazio !== FRASE_SPAZIO) return;
+    const daCopia = sorgenteSpazio === 'copia';
+    const copia = daCopia
+      ? (copieSicurezza?.find((c) => c.riferimento === copiaPerSpazio) ?? null)
+      : null;
+    if (daCopia && (!copia || !esitoProvaCopiaSpazio?.success)) return;
+    if (!daCopia && !fileRipristino) return;
+    if (!spazioScelto || confermaSpazio !== FRASE_SPAZIO) return;
     setSpazioInCorso(true);
     setEsitoSpazio(null);
     setBackupSicurezza(null);
     setErroreBackupSicurezza(null);
     try {
       const r = await ripristinaSpazioAction(
-        await riferimentoDelFile(),
+        daCopia ? `${PREFISSO_COPIA}${copia?.riferimento ?? ''}` : await riferimentoDelFile(),
         spazioScelto,
-        passphraseRipristino || undefined,
-        fileRipristino.nome
+        daCopia ? undefined : passphraseRipristino || undefined,
+        daCopia ? (copia?.nomeFile ?? undefined) : fileRipristino?.nome
       );
       setEsitoSpazio(r);
       if (r.backupSicurezza) {
@@ -750,6 +815,27 @@ export function ModuloParametri() {
    * vedeva da nessuna parte: la copia restava sul server senza che nessuno lo
    * sapesse.
    */
+  /**
+   * Gli spazi che la SORGENTE scelta ha dentro, come li ha letti la prova.
+   *
+   * Non è una lista del browser: se la prova non è stata fatta, l'elenco è
+   * vuoto e il ripristino dello spazio non si può abilitare.
+   *
+   * PERCHÉ NON BASTA `esitoRipristino` (0.257.9). Quello stato è CONDIVISO: ci
+   * finisce anche l'esito di un ripristino completo o di uno da copia, che
+   * portano con sé gli spazi del LORO file. La lista del ripristino di spazio
+   * comparirebbe così senza che il file caricato sia stato verificato — con un
+   * menu che propone spazi che quel file non contiene, e un pulsante che poi
+   * non fa nulla. La verifica del file lascia `provaOk` a true e un esito in
+   * fase `prova`: solo in quel caso la lista è quella del file in mano.
+   */
+  const schemiSpazio =
+    sorgenteSpazio === 'copia'
+      ? (esitoProvaCopiaSpazio?.schemiTenant ?? [])
+      : provaOk && esitoRipristino?.fase === 'prova'
+        ? (esitoRipristino.schemiTenant ?? [])
+        : [];
+
   const riquadroCopiaSicurezza = () => {
     if (!backupSicurezza) return null;
     if (!erroreBackupSicurezza) {
@@ -1141,17 +1227,138 @@ export function ModuloParametri() {
           </span>
           <p className="text-xs font-mono text-gray-500">
             Riporta indietro i dati di UN ente senza toccare gli altri: lo schema dello spazio
-            scelto viene eliminato e ricreato dal file. Utenti, licenze, sessioni e gli altri spazi
-            restano quelli di adesso. L&apos;anagrafica dello spazio in piattaforma (descrizione,
-            tipo, flag demo) non viene riportata indietro.
+            scelto viene eliminato e ricreato dal file caricato o dalla copia di sicurezza scelta.
+            Utenti, licenze, sessioni e gli altri spazi restano quelli di adesso. L&apos;anagrafica
+            dello spazio in piattaforma (descrizione, tipo, flag demo) non viene riportata indietro.
           </p>
-          <p className="text-[11px] font-mono text-gray-500">
-            Gli spazi disponibili sono quelli che la verifica ha letto DENTRO il file: prima serve
-            «1. Verifica il file».
-          </p>
-          {(esitoRipristino?.schemiTenant?.length ?? 0) === 0 ? (
+          {/* Da dove arriva il testo (0.257.8). Il server accetta lo stesso
+              riferimento `copia:` del ripristino completo: qui si sceglie se
+              il testo è il file appena caricato o una copia già depositata.
+              In entrambi i casi comanda la PROVA: la lista degli spazi la
+              legge il server dentro la sorgente. */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                setSorgenteSpazio('file');
+                setSpazioScelto('');
+                setConfermaSpazio('');
+              }}
+              className={`px-3 py-2 font-mono text-[10px] font-bold uppercase rounded-lg ${
+                sorgenteSpazio === 'file'
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+              }`}
+            >
+              Da un file caricato
+            </button>
+            <button
+              onClick={() => {
+                setSorgenteSpazio('copia');
+                setSpazioScelto('');
+                setConfermaSpazio('');
+              }}
+              className={`px-3 py-2 font-mono text-[10px] font-bold uppercase rounded-lg ${
+                sorgenteSpazio === 'copia'
+                  ? 'bg-gray-900 text-white'
+                  : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+              }`}
+            >
+              Da una copia di sicurezza
+            </button>
+          </div>
+
+          {sorgenteSpazio === 'file' ? (
             <p className="text-[11px] font-mono text-gray-500">
-              Nessuno spazio disponibile: eseguire la verifica del file qui sopra.
+              Gli spazi disponibili sono quelli che la verifica ha letto DENTRO il file: prima serve
+              «1. Verifica il file» qui sopra.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono text-gray-500">
+                La copia è lo stato del database salvato prima di un ripristino. Non viene
+                consumata: si apre, si legge e resta al suo posto fino alla scadenza.
+              </p>
+              {copieSicurezza === null ? (
+                <p className="text-[11px] font-mono text-gray-500">
+                  Lettura delle copie in corso...
+                </p>
+              ) : copieSicurezza.length === 0 ? (
+                <p className="text-[11px] font-mono text-gray-500">
+                  Nessuna copia presente nello storage: non c&apos;è una copia da cui partire.
+                </p>
+              ) : (
+                <>
+                  <select
+                    value={copiaPerSpazio}
+                    onChange={(e) => {
+                      setCopiaPerSpazio(e.target.value);
+                      setEsitoProvaCopiaSpazio(null);
+                      setSpazioScelto('');
+                      setConfermaSpazio('');
+                    }}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl font-mono text-xs text-gray-900 bg-white"
+                  >
+                    <option value="">Scegli la copia di sicurezza...</option>
+                    {copieSicurezza.map((c) => (
+                      <option key={c.riferimento} value={c.riferimento}>
+                        {c.nomeFile} — {istanteLeggibile(c.istante)} · {byteLeggibili(c.byte)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => void handleProvaCopiaSpazio()}
+                    disabled={!copiaPerSpazio || provaCopiaSpazioInCorso || spazioInCorso}
+                    className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"
+                  >
+                    {provaCopiaSpazioInCorso ? 'Verifica in corso...' : '1. Verifica la copia'}
+                  </button>
+                  {provaCopiaSpazioInCorso && (
+                    <p className="text-[11px] font-mono text-gray-500">
+                      La verifica esegue l&apos;intero ripristino dentro una transazione che verrà
+                      poi annullata: su una copia di dimensioni reali può richiedere qualche decina
+                      di secondi. Non chiudere la pagina.
+                    </p>
+                  )}
+                  {esitoProvaCopiaSpazio && (
+                    <div
+                      className={`text-[11px] font-mono space-y-1 border rounded-xl p-3 ${
+                        esitoProvaCopiaSpazio.success
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : 'border-red-200 bg-red-50 text-red-800'
+                      }`}
+                    >
+                      {esitoProvaCopiaSpazio.success && (
+                        <p className="font-bold">
+                          La copia è leggibile e contiene{' '}
+                          {esitoProvaCopiaSpazio.schemiTenant?.length ?? 0} spazi. Il database non è
+                          stato toccato.
+                        </p>
+                      )}
+                      {esitoProvaCopiaSpazio.avvisi?.map((a, i) => (
+                        <p
+                          key={i}
+                          className={
+                            a.livello === 'attenzione'
+                              ? 'text-amber-800 font-bold'
+                              : 'text-gray-700'
+                          }
+                        >
+                          {a.testo}
+                        </p>
+                      ))}
+                      {esitoProvaCopiaSpazio.problemi?.map((p, i) => (
+                        <p key={i}>{p}</p>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
+          {schemiSpazio.length === 0 ? (
+            <p className="text-[11px] font-mono text-gray-500">
+              Nessuno spazio disponibile: eseguire la verifica della sorgente scelta.
             </p>
           ) : (
             <>
@@ -1164,7 +1371,7 @@ export function ModuloParametri() {
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl font-mono text-xs text-gray-900 bg-white"
               >
                 <option value="">Scegli lo spazio da ripristinare...</option>
-                {esitoRipristino?.schemiTenant?.map((s) => (
+                {schemiSpazio.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
@@ -1174,7 +1381,7 @@ export function ModuloParametri() {
                 <div className="space-y-2">
                   <p className="text-[11px] font-mono text-red-600 font-bold">
                     I dati attuali dello spazio {spazioScelto} vengono cancellati e sostituiti con
-                    quelli del file.
+                    quelli {sorgenteSpazio === 'copia' ? 'della copia' : 'del file'}.
                   </p>
                   <input
                     type="text"
@@ -1189,6 +1396,7 @@ export function ModuloParametri() {
                       confermaSpazio !== FRASE_SPAZIO ||
                       spazioInCorso ||
                       caricamentoInCorso ||
+                      provaCopiaSpazioInCorso ||
                       ripristinoInCorso
                     }
                     className="px-4 py-2.5 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"

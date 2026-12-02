@@ -26,10 +26,11 @@ import { apriBackupSicurezza, nomeFileDelRiferimento, salvaBackupSicurezza } fro
 import { avvisiVersione, type AvvisoVersione } from './versione';
 import { righeAtteseNelBackup, schemiTenantNelBackup } from './spazio';
 
-/** Prefisso con cui il browser indica un file caricato in frammenti. */
-export const PREFISSO_FRAMMENTI = 'frammenti:';
-/** Prefisso del ripristino diretto da una copia depositata nello storage. */
-export const PREFISSO_COPIA = 'copia:';
+// I prefissi stanno in un modulo senza import, perché il pannello (Client
+// Component) deve usarli senza trascinarsi dietro questo file. Qui si
+// ri-esportano: chi già li importa da qui non cambia una riga.
+import { PREFISSO_COPIA, PREFISSO_FRAMMENTI } from './riferimenti';
+export { PREFISSO_COPIA, PREFISSO_FRAMMENTI };
 
 /**
  * Recupera il contenuto del backup.
