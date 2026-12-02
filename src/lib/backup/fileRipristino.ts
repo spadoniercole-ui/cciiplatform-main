@@ -22,7 +22,9 @@ import { APP_VERSION } from '@/lib/appVersion';
 import { assemblaFrammenti, eliminaFrammenti } from './frammentiServer';
 import { generaBackupCompleto } from './completo';
 import { leggiBackup, rimuoviTransazione, sembraCifrato, type IntestazioneBackup } from './leggi';
-import { apriBackupSicurezza, nomeFileDelRiferimento, salvaBackupSicurezza } from './sicurezza';
+import { apriBackupSicurezza, salvaBackupSicurezza } from './sicurezza';
+import { apriCopiaArchivio } from './archivio';
+import { depositoDelRiferimento, nomeFileDelDeposito } from './depositi';
 import { avvisiVersione, type AvvisoVersione } from './versione';
 import { righeAtteseNelBackup, schemiTenantNelBackup } from './spazio';
 
@@ -58,11 +60,21 @@ export async function recuperaContenuto(riferimento: string): Promise<string> {
   }
   if (riferimento.startsWith(PREFISSO_COPIA)) {
     const rif = riferimento.slice(PREFISSO_COPIA.length);
-    if (!nomeFileDelRiferimento(rif)) {
-      throw new Error('Il riferimento non è una copia di sicurezza.');
+    // Due depositi, un solo protocollo: le copie di sicurezza (ventiquattro
+    // ore, consumate dal download) e quelle conservate (rotazione a trenta
+    // giorni, mai consumate). Il ripristino non deve sapere da quale dei due
+    // arriva il clic, ma deve rifiutare tutto ciò che non è nostro (0.257.10).
+    const deposito = depositoDelRiferimento(rif);
+    if (!deposito) {
+      throw new Error('Il riferimento non è una copia depositata di questa piattaforma.');
     }
-    const aperta = await apriBackupSicurezza(rif);
-    if (!aperta) throw new Error('La copia di sicurezza non è più nello storage.');
+    const aperta =
+      deposito === 'archivio' ? await apriCopiaArchivio(rif) : await apriBackupSicurezza(rif);
+    if (!aperta) {
+      throw new Error(
+        'La copia non è più nello storage: è stata eliminata o è uscita dalla rotazione.'
+      );
+    }
     if ('errore' in aperta) throw new Error(aperta.errore);
     return aperta.contenuto;
   }

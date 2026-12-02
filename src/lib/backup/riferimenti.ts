@@ -1,6 +1,6 @@
 // src/lib/backup/riferimenti.ts
 //
-// I PREFISSI CON CUI IL BROWSER NOMINA UNA SORGENTE CHE NON È UN TESTO (0.257.8).
+// IL PROTOCOLLO CONDIVISO FRA BROWSER E SERVER PER LE COPIE (0.257.8).
 //
 // `recuperaContenuto` (./fileRipristino.ts) riceve una stringa e deve capire
 // che cosa ha davanti: il contenuto di un backup, un riferimento a frammenti
@@ -19,3 +19,15 @@ export const PREFISSO_FRAMMENTI = 'frammenti:';
 
 /** Prefisso del ripristino diretto da una copia depositata nello storage. */
 export const PREFISSO_COPIA = 'copia:';
+
+/**
+ * La rotazione dell'archivio delle copie conservate (0.257.9).
+ *
+ * Stanno qui, e non in `archivio.ts`, per la stessa ragione dei prefissi: il
+ * pannello è un Client Component e deve poter dire «restano le sette più
+ * recenti e trenta giorni» senza importare il modulo che parla con lo storage
+ * e con `node:crypto`. Una definizione sola: se la regola cambia, il testo
+ * della pagina cambia con lei.
+ */
+export const MAX_COPIE = 7;
+export const GIORNI_CONSERVAZIONE = 30;

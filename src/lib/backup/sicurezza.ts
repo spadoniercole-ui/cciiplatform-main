@@ -38,6 +38,11 @@ import {
   sembraCifrataConChiaveServer,
   type Ambiente,
 } from '@/lib/chiaveServer';
+// La forma dei riferimenti (e delle due cartelle) vive in un modulo senza
+// import, condiviso con l'archivio delle copie conservate (0.257.10).
+import { nomeFileDelRiferimentoSicurezza as nomeFileDelRiferimento } from './depositi';
+
+export { nomeFileDelRiferimento };
 
 const CARTELLA = 'backup-sicurezza/';
 
@@ -51,13 +56,6 @@ const CARTELLA = 'backup-sicurezza/';
  * ventiquattro ore la copia sparisce da sola.
  */
 export const ORE_SCADENZA = 24;
-
-/** Forma di un riferimento creato da `salvaBackupSicurezza`, e nient'altro. */
-const TOKEN_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-// Lo storage locale appiattisce le cartelle in `backup-sicurezza_<…>` (vedi
-// `safe` in blobStore), quello di Vercel le mantiene: si accettano entrambe
-// le forme, e nient'altro.
-const RIFERIMENTO_AMMESSO = new RegExp(`backup-sicurezza[/_]${TOKEN_UUID}-([^/\\\\?#]+\\.sql)`);
 
 /** Le copie più vecchie della scadenza. Funzione pura: si prova nei test. */
 export function copieScadute(
@@ -139,19 +137,6 @@ export async function salvaBackupSicurezza(nomeFile: string, contenuto: string):
     contentType: 'application/sql; charset=utf-8',
   });
   return String(blob.url);
-}
-
-/** Nome del file ricavato da un riferimento, oppure null se non è nostro. */
-export function nomeFileDelRiferimento(riferimento: string): string | null {
-  let decodificato: string;
-  try {
-    decodificato = decodeURIComponent(riferimento);
-  } catch {
-    return null;
-  }
-  // Tutto ciò che segue il token casuale è il nome originale del file. La
-  // forma ammessa non contiene separatori, quindi non serve cercare «..».
-  return RIFERIMENTO_AMMESSO.exec(decodificato)?.[1] ?? null;
 }
 
 /**
@@ -320,7 +305,29 @@ export async function apriFlussoCopiaSicurezza(
 ): Promise<FlussoCopia | { errore: string } | null> {
   const nomeFile = nomeFileDelRiferimento(riferimento);
   if (!nomeFile) return null;
+  return apriFlussoDeposito(riferimento, nomeFile, env);
+}
 
+/**
+ * Il corpo condiviso della consegna: decifra a blocchi un deposito cifrato.
+ *
+ * Estratto in 0.257.9 perché ora i depositi sono due — le copie di sicurezza
+ * (ventiquattro ore, consumate dal download) e l'archivio delle copie
+ * conservate (trenta giorni, mai consumate). La decifratura è la stessa e non
+ * deve esistere in due copie: la prima che invecchia è quella che consegna un
+ * file troncato proprio quando serve.
+ *
+ * Il chiamante ha già validato il riferimento e ricavato `nomeFile`.
+ * `descrizioneScadenza` entra nel messaggio del caso «la copia c'era un
+ * istante fa e adesso non c'è più»: le due cartelle hanno vite diverse e il
+ * testo deve dire quella giusta.
+ */
+export async function apriFlussoDeposito(
+  riferimento: string,
+  nomeFile: string,
+  env: Ambiente = process.env,
+  descrizioneScadenza = '24 ore'
+): Promise<FlussoCopia | { errore: string } | null> {
   const quanti = Buffer.byteLength(INTESTAZIONE_CIFRATA, 'utf8');
   const apertura = await get(riferimento, { access: 'private' });
   if (!apertura || apertura.statusCode !== 200 || !apertura.stream) return null;
@@ -361,8 +368,7 @@ export async function apriFlussoCopiaSicurezza(
   const seconda = await get(riferimento, { access: 'private' });
   if (!seconda || seconda.statusCode !== 200 || !seconda.stream) {
     return {
-      errore:
-        'La copia risultava leggibile un istante fa e adesso non c’è più: rilancia il download dal pannello Parametri. Se manca anche lì, è stata eliminata dopo la scadenza delle 24 ore.',
+      errore: `La copia risultava leggibile un istante fa e adesso non c’è più: rilancia il download dal pannello Parametri. Se manca anche lì, è stata eliminata dopo la scadenza (${descrizioneScadenza}).`,
     };
   }
   const ripreso = await leggiPrefisso(seconda.stream as ReadableStream<Uint8Array>, quanti);

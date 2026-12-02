@@ -74,12 +74,19 @@
 //    ritorno finché non scade.
 //
 // 6. LA COPIA DI SICUREZZA È CIFRATA A RIPOSO (vedi `sicurezza.ts`).
+//
+// 7. DALLA 0.257.10 ANCHE UNA COPIA CONSERVATA SUL SERVER È UNA SORGENTE.
+//    Le due cartelle hanno vite opposte, ma per il ripristino sono lo stesso
+//    genere di cosa: `copia:<riferimento>` apre l'una o l'altra a seconda
+//    della forma, e la prova a vuoto, il backup dello stato corrente e la
+//    verifica delle righe sono gli stessi passi. Nessun percorso nuovo: solo
+//    un riconoscimento che non si ferma più alla prima cartella.
 // ---------------------------------------------------------------------------
 
 import crypto from 'node:crypto';
 import { pool } from '@/lib/db';
 import { type IntestazioneBackup } from '@/lib/backup/leggi';
-import { nomeFileDelRiferimento } from '@/lib/backup/sicurezza';
+import { nomeFileDelDeposito } from '@/lib/backup/depositi';
 import { richiediSuperadmin } from '@/lib/autorizzazione';
 import { dimenticaTabelleGarantite } from '@/db/provision';
 import { type AvvisoVersione } from '@/lib/backup/versione';
@@ -642,7 +649,7 @@ export async function ripristinaDatabaseAction(
 }
 
 /**
- * Ripristino DIRETTO da una copia di sicurezza (0.257.0).
+ * Ripristino DIRETTO da una copia depositata (0.257.0, archivio dalla 0.257.10).
  *
  * Prima, tornare alla copia di un ripristino sbagliato voleva dire scaricarla
  * sul PC e ricaricarla — e il download la elimina dallo storage, quindi il
@@ -651,27 +658,38 @@ export async function ripristinaDatabaseAction(
  * con gli stessi passi del ripristino da file (blocco, prova, copia dello
  * stato corrente, transazione, verifica delle righe).
  *
- * La copia NON viene consumata: resta la via di ritorno finché non scade o
- * qualcuno la elimina dal pannello. Proprio per questo la scelta non può
- * essere un clic: serve la frase di conferma, come per il file.
+ * Dalla 0.257.10 la sorgente può essere anche una copia CONSERVATA sul server:
+ * è la copia che esiste per il giorno in cui il PC di chi scarica non c'è più,
+ * e obbligarla a passare da un download sarebbe stato il modo più semplice di
+ * non poterla usare proprio allora. Il riconoscimento delle due cartelle sta
+ * in `depositi.ts`; qui non cambia un passo.
+ *
+ * La copia NON viene consumata: resta la via di ritorno finché non scade (o
+ * non esce dalla rotazione) o qualcuno la elimina dal pannello. Proprio per
+ * questo la scelta non può essere un clic: serve la frase di conferma, come
+ * per il file.
  */
 export async function ripristinaDaCopiaAction(
   riferimento: string,
   nomeFile?: string
 ): Promise<RisultatoRipristino> {
   await richiediSuperadmin();
-  if (!nomeFileDelRiferimento(riferimento)) {
+  // La copia può venire dalle due cartelle: quella che precede un ripristino
+  // (ventiquattro ore) o l'archivio conservato (rotazione a trenta giorni).
+  // Cambia solo da dove si legge; il percorso che segue è identico.
+  const nomeDelDeposito = nomeFileDelDeposito(riferimento);
+  if (!nomeDelDeposito) {
     return {
       success: false,
       fase: 'lettura',
       databaseIntatto: true,
-      problemi: ['Il riferimento non è una copia di sicurezza di questa piattaforma.'],
+      problemi: ['Il riferimento non è una copia depositata di questa piattaforma.'],
     };
   }
   return ripristina(
     `${PREFISSO_COPIA}${riferimento}`,
     undefined,
-    nomeFilePulito(nomeFile) ?? nomeFileDelRiferimento(riferimento),
+    nomeFilePulito(nomeFile) ?? nomeDelDeposito,
     'da-copia'
   );
 }

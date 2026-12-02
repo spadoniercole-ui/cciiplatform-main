@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 import { azzeraDatabaseCompletoAction } from '@/app/actions/azzeraDatabase';
 import type { EsitoBackupInPagina } from '@/lib/backup/formato';
 import { anteprimaBackup } from '@/lib/backup/leggi';
-import { PREFISSO_COPIA } from '@/lib/backup/riferimenti';
+import { GIORNI_CONSERVAZIONE, MAX_COPIE, PREFISSO_COPIA } from '@/lib/backup/riferimenti';
 import type { VoceRegistro } from '@/lib/backup/registro';
 import {
   elencoRipristiniAction,
@@ -54,6 +54,13 @@ type CopiaSicurezzaInPagina = {
   scadeIl: string;
 };
 
+/**
+ * Una copia CONSERVATA sul server (0.257.9). Stessa forma di quella di
+ * sicurezza, ma la vita è opposta: non scade dopo un giorno e il download non
+ * la consuma.
+ */
+type CopiaArchivioInPagina = NonNullable<EsitoBackupInPagina['archivio']>;
+
 /** Byte in una forma leggibile: un backup è di MB, non di 10485760 byte. */
 function byteLeggibili(n: number): string {
   if (!Number.isFinite(n) || n <= 0) return '0 KB';
@@ -83,6 +90,16 @@ export function ModuloParametri() {
   const [passphraseBackup, setPassphraseBackup] = useState('');
   const [passphraseConferma, setPassphraseConferma] = useState('');
   const [esitoBackup, setEsitoBackup] = useState<EsitoBackupInPagina | null>(null);
+  // La copia che resta sul server (0.257.9). Accesa di default: senza,
+  // l'unica copia di un database completo vive sul PC di chi ha premuto il
+  // pulsante, e perdendo quel PC non resta niente da cui ripartire.
+  const [conservaBackup, setConservaBackup] = useState(true);
+  // L'elenco delle copie conservate, letto dalla rotta omonima.
+  const [archivioCopie, setArchivioCopie] = useState<CopiaArchivioInPagina[] | null>(null);
+  const [archivioInCorso, setArchivioInCorso] = useState(false);
+  const [erroreArchivio, setErroreArchivio] = useState<string | null>(null);
+  const [archivioTotaleByte, setArchivioTotaleByte] = useState(0);
+  const [copiaArchivioInCorso, setCopiaArchivioInCorso] = useState<string | null>(null);
   // Ripristino. `provaOk` è la guardia: il pulsante definitivo resta spento
   // finché il file non ha superato l'esecuzione su un database temporaneo.
   const [fileRipristino, setFileRipristino] = useState<{
@@ -236,7 +253,10 @@ export function ModuloParametri() {
       const risposta = await fetch('/api/backup-database', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passphrase: passphraseBackup || undefined }),
+        body: JSON.stringify({
+          passphrase: passphraseBackup || undefined,
+          conserva: conservaBackup,
+        }),
       });
       if (!risposta.ok) {
         const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
@@ -295,6 +315,10 @@ export function ModuloParametri() {
         byte: dati.byte ?? blob.size,
         integrita: dati.integrita,
         percorsoLocale: dati.percorsoLocale ?? undefined,
+        // La copia conservata: `null` se non era richiesta, assente con
+        // `archivioErrore` se il deposito è stato chiesto e non è riuscito.
+        archivio: dati.archivio ?? null,
+        archivioErrore: dati.archivioErrore,
       });
       setPassphraseBackup('');
       setPassphraseConferma('');
@@ -398,12 +422,48 @@ export function ModuloParametri() {
     }
   }, []);
 
+  /**
+   * L'elenco delle copie CONSERVATE sul server (0.257.9). Si legge come quello
+   * delle copie di sicurezza: senza, una copia depositata giorni fa sarebbe
+   * raggiungibile soltanto dal riferimento ricevuto allora — che dopo un
+   * riavvio del browser non esiste più.
+   */
+  const caricaArchivio = useCallback(async () => {
+    setArchivioInCorso(true);
+    setErroreArchivio(null);
+    try {
+      const risposta = await fetch('/api/backup-archivio/copie', { cache: 'no-store' });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreArchivio(dati?.error ?? `Elenco non disponibile (risposta ${risposta.status}).`);
+        return;
+      }
+      const dati = (await risposta.json()) as {
+        copie?: CopiaArchivioInPagina[];
+        totaleByte?: number;
+      };
+      setArchivioCopie(dati.copie ?? []);
+      setArchivioTotaleByte(dati.totaleByte ?? 0);
+    } catch (e) {
+      setErroreArchivio(`Elenco non disponibile: ${String(e)}`);
+    } finally {
+      setArchivioInCorso(false);
+    }
+  }, []);
+
   // L'elenco si legge all'apertura del pannello: chi arriva qui dopo aver
   // perso la risposta del ripristino non deve sapere che esiste un pulsante.
   useEffect(() => {
     void caricaCopie();
     void caricaRegistro();
-  }, [caricaCopie, caricaRegistro]);
+    void caricaArchivio();
+  }, [caricaCopie, caricaRegistro, caricaArchivio]);
+
+  // Il deposito avviene DENTRO la rotta del backup: quando l'esito arriva con
+  // un riferimento, l'elenco qui sotto è già vecchio di una riga.
+  useEffect(() => {
+    if (esitoBackup?.archivio) void caricaArchivio();
+  }, [esitoBackup, caricaArchivio]);
 
   /**
    * Scarica una copia dell'elenco. Come per il download che segue un
@@ -463,6 +523,74 @@ export function ModuloParametri() {
       setErroreCopie(`Eliminazione non riuscita: ${String(e)}`);
     } finally {
       setCopiaInCorso(null);
+    }
+  };
+
+  /**
+   * Scarica una copia conservata. A differenza di `scaricaCopia`, la rotta NON
+   * elimina il file: questa copia deve sopravvivere alla perdita del PC, e si
+   * può riscaricare quante volte serve.
+   */
+  const scaricaCopiaArchivio = async (c: CopiaArchivioInPagina) => {
+    setCopiaArchivioInCorso(c.riferimento);
+    setErroreArchivio(null);
+    try {
+      const risposta = await fetch('/api/backup-archivio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rif: c.riferimento }),
+      });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreArchivio(dati?.error ?? `Download non riuscito (risposta ${risposta.status}).`);
+        return;
+      }
+      const nome =
+        /filename="([^"]+)"/.exec(risposta.headers.get('content-disposition') ?? '')?.[1] ??
+        c.nomeFile;
+      scaricaBlob(await risposta.blob(), nome);
+    } catch (e) {
+      setErroreArchivio(`Download non riuscito: ${String(e)}`);
+    } finally {
+      setCopiaArchivioInCorso(null);
+    }
+  };
+
+  /** Elimina una copia conservata senza scaricarla. */
+  const eliminaCopiaArchivio = async (c: CopiaArchivioInPagina) => {
+    if (
+      !window.confirm(
+        `Eliminare la copia conservata ${c.nomeFile}? È una copia completa del database tenuta sul server: senza, resta solo quella scaricata sul PC.`
+      )
+    ) {
+      return;
+    }
+    setCopiaArchivioInCorso(c.riferimento);
+    setErroreArchivio(null);
+    // Una copia scelta per il ripristino e poi eliminata non deve restare
+    // selezionata: la conferma punterebbe a un file che non c'è più.
+    if (copiaDaRipristinare?.riferimento === c.riferimento) {
+      setCopiaDaRipristinare(null);
+      setConfermaCopia('');
+    }
+    try {
+      const risposta = await fetch('/api/backup-archivio/copie', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rif: c.riferimento }),
+      });
+      if (!risposta.ok) {
+        const dati = (await risposta.json().catch(() => null)) as { error?: string } | null;
+        setErroreArchivio(
+          dati?.error ?? `Eliminazione non riuscita (risposta ${risposta.status}).`
+        );
+        return;
+      }
+      await caricaArchivio();
+    } catch (e) {
+      setErroreArchivio(`Eliminazione non riuscita: ${String(e)}`);
+    } finally {
+      setCopiaArchivioInCorso(null);
     }
   };
 
@@ -681,6 +809,10 @@ export function ModuloParametri() {
       setConfermaCopia('');
       setCopiaDaRipristinare(null);
       await caricaCopie();
+      // La copia conservata non viene consumata dal ripristino: l'elenco resta
+      // quello di prima, ma si rilegge perché la rotazione e l'orologio dello
+      // storage possono averlo cambiato nel frattempo.
+      await caricaArchivio();
       await caricaRegistro();
     } catch (e) {
       console.error(e);
@@ -866,6 +998,63 @@ export function ModuloParametri() {
     );
   };
 
+  /**
+   * Da quale elenco è stata scelta la copia da ripristinare (0.257.10).
+   *
+   * La conferma si mostra accanto all'elenco da cui si è scelto: quello delle
+   * copie di sicurezza o quello delle copie conservate. Anche il testo sullo
+   * storage deve dire la cosa giusta — rotazione dell'archivio, oppure
+   * scadenza delle ventiquattro ore — perché sono due vite diverse.
+   */
+  const copiaSceltaEArchivio = copiaDaRipristinare
+    ? (archivioCopie?.some((c) => c.riferimento === copiaDaRipristinare.riferimento) ?? false)
+    : false;
+
+  /**
+   * La conferma del ripristino da una copia depositata.
+   *
+   * Una sola per le due cartelle: la frase (`RIPRISTINA QUESTA COPIA`), il
+   * backup dello stato precedente e la prova eseguita dentro l'azione sono gli
+   * stessi. Cambia solo dove compare e che cosa dice della durata.
+   */
+  const riquadroConfermaCopia = (c: CopiaSicurezzaInPagina) => (
+    <div className="space-y-2 border border-amber-200 bg-amber-50 rounded-xl p-3">
+      <p className="text-[11px] font-mono text-amber-900">
+        Stai per ripristinare il database dalla copia {c.nomeFile}. Prima viene salvata una nuova
+        copia dello stato attuale, e questa copia NON viene consumata:{' '}
+        {copiaSceltaEArchivio
+          ? `resta nello storage fino alla rotazione dell’archivio (${GIORNI_CONSERVAZIONE} giorni) o finché non la elimini.`
+          : 'resta al suo posto fino alla scadenza o finché non la elimini.'}
+      </p>
+      <input
+        type="text"
+        value={confermaCopia}
+        onChange={(e) => setConfermaCopia(e.target.value)}
+        placeholder={`Scrivi "${FRASE_COPIA}" per abilitare`}
+        className="w-full px-3 py-2 border border-amber-300 rounded-xl font-mono text-xs text-gray-900 bg-white"
+      />
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => void handleRipristinaDaCopia()}
+          disabled={confermaCopia !== FRASE_COPIA || copiaRipristinoInCorso}
+          className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"
+        >
+          {copiaRipristinoInCorso ? 'Ripristino in corso...' : 'Ripristina dalla copia'}
+        </button>
+        <button
+          onClick={() => {
+            setCopiaDaRipristinare(null);
+            setConfermaCopia('');
+          }}
+          disabled={copiaRipristinoInCorso}
+          className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
+        >
+          Annulla
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3 bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
@@ -969,6 +1158,20 @@ export function ModuloParametri() {
             </p>
           )}
 
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={conservaBackup}
+              onChange={(e) => setConservaBackup(e.target.checked)}
+              className="mt-0.5 accent-gray-900"
+            />
+            <span className="text-[11px] font-mono text-gray-700">
+              <span className="font-bold">Conserva una copia anche sul server</span>, cifrata con la
+              chiave del server: resta se questo PC si perde. Rotazione a {MAX_COPIE} copie e{' '}
+              {GIORNI_CONSERVAZIONE} giorni. Il download qui sopra non cambia.
+            </span>
+          </label>
+
           <button
             onClick={handleBackup}
             disabled={backupInCorso || passphraseBackup !== passphraseConferma}
@@ -1010,11 +1213,111 @@ export function ModuloParametri() {
                   Scritto anche su disco: {esitoBackup.percorsoLocale}
                 </p>
               )}
+              {esitoBackup.archivio && (
+                <p className="text-emerald-700">
+                  Conservata sul server, cifrata: {esitoBackup.archivio.nomeFile} — resta fino al{' '}
+                  {istanteLeggibile(esitoBackup.archivio.scadeIl)}, salvo rotazione anticipata.
+                </p>
+              )}
+              {esitoBackup.archivioErrore && (
+                <p className="text-red-700">
+                  Copia NON conservata sul server: {esitoBackup.archivioErrore}
+                </p>
+              )}
             </div>
           )}
           {esitoBackup && !esitoBackup.success && (
             <p className="text-[11px] font-mono text-red-700">{esitoBackup.error}</p>
           )}
+        </div>
+
+        <div className="space-y-3 pt-4 border-t border-gray-100">
+          <span className="text-xs font-mono font-bold text-gray-400 uppercase block">
+            Copie Conservate sul Server
+          </span>
+          <p className="text-xs font-mono text-gray-500">
+            I backup tenuti nello storage privato del server, cifrati con la chiave del server: sono
+            la copia che resta se il PC di chi scarica si perde. Il download non le consuma. Restano
+            le {MAX_COPIE} più recenti e nulla più vecchio di {GIORNI_CONSERVAZIONE} giorni.
+          </p>
+
+          {archivioInCorso && archivioCopie === null && (
+            <p className="text-[11px] font-mono text-gray-500">Lettura dell&apos;elenco...</p>
+          )}
+          {erroreArchivio && <p className="text-[11px] font-mono text-red-700">{erroreArchivio}</p>}
+
+          {archivioCopie && archivioCopie.length === 0 && (
+            <p className="text-[11px] font-mono text-gray-500">
+              Nessuna copia conservata. La prossima generazione, con la casella qui sopra accesa, ne
+              lascia una anche qui.
+            </p>
+          )}
+
+          {archivioCopie && archivioCopie.length > 0 && (
+            <>
+              <p className="text-[11px] font-mono text-gray-700">
+                {archivioCopie.length}{' '}
+                {archivioCopie.length === 1 ? 'copia conservata' : 'copie conservate'},{' '}
+                {byteLeggibili(archivioTotaleByte)} in tutto.
+              </p>
+              <ul className="space-y-2">
+                {archivioCopie.map((c) => (
+                  <li
+                    key={c.riferimento}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-gray-200 rounded-xl px-3 py-2"
+                  >
+                    <span className="font-mono text-[11px] text-gray-800 break-all">
+                      {c.nomeFile}
+                      <span className="text-gray-400">
+                        {' '}
+                        — {istanteLeggibile(c.istante)} · {byteLeggibili(c.byte)} · resta fino al{' '}
+                        {istanteLeggibile(c.scadeIl)}
+                      </span>
+                    </span>
+                    <span className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => void scaricaCopiaArchivio(c)}
+                        disabled={copiaArchivioInCorso !== null}
+                        className="px-3 py-2 bg-gray-700 hover:bg-gray-800 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                      >
+                        {copiaArchivioInCorso === c.riferimento ? 'Download...' : 'Scarica'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setCopiaDaRipristinare(c);
+                          setConfermaCopia('');
+                          setEsitoRipristino(null);
+                        }}
+                        disabled={copiaArchivioInCorso !== null || copiaRipristinoInCorso}
+                        className="px-3 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                      >
+                        Ripristina
+                      </button>
+                      <button
+                        onClick={() => void eliminaCopiaArchivio(c)}
+                        disabled={copiaArchivioInCorso !== null}
+                        className="px-3 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 text-white font-mono text-[10px] font-bold uppercase rounded-lg"
+                      >
+                        Elimina
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <button
+            onClick={() => void caricaArchivio()}
+            disabled={archivioInCorso}
+            className="px-3 py-2 bg-white hover:bg-gray-50 disabled:bg-gray-100 border border-gray-300 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
+          >
+            {archivioInCorso ? 'Aggiornamento...' : 'Aggiorna elenco'}
+          </button>
+
+          {copiaDaRipristinare &&
+            copiaSceltaEArchivio &&
+            riquadroConfermaCopia(copiaDaRipristinare)}
         </div>
 
         <div className="space-y-3 pt-4 border-t border-gray-100">
@@ -1549,41 +1852,9 @@ export function ModuloParametri() {
             </ul>
           )}
 
-          {copiaDaRipristinare && (
-            <div className="space-y-2 border border-amber-200 bg-amber-50 rounded-xl p-3">
-              <p className="text-[11px] font-mono text-amber-900">
-                Stai per ripristinare il database dalla copia {copiaDaRipristinare.nomeFile}. Prima
-                viene salvata una nuova copia dello stato attuale, e questa copia NON viene
-                consumata: resta al suo posto fino alla scadenza o finché non la elimini.
-              </p>
-              <input
-                type="text"
-                value={confermaCopia}
-                onChange={(e) => setConfermaCopia(e.target.value)}
-                placeholder={`Scrivi "${FRASE_COPIA}" per abilitare`}
-                className="w-full px-3 py-2 border border-amber-300 rounded-xl font-mono text-xs text-gray-900 bg-white"
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => void handleRipristinaDaCopia()}
-                  disabled={confermaCopia !== FRASE_COPIA || copiaRipristinoInCorso}
-                  className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-300 text-white font-mono text-xs font-bold uppercase rounded-xl"
-                >
-                  {copiaRipristinoInCorso ? 'Ripristino in corso...' : 'Ripristina dalla copia'}
-                </button>
-                <button
-                  onClick={() => {
-                    setCopiaDaRipristinare(null);
-                    setConfermaCopia('');
-                  }}
-                  disabled={copiaRipristinoInCorso}
-                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-mono text-[10px] font-bold uppercase rounded-lg"
-                >
-                  Annulla
-                </button>
-              </div>
-            </div>
-          )}
+          {copiaDaRipristinare &&
+            !copiaSceltaEArchivio &&
+            riquadroConfermaCopia(copiaDaRipristinare)}
         </div>
 
         <div className="space-y-3 pt-4 border-t border-gray-100">

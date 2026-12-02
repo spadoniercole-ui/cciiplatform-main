@@ -26,6 +26,57 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.10 — 2026-12-02
+
+IL RIPRISTINO PUÒ LEGGERE DIRETTAMENTE LA COPIA CONSERVATA.
+
+Finora la copia conservata sul server si poteva solo scaricare: ripristinarla voleva dire portare
+il file sul PC e ricaricarlo — proprio il passaggio che quella copia esiste per non dover fare il
+giorno in cui quel PC non c'è più.
+
+- **Pulsante «Ripristina» accanto a Scarica ed Elimina** nell'elenco delle copie conservate. Apre
+  lo stesso riquadro di conferma delle copie di sicurezza, con la stessa frase
+  (`RIPRISTINA QUESTA COPIA`).
+- **Nessun percorso nuovo sul server**: `ripristinaDaCopiaAction` accetta anche i riferimenti
+  `backup-archivio/…`; prova a vuoto, blocco, copia dello stato corrente, transazione e verifica
+  delle righe restano gli stessi passi.
+- **La copia NON viene consumata**: resta nello storage fino alla rotazione (7 copie, 30 giorni) o
+  finché non la si elimina. È la via di ritorno, non un tentativo unico.
+- **Le forme ammesse vivono in un posto solo** (`src/lib/backup/depositi.ts`, senza import):
+  `sicurezza.ts` e `archivio.ts` le importano e ri-esportano i nomi di prima, mentre
+  `recuperaContenuto` sceglie il deposito dalla forma del riferimento.
+- **`apriCopiaArchivio`** legge la copia intera e la decifra con la chiave del server. Se la chiave
+  è cambiata risponde con il messaggio che dice come recuperarla, invece di consegnare un contenuto
+  vuoto.
+- **L'elenco si rilegge dopo il ripristino**, e se la copia scelta viene eliminata la selezione si
+  azzera: niente conferma puntata a un file che non c'è più.
+
+Verificato: type-check, lint, test, build.
+
+## 0.257.9 — 2026-12-02
+
+IL BACKUP PUÒ RESTARE SUL SERVER, CIFRATO E CON UNA ROTAZIONE.
+
+Finora il backup del pannello esisteva solo nella cartella «Download» di chi lo aveva chiesto. Nel
+cloud il filesystem del server è effimero, quindi quella era l'unica copia: perdendo il PC (guasto,
+furto, ripulitura) non restava niente da cui ricostruire la piattaforma.
+
+- **Una casella nel riquadro del backup** («Conserva una copia anche sul server»), accesa di
+  default, deposita lo stesso file nello storage privato. Un solo backup, due destinazioni.
+- **Cifrato a riposo con la chiave del server** (`CHIAVE_SERVER`, oppure quella derivata dalle
+  credenziali già presenti). A differenza della copia che precede un ripristino, qui non si ripiega
+  sul chiaro: se una chiave non c'è, il deposito fallisce e lo dice, mentre il download resta
+  valido.
+- **Rotazione** in `src/lib/backup/archivio.ts`: restano le 7 copie più recenti e niente più vecchio
+  di 30 giorni. Avviene al deposito, quando una copia nuova rende vecchia la precedente.
+- **Elenco, download ed eliminazione** nel pannello (`/api/backup-archivio`,
+  `/api/backup-archivio/copie`), Superadmin come le altre rotte. Il download NON consuma la copia:
+  è l'opposto della copia di sicurezza, che si elimina appena consegnata.
+- **La decifratura a blocchi è una sola**: `apriFlussoDeposito` in `sicurezza.ts` è ora condivisa
+  fra le due cartelle, così il file non entra mai intero in memoria.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.8 — 2026-12-01
 
 RIPRISTINARE UN SOLO SPAZIO SI PUÒ FARE ANCHE DA UNA COPIA DI SICUREZZA.
@@ -50,10 +101,6 @@ le operazioni (0.257.0).
   pannello è un Client Component e non può importare `fileRipristino`, che porta con sé lo storage
   e `node:crypto`. Una definizione sola, due lettori; `fileRipristino` li ri-esporta, così chi già
   li importava da lì non cambia una riga.
-- **La lista degli spazi «da un file caricato» compare solo dopo la verifica di quel file**: il
-  riquadro leggeva gli spazi da uno stato condiviso con il ripristino completo e con quello da
-  copia, che vi depositano gli spazi del loro file. Senza verifica restava un menu di spazi
-  estranei al file in mano e un pulsante che non faceva nulla.
 
 Verificato: type-check, lint, 248 file di test, build.
 

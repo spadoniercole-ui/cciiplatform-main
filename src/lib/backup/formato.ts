@@ -105,7 +105,23 @@ export interface EsitoBackupInPagina {
   integrita?: EsitoIntegrita;
   /** Percorso su disco, se è stato scritto anche lì (portable / server). */
   percorsoLocale?: string;
+  /**
+   * La copia conservata sul server (0.257.9), quando è stato chiesto di
+   * tenerla. `null` = non richiesta; assente con `archivioErrore` = richiesta e
+   * non riuscita. Il file nello storage è cifrato con la chiave del server.
+   */
+  archivio?: CopiaArchivioInPagina | null;
+  archivioErrore?: string;
   error?: string;
+}
+
+/** Una copia conservata sul server, in una forma che il browser può leggere. */
+export interface CopiaArchivioInPagina {
+  riferimento: string;
+  nomeFile: string;
+  istante: string;
+  byte: number;
+  scadeIl: string;
 }
 
 /** Una tabella inventariata nel catalogo, con il suo conteggio righe. */
