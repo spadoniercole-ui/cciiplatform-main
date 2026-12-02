@@ -1915,6 +1915,30 @@ export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<voi
             WHERE table_schema = ${nomeSchema} AND table_name = 'debiti_ente' AND column_name = 'scenario_id'`
       )
     ).length > 0;
+  // `azienda_id` e' l'altra meta' della forma: la colonna che la migrazione
+  // scenario -> azienda ha introdotto. Nella tabella vecchia non c'era,
+  // perche' l'azienda si ricavava dallo scenario; quindi e' cio' che
+  // distingue davvero le due tabelle.
+  //
+  // PERCHE' NON BASTA `scenario_id` (0.257.7). Dalla 0.109.58 la Situazione
+  // Debitoria e' tornata nello scenario, e la colonna la aggiunge anche il
+  // provisioning qui sotto. Su uno schema appena creato la seconda chiamata
+  // — il seed demo ne fa una — vedeva quindi una tabella NUOVA, con
+  // `scenario_id` e senza archivio, e la scambiava per quella vecchia:
+  // rinominava la tabella appena creata, poi la `CREATE TABLE IF NOT EXISTS`
+  // sotto non ripartiva (il DDL risulta gia' eseguito in questo processo) e
+  // la copia delle righe leggeva un `debiti_ente` che non c'era piu'.
+  // L'avvio da zero si fermava con
+  //   relation "tenant_…".debiti_ente does not exist
+  // Il segnale giusto e' la colonna che la tabella vecchia non aveva.
+  const vecchiaHaAziendaId =
+    vecchiaEsiste.length > 0 &&
+    (
+      await leggiConDdl(
+        sql`SELECT 1 FROM information_schema.columns
+            WHERE table_schema = ${nomeSchema} AND table_name = 'debiti_ente' AND column_name = 'azienda_id'`
+      )
+    ).length > 0;
   // La migrazione scenario -> azienda si esegue UNA SOLA VOLTA. La presenza
   // di `scenario_id` non e' piu' un segnale valido: dalla 0.109.58 la colonna
   // c'e' di nuovo, perche' la Situazione Debitoria e' tornata nello scenario.
@@ -1937,10 +1961,22 @@ export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<voi
       )
     ).length > 0;
 
-  if (deveRinominareInLegacy(vecchiaHaScenarioId, legacyGiaPresente)) {
+  const rinominata = deveRinominareInLegacy({
+    haScenarioId: vecchiaHaScenarioId,
+    haAziendaId: vecchiaHaAziendaId,
+    legacyEsiste: legacyGiaPresente,
+  });
+
+  if (rinominata) {
     await eseguiDdlTenant(
       sql`ALTER TABLE ${s}.debiti_ente RENAME TO debiti_ente_per_scenario_legacy`
     );
+    // La `CREATE TABLE IF NOT EXISTS debiti_ente` qui sotto e' gia' stata
+    // eseguita in questo processo quando il provisioning ha creato lo spazio:
+    // il registro del DDL la salterebbe, e la tabella rinominata (l'unica
+    // copia della vecchia, con i suoi dati) non tornerebbe. Si dimentica la
+    // garanzia dello schema, cosi' la ricreazione avviene davvero.
+    dimenticaTabelleGarantite(nomeSchema);
   }
 
   await assicuraTabellaDocumentiOrigine(nomeSchema);
@@ -2101,7 +2137,13 @@ export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<voi
   // (della stessa azienda) aggiornato più di recente — un'azienda con
   // più scenari poteva avere righe diverse in ciascuno, non ha senso
   // fonderle tutte insieme, si prende la versione più recente.
-  if (vecchiaHaScenarioId) {
+  //
+  // Si copia solo se l'archivio esiste DAVVERO: appena rinominato, oppure
+  // già presente da una migrazione precedente. Prima la condizione era
+  // `vecchiaHaScenarioId`, vera anche su uno schema nuovo — dove `scenario_id`
+  // lo aggiunge questo stesso provisioning e l'archivio non c'è: l'INSERT
+  // leggeva una tabella inesistente e l'avvio da zero si fermava qui.
+  if (rinominata || legacyGiaPresente) {
     await eseguiDdlTenant(
       sql`INSERT INTO ${s}.debiti_ente (azienda_id, voce, importo, importo_versato, tipo, note, data, created_at)
           SELECT sc.azienda_id, l.voce, l.importo, l.importo_versato, l.tipo, l.note, l.data, l.created_at

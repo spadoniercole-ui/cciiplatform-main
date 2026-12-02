@@ -26,6 +26,38 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.7 — 2026-12-01
+
+L'AVVIO DA ZERO NON RINOMINA PIÙ LA TABELLA CHE HA APPENA CREATO.
+
+La prova da zero della 0.257.6 ha mostrato che il seed demo dell'ente si fermava con
+
+    relation "tenant_ricevente_locale_2026_001.debiti_ente" does not exist
+
+**Che cosa succedeva.** Il provisioning di uno spazio nuovo crea `debiti_ente` e vi aggiunge
+`scenario_id`; poi il seed demo richiama `assicuraTabellaDebitiEnte`. Quella funzione riconosceva la
+vecchia tabella per scenario dalla presenza di `scenario_id` — un segnale che non vale più da
+quando la Situazione Debitoria è tornata nello scenario (0.109.58), perché la colonna la mette lì lo
+stesso provisioning. Alla seconda chiamata, quindi, una tabella nata da pochi istanti sembrava
+vecchia: veniva rinominata in `debiti_ente_per_scenario_legacy`, e la `CREATE TABLE IF NOT EXISTS`
+che doveva ricrearla non ripartiva, perché quel DDL risultava già eseguito in quel processo. La
+copia delle righe leggeva così un `debiti_ente` che non c'era più e l'avvio si fermava a metà.
+
+- **Il segnale è la forma, non una colonna a caso** (`src/lib/migrazioni/debitiEnteLegacy.ts`): la
+  tabella vecchia ha `scenario_id` e NON ha `azienda_id` (l'azienda si ricavava dallo scenario);
+  quella di oggi `azienda_id` ce l'ha dal primo CREATE. Resta la guardia sull'archivio già presente,
+  che era servita nella 0.109.62.
+- **Le righe si copiano solo se l'archivio esiste davvero**: appena rinominato o già presente da una
+  migrazione precedente. Prima la condizione era `vecchiaHaScenarioId`, vera anche su uno schema
+  nuovo — dove l'archivio non c'è — e l'`INSERT … SELECT` leggeva una tabella inesistente.
+- **Dopo la rinomina si dimentica la garanzia DDL dello schema**, così la ricreazione della tabella
+  avviene davvero anche quando quel `CREATE` era già passato in quel processo.
+
+Provato su PGlite in `src/db/provision.debitiEnte.test.ts`: chiamata due volte su uno spazio nuovo,
+la tabella resta `debiti_ente` con `azienda_id` e `scenario_id`, senza archivio; su una tabella
+davvero per scenario la rinomina avviene, le righe passano alla nuova con l'azienda presa dallo
+scenario, e la riesecuzione non duplica nulla.
+
 ## 0.257.6 — 2026-12-01
 
 L'AZZERAMENTO SVUOTA DAVVERO TUTTE LE TABELLE GLOBALI.
