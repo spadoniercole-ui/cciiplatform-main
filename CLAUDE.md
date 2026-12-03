@@ -22,7 +22,7 @@ estrazione visure, screening aziende, debiti verso l'ente, simulazioni, backup/r
 
 ```bash
 npm run dev          # http://localhost:4028
-npm run type-check   # check 'use server' + tsc --noEmit
+npm run type-check   # 'use server', guardie, variabili del compose + tsc --noEmit
 npm run lint         # next lint (0 errori richiesti; i warning sono tollerati)
 npm test             # vitest run (tutti i test)
 npx vitest run src/lib/xbrl/indici.test.ts   # un singolo file
@@ -200,6 +200,10 @@ Le differenze dal cloud passano tutte da `src/lib/edizioneServer.ts` (TLS del DB
 su disco in `src/lib/blobStore.ts`, cartella dei backup del pannello, limite upload);
 all'avvio `src/lib/avvioServer.ts` crea le tabelle globali. Una modifica al codice condiviso
 deve funzionare **in cloud, in portable e sul server**. La CI costruisce anche l'immagine.
+`scripts/check-env-server.mjs` (dentro `npm run type-check`) fallisce se il compose non passa
+al servizio `app` le variabili che questa edizione legge (`CHIAVE_SERVER`, `BACKUP_DIR`,
+`ARCHIVIO_FILE_DIR`, elenco in `src/lib/composeServer.ts`): una variabile che esiste solo nel
+`Dockerfile` o nel `.env` non arriva al container, ed era già successo con `CHIAVE_SERVER`.
 
 ## Convenzioni
 

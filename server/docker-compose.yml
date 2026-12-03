@@ -48,6 +48,11 @@ services:
       # Chiave delle copie conservate (e di quelle che precedono un ripristino):
       # vuota = derivata da SUPERADMIN_PASSWORD e DATABASE_URL. Vedi .env.example.
       CHIAVE_SERVER: ${CHIAVE_SERVER:-}
+      # Cartelle del volume "dati": qui hanno i valori del Dockerfile, così il .env
+      # può cambiarle. Restare dentro /dati, altrimenti i file escono dal volume
+      # (e spariscono al `docker compose down`).
+      ARCHIVIO_FILE_DIR: ${ARCHIVIO_FILE_DIR:-/dati/file}
+      BACKUP_DIR: ${BACKUP_DIR:-/dati/backup-interfaccia}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_VISURE_PER_UTENTE_ORA: ${AI_VISURE_PER_UTENTE_ORA:-}
       AI_VISURE_PER_SPAZIO_GIORNO: ${AI_VISURE_PER_SPAZIO_GIORNO:-}

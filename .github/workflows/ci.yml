@@ -25,7 +25,9 @@ jobs:
       - name: Installa dipendenze
         run: npm ci
 
-      # Include scripts/check-use-server-exports.sh ('use server' + handler nei Server Component)
+      # Include scripts/check-use-server-exports.sh ('use server' + handler nei Server Component),
+      # scripts/check-autorizzazione.mjs (guardie nelle server action) e
+      # scripts/check-env-server.mjs (variabili che il compose passa al container `app`).
       - name: Type-check
         run: npm run type-check
 

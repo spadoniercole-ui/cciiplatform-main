@@ -244,8 +244,10 @@ database e i file.
 | HTTPS | Vercel | Caddy (CA locale o certificato dell'IT) |
 | Aggiornamenti | automatici a ogni rilascio | `git pull` + `docker compose up -d --build` |
 
-Variabili specifiche (impostate già dal `Dockerfile`): `EDIZIONE_SERVER=1`,
-`DATABASE_SSL=0`, `ARCHIVIO_FILE_DIR=/dati/file`,
-`BACKUP_DIR=/dati/backup-interfaccia`. Vedi `src/lib/edizioneServer.ts`.
+Variabili specifiche: `EDIZIONE_SERVER=1` e `DATABASE_SSL=0` (dal `Dockerfile`);
+`ARCHIVIO_FILE_DIR=/dati/file` e `BACKUP_DIR=/dati/backup-interfaccia`, che il
+`Dockerfile` imposta e il compose ripete con lo stesso valore predefinito, così
+il `.env` può cambiarle (restare dentro `/dati`: fuori dal volume, i file
+spariscono al `docker compose down`). Vedi `src/lib/edizioneServer.ts`.
 Facoltativa, ma consigliata: `CHIAVE_SERVER`, la chiave delle copie conservate
 (vedi §5).
