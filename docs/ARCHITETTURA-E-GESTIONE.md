@@ -403,6 +403,20 @@ dell'esito** (`src/lib/iai/esitoHtml.ts`).
 
 - Backup/ripristino (`src/lib/backup`, frammenti JSON, cartella backup su server), dump
   dati, verifica salute, manutenzione spazi.
+- **Copie conservate sul server** (`src/lib/backup/archivio.ts`): il backup del pannello può
+  restare, oltre che nel PC di chi lo scarica, nello storage privato — Vercel Blob nel cloud,
+  `ARCHIVIO_FILE_DIR` (`/dati/file`) nell'edizione server — sotto il prefisso
+  `backup-archivio/`, cifrato con la chiave del server (`CHIAVE_SERVER`, oppure quella
+  derivata da `SUPERADMIN_PASSWORD` e `DATABASE_URL`). Il download non le consuma: sono la via
+  di ritorno se quel PC si perde.
+- **Rotazione applicata al deposito**, senza lavoro pianificato (una funzione serverless non ha
+  un orologio): restano le `MAX_COPIE` = 7 più recenti e nulla più vecchio di
+  `GIORNI_CONSERVAZIONE` = 30 giorni, entrambi in `src/lib/backup/riferimenti.ts`; una copia
+  esce se supera **almeno uno** dei due tetti. Lo spazio occupato cresce quindi fino a ~7 dump
+  cifrati (base64: circa un terzo in più del `.sql` scaricato, due terzi in più se il backup era
+  già cifrato con passphrase) e si libera dall'elenco del pannello — o togliendo i file
+  `*backup-archivio_*` — oppure spegnendo la casella «Conserva una copia anche sul server» per
+  non crearne più. Cambiare la chiave del server rende illeggibili le copie già depositate.
 - `azzeraDatabase` e `reset_database.sql` sono **distruttivi**: non eseguirli mai senza
   autorizzazione esplicita.
 - Limiti AI per utente/ora e per spazio/giorno (`src/lib/limiteAi.ts`).
@@ -480,6 +494,7 @@ dell'esito** (`src/lib/iai/esitoHtml.ts`).
 | Nome unico degli uffici (dipendenza) | `src/lib/lavorazioni/dipendenze.ts` |
 | Relazione | `src/lib/relazione/contestoRicevente.ts`, `src/lib/revisore` |
 | Backup | `src/lib/backup` |
+| Copie conservate sul server (deposito, rotazione, ripristino diretto) | `src/lib/backup/archivio.ts`, `src/lib/backup/depositi.ts` |
 | Edizioni | `src/lib/edizioneServer.ts`, `src/lib/portableDb.ts`, `src/lib/blobStore.ts` |
 
 71 server action in `src/app/actions/`: sono il livello di orchestrazione (leggono il DB,

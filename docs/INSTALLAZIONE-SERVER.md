@@ -18,8 +18,10 @@ Tutto è in `server/`:
 ## 1. Requisiti
 
 - Server Linux a 64 bit (consigliato: 2 CPU, 4 GB di RAM, 20 GB di disco più
-  lo spazio per i backup). Funziona anche su Windows Server con Docker
-  Desktop / WSL2, ma la guida usa i comandi Linux.
+  lo spazio per i backup: accanto ai dump giornalieri, fino a sette copie
+  conservate dal pannello — vedi il paragrafo sulla rotazione, più sotto).
+  Funziona anche su Windows Server con Docker Desktop / WSL2, ma la guida usa
+  i comandi Linux.
 - **Docker Engine** 24 o successivo con il plugin **Docker Compose** v2
   (`docker compose version`).
 - Porte **80** e **443** libere sul server e raggiungibili dai PC degli
@@ -127,9 +129,55 @@ e, in questa edizione, salvato pure nel volume `dati` del server
 (`/dati/backup-interfaccia`). È lo stesso formato del cloud e si ripristina
 dal pannello stesso.
 
+**Copie conservate sul server (rotazione: 7 copie, 30 giorni).** Accanto al
+download, la casella «Conserva una copia anche sul server» (accesa di
+default) deposita lo stesso backup nello storage privato dell'edizione, cioè
+nel volume `dati`, cartella `ARCHIVIO_FILE_DIR` = `/dati/file`. I file si
+chiamano `<uuid>__backup-archivio_<token>-ccii-backup-<versione>-<istante>.sql`
+(eventualmente `.enc`): lo storage locale appiattisce la cartella nel nome,
+per questo il prefisso `backup-archivio/` compare con l'underscore. Sono
+sempre cifrati con la chiave del server, si scaricano e si ripristinano dal
+pannello **senza consumarsi**, e sono soggetti a due tetti, applicati al
+momento del deposito e non da un lavoro pianificato:
+
+- restano le **7 copie più recenti**;
+- nulla di **più vecchio di 30 giorni** viene tenuto.
+
+Il disco quindi cresce fino a circa sette volte il peso di un backup: il file
+conservato è in base64, quindi pesa all'incirca un terzo in più del `.sql`
+scaricato (due terzi in più se il backup era già cifrato con passphrase).
+Sapere quanto occupano:
+
+```bash
+docker compose exec app sh -c 'du -sh /dati/file && ls -l /dati/file | grep backup-archivio'
+```
+
+Per liberare spazio, in ordine di preferenza:
+
+1. dal pannello, sezione «Copie Conservate sul Server» → **Elimina** (la riga
+   sopra l'elenco dice quante copie ci sono e quanti MB occupano in tutto);
+2. spegnere la casella «Conserva una copia anche sul server»: i backup
+   successivi restano solo sul PC di chi li scarica;
+3. togliere i file a mano —
+   `docker compose exec app rm /dati/file/<nome>`, oppure dall'host in
+   `/var/lib/docker/volumes/ccii_dati/_data/file`. Eliminare una copia
+   conservata **non tocca il database**: è una copia in più, non l'originale,
+   e la rotazione l'avrebbe cancellata comunque.
+
+**La chiave delle copie conservate.** Si aprono solo con la chiave con cui
+sono state scritte. In questa edizione il container `app` non riceve
+`CHIAVE_SERVER`, quindi la chiave è derivata da `SUPERADMIN_PASSWORD` e da
+`DATABASE_URL` (che contiene `POSTGRES_PASSWORD`): cambiando una delle due,
+le copie già depositate non si aprono più — il pannello lo dice con un
+messaggio esplicito, e il backup scaricato sul PC resta la via di ritorno.
+Per legare le copie a un segreto che non cambi, aggiungere `CHIAVE_SERVER` al
+file `.env`, passarla al servizio `app` in `docker-compose.yml`
+(`CHIAVE_SERVER: ${CHIAVE_SERVER:-}`) e custodirla insieme ai backup: senza la
+chiave, le copie sul server non sono recuperabili.
+
 **File caricati.** I PDF caricati (visure, documenti delle simulazioni) sono
-nel volume `dati` (`/dati/file`) e vengono eliminati dopo l'elaborazione:
-non serve includerli nel backup.
+nel volume `dati` (`/dati/file`, la stessa cartella delle copie conservate) e
+vengono eliminati dopo l'elaborazione: non serve includerli nel backup.
 
 ## 6. Ripristino
 
@@ -189,7 +237,7 @@ database e i file.
 | --- | --- | --- |
 | Database | Postgres gestito, TLS | Postgres 16 nel container `db` (`DATABASE_SSL=0`) |
 | File caricati | Vercel Blob, max 4MB | disco (`ARCHIVIO_FILE_DIR`), max 20MB |
-| Backup | scaricato dal pannello | pianificato + dal pannello, salvato anche sul server |
+| Backup | scaricato dal pannello | pianificato + dal pannello; copie conservate in `/dati/file` (7 copie / 30 giorni) |
 | HTTPS | Vercel | Caddy (CA locale o certificato dell'IT) |
 | Aggiornamenti | automatici a ogni rilascio | `git pull` + `docker compose up -d --build` |
 
