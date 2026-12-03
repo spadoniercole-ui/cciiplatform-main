@@ -17,8 +17,9 @@ export const dynamic = 'force-dynamic';
 // raccontano i numeri (prospetto depositato, differenziali, simulazione fino
 // all'anno della verifica) con le note integrative del bilancio. Prima queste
 // cose stavano in stampe diverse: chi leggeva doveva cercare altrove i numeri e
-// fidarsi che fossero gli stessi. Ogni tabella porta la sua spiegazione, e il
-// documento si stampa così com'è.
+// fidarsi che fossero gli stessi. La spiegazione di ogni tabella non sta sotto
+// i numeri: è un allegato che si apre dalla scheda e si acclude alla stampa
+// solo se scelto.
 export default async function ReportContabilePage({
   params,
 }: {

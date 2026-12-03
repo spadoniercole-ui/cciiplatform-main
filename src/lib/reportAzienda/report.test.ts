@@ -12,6 +12,7 @@ const inclusioniTutte: InclusioniReport = {
   questionario: true,
   riscontri: true,
   riferimenti: true,
+  allegati: false,
 };
 
 function fonti(extra: Partial<FontiReport> = {}): FontiReport {
@@ -60,18 +61,21 @@ describe('normalizzaInclusioni', () => {
       questionario: false,
       riscontri: true,
       riferimenti: true,
+      allegati: false,
     });
     expect(normalizzaInclusioni({ analisi: 'QUALCOSA', questionario: 'sì' })).toEqual({
       analisi: 'RIUSA',
       questionario: false,
       riscontri: true,
       riferimenti: true,
+      allegati: false,
     });
     expect(normalizzaInclusioni({ analisi: 'ESCLUDI', riscontri: false })).toEqual({
       analisi: 'ESCLUDI',
       questionario: false,
       riscontri: false,
       riferimenti: true,
+      allegati: false,
     });
   });
 });
@@ -494,5 +498,35 @@ describe('gli atti in valutazione', () => {
     // L'allegato di lavoro e i riferimenti di metodo restano senza numero.
     expect(sezioni.some((x) => x.titolo === 'Allegato — Questionario per direttrici')).toBe(true);
     expect(sezioni.some((x) => x.titolo === 'Riferimenti e metodo')).toBe(true);
+  });
+});
+
+describe('allegati del report', () => {
+  const { sezioni, avvisi } = componiReport(fonti(), inclusioniTutte);
+  const base = {
+    ragioneSociale: 'SANMICHELE S.R.L.',
+    generatoIl: null,
+    versione: '0.257.11',
+    impronta: null,
+    avvisi,
+    sezioni,
+  };
+
+  it('senza allegati lascia il rimando alla lettera e non stampa la prosa', () => {
+    const html = htmlReport({ ...base, inclusioni: { ...inclusioniTutte, allegati: false } });
+
+    expect(html).toContain('Come si legge: allegato A');
+    expect(html).toContain('non accluso a questa stampa');
+    expect(html).toContain('non acclusi a questa stampa');
+    expect(html).not.toContain('Anagrafica e fatti della visura');
+  });
+
+  it('con gli allegati accoda titolo e testo dopo un salto pagina', () => {
+    const html = htmlReport({ ...base, inclusioni: { ...inclusioniTutte, allegati: true } });
+
+    expect(html).toContain('Allegati — come si leggono i dati');
+    expect(html).toContain('Allegato A — Identikit dell’impresa');
+    expect(html).toContain('Anagrafica e fatti della visura');
+    expect(html).toContain('Come si legge: allegato A.');
   });
 });

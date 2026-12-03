@@ -16,13 +16,15 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Loader2, Save } from 'lucide-react';
 import { StampaDocumento } from './StampaDocumento';
+import { NotaSpiegazione } from './NotaSpiegazione';
 import { salvaSpiegazioneContabileAction } from '@/app/actions/verificaContabile';
 import type { SpiegazioniContabili } from '@/app/actions/verificaContabile';
-import type {
-  ChiaveTabella,
-  NotaReport,
-  SchedaTabella,
-  TabellaReport,
+import {
+  allegatiReportContabile,
+  type ChiaveTabella,
+  type NotaReport,
+  type SchedaTabella,
+  type TabellaReport,
 } from '@/lib/contabile/reportContabile';
 
 export interface SezioneReport {
@@ -109,13 +111,11 @@ function Tabella({ tabella }: { tabella: TabellaReport }) {
   );
 }
 
-/** Lo spazio della spiegazione: testo salvato, campi di scrittura, righe per la carta. */
+/** Lo spazio della spiegazione: testo salvato, campo di scrittura, righe per la carta. */
 function Spiegazione({
-  scheda,
   salvata,
   onSalva,
 }: {
-  scheda: SchedaTabella;
   salvata: { testo: string; aggiornataIl: string | null };
   onSalva: (testo: string) => Promise<boolean>;
 }) {
@@ -163,11 +163,6 @@ function Spiegazione({
           ))}
         </div>
       )}
-      <ul className="text-[10px] text-slate-500 space-y-0.5 print:hidden">
-        {scheda.domande.map((d) => (
-          <li key={d}>— {d}</li>
-        ))}
-      </ul>
       <textarea
         value={testo}
         onChange={(e) => setTesto(e.target.value)}
@@ -216,6 +211,14 @@ export function ReportContabile({
   conNote = true,
 }: Props) {
   const [spiegazioni, setSpiegazioni] = useState<SpiegazioniContabili>(spiegazioniIniziali);
+  // Gli allegati si decidono al lancio della stampa: di norma restano fuori e
+  // il documento porta solo il rimando alla lettera.
+  const [allegatiInStampa, setAllegatiInStampa] = useState(false);
+
+  const allegati = allegatiReportContabile(sezioni);
+  const codici = allegati.map((a) => a.codice);
+  const intervalloAllegati =
+    codici.length > 1 ? `${codici[0]}–${codici[codici.length - 1]}` : (codici[0] ?? '');
 
   const base = `/spazio/${codice}/verifica-contabile/${aziendaId}/report`;
 
@@ -264,6 +267,14 @@ export function ReportContabile({
               ))}
             </span>
           )}
+          <label className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 print:hidden">
+            <input
+              type="checkbox"
+              checked={allegatiInStampa}
+              onChange={(e) => setAllegatiInStampa(e.target.checked)}
+            />
+            Allegati in stampa
+          </label>
           <StampaDocumento
             etichetta={sola ? 'Stampa il report della tabella' : 'Stampa il report contabile'}
           />
@@ -280,11 +291,11 @@ export function ReportContabile({
           documenti e sui calcoli della verifica contabile. Nessun valore è ricalcolato a mano.
         </p>
         {!sola && (
-          <p className="text-[11px] text-slate-600 leading-relaxed">
-            Tre tabelle e le note integrative: il prospetto depositato, i differenziali che ne
-            leggono la serie e la simulazione fino all’anno della verifica. Ogni tabella ha accanto
-            la spiegazione dei suoi valori.
-          </p>
+          <NotaSpiegazione
+            titolo="Che cos’è questo report"
+            etichetta="Che cos’è"
+            testo={`Tre tabelle e le note integrative: il prospetto depositato, i differenziali che ne leggono la serie e la simulazione fino all’anno della verifica. Le spiegazioni dei valori non stanno sotto i numeri: sono negli allegati ${intervalloAllegati}, che si aprono qui o si accludono alla stampa.`}
+          />
         )}
       </header>
 
@@ -296,30 +307,36 @@ export function ReportContabile({
             key={chiave}
             className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 break-inside-avoid"
           >
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-              {indice + 1}. {sezione.scheda.titolo}
-            </h2>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              {sezione.scheda.introduzione}
-            </p>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                {indice + 1}. {sezione.scheda.titolo}
+              </h2>
+              {allegati[indice] && (
+                <NotaSpiegazione
+                  titolo={sezione.scheda.titolo}
+                  testo={allegati[indice].testo}
+                  allegato={allegati[indice].codice}
+                />
+              )}
+            </div>
             <Tabella tabella={sezione.tabella} />
-            {sezione.tabella.nota && (
-              <p className="text-[10px] text-slate-500 leading-relaxed">{sezione.tabella.nota}</p>
-            )}
-            <Spiegazione
-              scheda={sezione.scheda}
-              salvata={salvata}
-              onSalva={(testo) => salva(chiave, testo)}
-            />
+            <Spiegazione salvata={salvata} onSalva={(testo) => salva(chiave, testo)} />
           </section>
         );
       })}
 
       {conNote && (
         <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-            {sezioni.length + 1}. Note integrative{annoNota ? ` — bilancio ${annoNota}` : ''}
-          </h2>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              {sezioni.length + 1}. Note integrative{annoNota ? ` — bilancio ${annoNota}` : ''}
+            </h2>
+            <NotaSpiegazione
+              titolo="Note integrative"
+              etichetta="Che cosa sono"
+              testo="Il testo con cui l’azienda spiega i propri numeri, letto dall’istanza XBRL. Non è una sintesi e non è un tasso: è il documento."
+            />
+          </div>
           {note.length === 0 ? (
             <p className="text-[11px] text-slate-500">
               Nessuna nota integrativa leggibile nel bilancio in archivio: il documento resta sui
@@ -327,10 +344,6 @@ export function ReportContabile({
             </p>
           ) : (
             <>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Il testo con cui l’azienda spiega i propri numeri, letto dall’istanza XBRL. Non è
-                una sintesi e non è un tasso: è il documento.
-              </p>
               <div className="space-y-3">
                 {note.map((n) => (
                   <div key={n.sezione}>
@@ -354,11 +367,36 @@ export function ReportContabile({
         </section>
       )}
 
-      <p className="text-[10px] text-slate-400 leading-relaxed">
-        Piano, differenziali e simulazione sono calcoli dichiarati, non previsioni: le voci segnate
-        «ferma» non hanno una serie utilizzabile e restano all’ultimo dato. Il documento non formula
-        conclusioni giuridiche: la scelta su come procedere resta al valutatore.
-      </p>
+      <NotaSpiegazione
+        titolo="Avvertenza"
+        etichetta="Avvertenza"
+        testo="Piano, differenziali e simulazione sono calcoli dichiarati, non previsioni: le voci segnate «ferma» non hanno una serie utilizzabile e restano all’ultimo dato. Il documento non formula conclusioni giuridiche: la scelta su come procedere resta al valutatore."
+      />
+
+      {/* Sulla carta gli allegati ci sono solo se scelti al lancio della stampa:
+          altrimenti resta il rimando, con le lettere che il documento cita. */}
+      <section className="hidden print:block space-y-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+          Allegati — come si leggono i dati
+        </h2>
+        {allegatiInStampa ? (
+          allegati.map((a) => (
+            <div key={a.codice} className="space-y-1">
+              <h3 className="text-[10px] font-bold text-slate-800">
+                Allegato {a.codice} — {a.titolo}
+              </h3>
+              <p className="text-[10px] text-slate-600 leading-relaxed whitespace-pre-line">
+                {a.testo}
+              </p>
+            </div>
+          ))
+        ) : (
+          <p className="text-[10px] text-slate-500 leading-relaxed">
+            Le spiegazioni dei valori sono negli allegati {intervalloAllegati}, non acclusi a questa
+            stampa: si includono scegliendo «Allegati in stampa» al momento del lancio.
+          </p>
+        )}
+      </section>
     </div>
   );
 }

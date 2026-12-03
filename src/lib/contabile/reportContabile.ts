@@ -100,6 +100,42 @@ export const SCHEDE: Record<ChiaveTabella, SchedaTabella> = {
   },
 };
 
+export interface AllegatoReportContabile {
+  codice: string;
+  titolo: string;
+  testo: string;
+}
+
+const LETTERE_ALLEGATI = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/**
+ * LE INTRODUZIONI DELLE TABELLE IN ALLEGATI.
+ *
+ * Che cosa conta la tabella, che cosa significano i numeri, quali domande la
+ * spiegazione deve sciogliere: è il perimetro del dato, e si legge una volta.
+ * Sul documento resta il rimando all'allegato, che si acclude solo se scelto
+ * al momento della stampa.
+ */
+export function allegatiReportContabile(
+  sezioni: { scheda: SchedaTabella; tabella: TabellaReport }[]
+): AllegatoReportContabile[] {
+  return sezioni.map((s, i) => ({
+    codice: LETTERE_ALLEGATI[i] ?? String(i + 1),
+    titolo: s.scheda.titolo,
+    testo: [
+      s.scheda.introduzione,
+      s.tabella.nota,
+      s.scheda.domande.length > 0
+        ? `Domande a cui risponde la spiegazione:\n${s.scheda.domande
+            .map((d) => `— ${d}`)
+            .join('\n')}`
+        : null,
+    ]
+      .filter((x): x is string => Boolean(x))
+      .join('\n\n'),
+  }));
+}
+
 const euro = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
 

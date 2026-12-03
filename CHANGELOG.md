@@ -26,6 +26,31 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.11 — 2026-12-03
+
+LE SPIEGAZIONI ESCONO DAL DOCUMENTO E DIVENTANO ALLEGATI.
+
+Il report e il report contabile portavano la prosa del metodo sotto ogni tabella: chi li apriva per i
+numeri doveva attraversarla ogni volta, e chi li controllava doveva cercarla in mezzo ai dati. Ora il
+documento dice solo come si legge («Come si legge: allegato A») e i testi stanno in allegati con una
+lettera, che si scelgono al momento dell’emissione.
+
+- **Allegati con codice A, B, C…** composti dalle note delle sezioni
+  (`src/lib/reportAzienda/allegati.ts`). Il questionario, che è già un allegato di lavoro, non ne
+  genera un secondo.
+- **Si scelgono al lancio**: nuova casella «Allegati — come si leggono i dati», spenta di default.
+  Accesa, la stampa li accoda dopo un salto pagina; spenta, resta il rimando in fondo con
+  - **La scheda del report li elenca** e li apre in un riquadro (`NotaSpiegazione`), senza stamparli:
+  la prosa non occupa più lo scorrimento della pagina.
+- **Anche il report contabile**: introduzioni, note delle tabelle e domande per la spiegazione sono
+  negli allegati A–C, consultabili dall’icona accanto al titolo e accludibili con «Allegati in
+  stampa». Le note integrative spiegano che cosa sono in un riquadro.
+- **Le avvertenze e le regole del documento** (come si compone il report, che cosa entra sempre, il
+  limite dei calcoli) passano dietro un’icona: non sono output della procedura e non devono occupare
+  la pagina.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.10 — 2026-12-02
 
 IL RIPRISTINO PUÒ LEGGERE DIRETTAMENTE LA COPIA CONSERVATA.

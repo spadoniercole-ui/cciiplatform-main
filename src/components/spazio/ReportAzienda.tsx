@@ -26,7 +26,9 @@ import {
   type SezioneReport,
 } from '@/lib/reportAzienda/report';
 import { stampaHtml } from '@/lib/stampaTesto';
+import { componiAllegati } from '@/lib/reportAzienda/allegati';
 import { TestoConNormativa } from './TestoConNormativa';
+import { ElencoAllegati, NotaSpiegazione } from './NotaSpiegazione';
 
 const euro = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
@@ -114,6 +116,9 @@ export function ReportAzienda({
   };
 
   const contenuto = report?.contenuto ?? null;
+  // Le note delle sezioni diventano allegati: la scheda le elenca, la stampa
+  // le accoda solo se l'operatore le ha scelte.
+  const allegati = componiAllegati(contenuto?.sezioni ?? []);
 
   return (
     <div className="space-y-4">
@@ -122,12 +127,11 @@ export function ReportAzienda({
           <FileText className="w-4 h-4 text-blue-600" />
           Report — {ragioneSociale}
         </h1>
-        <p className="text-xs text-slate-500 leading-relaxed max-w-3xl">
-          Un documento solo, che mette insieme l’esito della verifica amministrativa (in sola
-          lettura), il dato della verifica contabile, il suo esito e la relazione di inquadramento.
-          Si sceglie che cosa includere prima di emetterlo; il report emesso non si modifica, si
-          rigenera.
-        </p>
+        <NotaSpiegazione
+          titolo="Che cos’è questo report"
+          etichetta="Che cos’è"
+          testo="Un documento solo, che mette insieme l’esito della verifica amministrativa (in sola lettura), il dato della verifica contabile, il suo esito e la relazione di inquadramento. Si sceglie che cosa includere prima di emetterlo; il report emesso non si modifica, si rigenera."
+        />
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
@@ -193,6 +197,11 @@ export function ReportAzienda({
                 'Riferimenti e metodo',
                 'Fonti usate, versione, impronta e avvertenza finale.',
               ],
+              [
+                'allegati',
+                'Allegati — come si leggono i dati',
+                'Le spiegazioni delle sezioni in coda al documento. Esclusi di default: restano consultabili dalla scheda.',
+              ],
             ] as const
           ).map(([chiave, etichetta, descrizione]) => (
             <label
@@ -213,11 +222,13 @@ export function ReportAzienda({
           ))}
         </div>
 
-        <p className="text-[10px] text-slate-500 leading-relaxed bg-slate-50 border border-slate-200 rounded-lg p-2.5">
-          L’esito della verifica amministrativa entra sempre, in sola lettura: il report lo cita con
-          data, copertura e debito memorizzato, e non lo modifica. Se la verifica non è chiusa, il
-          documento lo dichiara invece di scrivere zero.
-        </p>
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+          <NotaSpiegazione
+            titolo="Come si compone il report"
+            etichetta="Regole del documento"
+            testo="L’esito della verifica amministrativa entra sempre, in sola lettura: il report lo cita con data, copertura e debito memorizzato, e non lo modifica. Se la verifica non è chiusa, il documento lo dichiara invece di scrivere zero."
+          />
+        </div>
 
         <button
           type="button"
@@ -288,8 +299,15 @@ export function ReportAzienda({
           </div>
 
           {contenuto.sezioni.map((s) => (
-            <Sezione key={s.id} sezione={s} codice={codice} />
+            <Sezione
+              key={s.id}
+              sezione={s}
+              codice={codice}
+              allegato={allegati.perSezione[s.id] ?? null}
+            />
           ))}
+
+          <ElencoAllegati allegati={allegati} />
         </>
       )}
 
@@ -315,16 +333,24 @@ export function ReportAzienda({
         </section>
       )}
 
-      <p className="text-[11px] text-slate-500 leading-relaxed">
-        Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso.
-        Non conclude nel merito e non accerta lo stato di crisi: la verifica amministrativa resta il
-        dato attuale, la contabile il dato depositato, la proiezione un’ipotesi dichiarata.
-      </p>
+      <NotaSpiegazione
+        titolo="Avvertenza"
+        etichetta="Avvertenza"
+        testo="Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso. Non conclude nel merito e non accerta lo stato di crisi: la verifica amministrativa resta il dato attuale, la contabile il dato depositato, la proiezione un’ipotesi dichiarata."
+      />
     </div>
   );
 }
 
-function Sezione({ sezione, codice }: { sezione: SezioneReport; codice: string }) {
+function Sezione({
+  sezione,
+  codice,
+  allegato,
+}: {
+  sezione: SezioneReport;
+  codice: string;
+  allegato: string | null;
+}) {
   return (
     <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
       <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
@@ -539,10 +565,10 @@ function Sezione({ sezione, codice }: { sezione: SezioneReport; codice: string }
           ))}
         </dl>
       )}
-      {sezione.nota && (
-        <p className="text-[10px] text-slate-400 leading-relaxed pt-1 border-t border-slate-50">
-          {sezione.nota}
-        </p>
+      {sezione.nota && allegato && (
+        <div className="border-t border-slate-50 pt-1">
+          <NotaSpiegazione titolo={sezione.titolo} testo={sezione.nota} allegato={allegato} />
+        </div>
       )}
     </section>
   );

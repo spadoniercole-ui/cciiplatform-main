@@ -28,6 +28,12 @@ import {
   NOTA_DECISIONE_FINALE,
   type FonteDecisioneFinale,
 } from './decisioneFinale';
+import {
+  componiAllegati,
+  htmlAllegati,
+  htmlRiferimentoAllegati,
+  type AllegatiReport,
+} from './allegati';
 
 // ---- Cosa includere ------------------------------------------------------
 
@@ -40,18 +46,24 @@ export interface InclusioniReport {
   questionario: boolean;
   riscontri: boolean;
   riferimenti: boolean;
+  /**
+   * Le spiegazioni delle sezioni, in coda al documento come allegati.
+   * Escluse di default: il documento si legge per i dati, non per il metodo.
+   */
+  allegati: boolean;
 }
 
 /**
- * Il questionario è escluso di default: è materiale di lavoro dell'ufficio,
- * non un capitolo del documento che si consegna. Le altre voci entrano,
- * salvo che l'operatore le spenga.
+ * Il questionario e gli allegati sono esclusi di default: il primo è materiale
+ * di lavoro dell'ufficio, i secondi servono a chi controlla il dato e non a chi
+ * lo legge. Le altre voci entrano, salvo che l'operatore le spenga.
  */
 export const INCLUSIONI_PREDEFINITE: InclusioniReport = {
   analisi: 'RIUSA',
   questionario: false,
   riscontri: true,
   riferimenti: true,
+  allegati: false,
 };
 
 /**
@@ -68,6 +80,7 @@ export function normalizzaInclusioni(v: unknown): InclusioniReport {
     questionario: o.questionario === true,
     riscontri: o.riscontri !== false,
     riferimenti: o.riferimenti !== false,
+    allegati: o.allegati === true,
   };
 }
 
@@ -1053,9 +1066,17 @@ function mappaHtml(sezione: Extract<SezioneReport, { tipo: 'mappa' }>): string {
     }`;
 }
 
-function sezioneHtml(s: SezioneReport): string {
+function sezioneHtml(s: SezioneReport, allegati: AllegatiReport, allegatiAcclusi: boolean): string {
   const titolo = `<h2 style="font-size:14px;margin-top:24px">${esc(s.titolo)}</h2>`;
-  const nota = s.nota ? `<p class="note">${esc(s.nota)}</p>` : '';
+  // La nota non sta sotto la tabella: è un allegato, e qui resta il rimando.
+  // Il rimando dice anche se l'allegato è accluso, così chi legge su carta sa
+  // se il perché c'è o se sta altrove.
+  const codice = allegati.perSezione[s.id];
+  const nota = codice
+    ? `<p class="note">Come si legge: allegato ${esc(codice)}${
+        allegatiAcclusi ? '' : ' (non accluso a questa stampa)'
+      }.</p>`
+    : '';
   if (s.tipo === 'testo') {
     return `${titolo}${s.testo ? `<div class="md">${markdownInHtml(s.testo)}</div>` : ''}${nota}`;
   }
@@ -1088,9 +1109,14 @@ export function htmlReport(r: ReportComposto): string {
           .map((a) => `<li>${esc(a)}</li>`)
           .join('')}</ul></div>`
       : '';
-  const sezioni = r.sezioni.map(sezioneHtml).join('\n');
+  const allegati = componiAllegati(r.sezioni);
+  // Gli allegati entrano solo se l'operatore li ha scelti. Altrimenti resta il
+  // rimando: il documento dice dove sta il perché senza stamparlo per tutti.
+  const acclusi = r.inclusioni?.allegati === true;
+  const sezioni = r.sezioni.map((s) => sezioneHtml(s, allegati, acclusi)).join('\n');
+  const codaAllegati = acclusi ? htmlAllegati(allegati) : htmlRiferimentoAllegati(allegati);
   const piede = `<p class="note">Versione ${esc(r.versione ?? 'n/d')}${
     r.impronta ? ` · impronta del contenuto ${esc(r.impronta.slice(0, 16))}…` : ''
   }</p>`;
-  return `${avvisi}${sezioni}${piede}`;
+  return `${avvisi}${sezioni}${codaAllegati}${piede}`;
 }
