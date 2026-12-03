@@ -247,3 +247,5 @@ database e i file.
 Variabili specifiche (impostate già dal `Dockerfile`): `EDIZIONE_SERVER=1`,
 `DATABASE_SSL=0`, `ARCHIVIO_FILE_DIR=/dati/file`,
 `BACKUP_DIR=/dati/backup-interfaccia`. Vedi `src/lib/edizioneServer.ts`.
+Facoltativa, ma consigliata: `CHIAVE_SERVER`, la chiave delle copie conservate
+(vedi §5).

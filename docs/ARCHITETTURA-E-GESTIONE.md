@@ -93,7 +93,7 @@ un valore memorizzato. Le origini ammesse stanno in `src/lib/origineProposta.ts`
 |---|---|---|---|---|
 | Cloud (Vercel) | default | Postgres gestito, TLS senza verifica | Vercel Blob | multi-spazio, superadmin, licenze |
 | Portable (USB) | `PORTABLE=1` | PGlite cifrato AES-256-GCM | cartella locale | niente superadmin/licenze/multi-spazio; HTTP locale o HTTPS LAN |
-| Server on-premise | `EDIZIONE_SERVER=1` | Postgres locale | disco (`ARCHIVIO_FILE_DIR`) | come il cloud, su server dell'ente, backup su disco |
+| Server on-premise | `EDIZIONE_SERVER=1` | Postgres locale | disco (`ARCHIVIO_FILE_DIR`) | come il cloud, su server dell'ente, backup su disco, copie conservate cifrate con `CHIAVE_SERVER` |
 
 Il confine è concentrato in `src/lib/edizioneServer.ts`, `src/lib/portableDb.ts`,
 `src/lib/portableBootstrap.ts`, `src/lib/blobStore.ts`, `src/lib/cookieSicuro.ts`.

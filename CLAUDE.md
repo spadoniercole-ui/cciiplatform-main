@@ -166,7 +166,10 @@ Regole pratiche:
 ### Variabili d'ambiente
 
 `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPERADMIN_USER`, `SUPERADMIN_PASSWORD`,
-`BLOB_READ_WRITE_TOKEN`, `NEXT_PUBLIC_COPYRIGHT`. Portable: `PORTABLE`, `NEXT_PUBLIC_PORTABLE`,
+`BLOB_READ_WRITE_TOKEN`, `NEXT_PUBLIC_COPYRIGHT`. Chiave delle copie conservate e dei
+depositi che precedono un ripristino: `CHIAVE_SERVER` (facoltativa; se manca si deriva da
+`SUPERADMIN_PASSWORD` e `DATABASE_URL`, e cambiare quelle rende illeggibili le copie già
+depositate — `src/lib/chiaveServer.ts`). Portable: `PORTABLE`, `NEXT_PUBLIC_PORTABLE`,
 `PORTABLE_*` (vedi `src/lib/portableDb.ts`, `src/lib/portableBootstrap.ts`). Edizione server:
 `EDIZIONE_SERVER`, `DATABASE_SSL`, `ARCHIVIO_FILE_DIR`, `BACKUP_DIR` (vedi `src/lib/edizioneServer.ts`).
 Limiti AI (facoltativi): `AI_VISURE_PER_UTENTE_ORA`, `AI_VISURE_PER_SPAZIO_GIORNO`,
