@@ -30,6 +30,7 @@ import {
   type RigaPerQuota,
 } from '@/lib/proposta/inquadramento';
 import type { TipoProposta } from '@/lib/origineProposta';
+import { NotaSpiegazione } from './NotaSpiegazione';
 
 interface Props {
   nomeSchema: string;
@@ -278,11 +279,12 @@ export function InquadramentoProposta({
             <h2 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
               Inquadramento della proposta
             </h2>
-            <p className="text-slate-500 text-[11px] mt-1 max-w-2xl">
-              Strumento, data di deposito e quota degli altri aderenti decidono quale norma si
-              applica. La piattaforma rileva parametri e perimetri citando la fonte; il giudizio
-              resta al professionista, all’ente e al tribunale.
-            </p>
+            <div className="mt-1">
+              <NotaSpiegazione
+                titolo="Che cosa decide il perimetro"
+                testo="Strumento, data di deposito e quota degli altri aderenti decidono quale norma si applica. La piattaforma rileva parametri e perimetri citando la fonte; il giudizio resta al professionista, all’ente e al tribunale."
+              />
+            </div>
           </div>
         </div>
         <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 bg-slate-100 rounded px-2 py-1">
@@ -429,11 +431,16 @@ export function InquadramentoProposta({
                 ? 'Promemoria dei voti degli altri creditori — facoltativo'
                 : 'Intenzioni di voto raccolte — base del calcolo della quota'}
             </h3>
-            <p className="text-[10px] text-slate-500 mt-0.5">
-              {percorso === 'RICEVENTE'
-                ? 'Il voto riguarda la proposta nel suo insieme. L’ente non si esprime sul voto degli altri creditori: questo promemoria non cambia l’esito dell’istruttoria. La quota si ricava dall’attestazione e si inserisce a mano; l’intenzione di voto dell’ente arriva alla fine del percorso, con la relazione conclusiva.'
-                : 'Il voto riguarda la proposta nel suo insieme. Il denominatore è la somma di tutte le righe; il numeratore solo gli altri creditori favorevoli. Sulle intenzioni raccolte si rimodulano proposta, piano di sviluppo e piano di rientro.'}
-            </p>
+            <div className="mt-1">
+              <NotaSpiegazione
+                titolo="Le intenzioni di voto"
+                testo={
+                  percorso === 'RICEVENTE'
+                    ? 'Il voto riguarda la proposta nel suo insieme. L’ente non si esprime sul voto degli altri creditori: questo promemoria non cambia l’esito dell’istruttoria. La quota si ricava dall’attestazione e si inserisce a mano; l’intenzione di voto dell’ente arriva alla fine del percorso, con la relazione conclusiva.'
+                    : 'Il voto riguarda la proposta nel suo insieme. Il denominatore è la somma di tutte le righe; il numeratore solo gli altri creditori favorevoli. Sulle intenzioni raccolte si rimodulano proposta, piano di sviluppo e piano di rientro.'
+                }
+              />
+            </div>
           </div>
           <table className="w-full text-left text-xs">
             <tbody className="divide-y divide-slate-100">
@@ -585,12 +592,16 @@ export function InquadramentoProposta({
                 );
               })}
             </ul>
-            <p className="text-[10px] text-slate-500 mt-2">
-              La percentuale della riga è calcolata sull’importo dovuto così come inserito.
-              {quadro.cramDown.regime === 'correttivo-ter' &&
-                ' Il parametro dell’art. 63 si misura sul credito al netto di sanzioni e interessi: accertare che la riga sia costruita allo stesso modo.'}{' '}
-              Il riscontro è numerico e non dice se l’omologazione forzosa sia applicabile.
-            </p>
+            <div className="mt-2">
+              <NotaSpiegazione
+                titolo="Riscontro sulle righe dei creditori pubblici"
+                testo={`La percentuale della riga è calcolata sull’importo dovuto così come inserito.${
+                  quadro.cramDown.regime === 'correttivo-ter'
+                    ? ' Il parametro dell’art. 63 si misura sul credito al netto di sanzioni e interessi: accertare che la riga sia costruita allo stesso modo.'
+                    : ''
+                } Il riscontro è numerico e non dice se l’omologazione forzosa sia applicabile.`}
+              />
+            </div>
           </div>
         )}
 

@@ -11,6 +11,7 @@
 
 import { Activity, AlertTriangle, AlertOctagon, CheckCircle2, HelpCircle } from 'lucide-react';
 import { SemaforoAttenzione } from './SemaforoAttenzione';
+import { NotaSpiegazione } from './NotaSpiegazione';
 import { BarraDato } from './BarraDatoGrafico';
 import { NOME_DIMENSIONE } from '@/lib/iai/dimensioni';
 import type { IconografiaDimensioni } from '@/lib/ritratto/iconografia';
@@ -108,10 +109,14 @@ export function EsitoVerifica({
               <h2 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
                 Dove si concentra l’attenzione
               </h2>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                Cinque dimensioni, con i loro determinanti e i dati che mancano. Non sono un
-                punteggio complessivo e non cambiano l’esito qui sopra: lo spiegano.
-              </p>
+              <div className="mt-1">
+                <NotaSpiegazione
+                  titolo="Dove si concentra l’attenzione"
+                  testo={
+                    'Cinque dimensioni, con i loro determinanti e i dati che mancano. Non sono un punteggio complessivo e non cambiano l’esito qui sopra: lo spiegano.'
+                  }
+                />
+              </div>
             </div>
           </div>
 
@@ -231,11 +236,14 @@ export function EsitoVerifica({
             ))}
           </div>
 
-          <p className="text-[10px] text-slate-500 leading-relaxed pt-2 border-t border-slate-100">
-            Le dimensioni non si compensano fra loro né con l’esito: i presupposti di legge e il
-            patrimonio netto negativo sono fatti, non pesi. Riferimenti normativi e metodo
-            nell’allegato della stampa.
-          </p>
+          <div className="pt-2 border-t border-slate-100">
+            <NotaSpiegazione
+              titolo="Come si leggono le dimensioni"
+              testo={
+                'Le dimensioni non si compensano fra loro né con l’esito: i presupposti di legge e il patrimonio netto negativo sono fatti, non pesi. Riferimenti normativi e metodo nell’allegato della stampa.'
+              }
+            />
+          </div>
         </div>
       )}
     </section>

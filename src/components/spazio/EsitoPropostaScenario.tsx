@@ -22,6 +22,7 @@ import {
   type EsitoProposta,
 } from '@/lib/scenari/esitoProposta';
 import type { VoceStoricoEsitoProposta } from '@/lib/scenari/storicoEsitoProposta';
+import { NotaSpiegazione } from './NotaSpiegazione';
 
 const etichetta = (codice: string | null) => {
   if (!codice) return 'nessun esito dichiarato';
@@ -86,11 +87,10 @@ export function EsitoPropostaScenario({
         </p>
         {inCorso && <span className="text-[9px] text-slate-400 print:hidden">Salvataggio…</span>}
       </div>
-      <p className="text-[10px] text-slate-500 leading-relaxed">
-        La proposta si definisce con il voto dei creditori, oppure passa al tribunale, oppure viene
-        resa efficace dal giudice. Indica quale stai valutando: è un’ipotesi dichiarata, e lo
-        scenario la porta con sé.
-      </p>
+      <NotaSpiegazione
+        titolo="Che cosa significa l’esito che stai valutando"
+        testo="La proposta si definisce con il voto dei creditori, oppure passa al tribunale, oppure viene resa efficace dal giudice. Indica quale stai valutando: è un’ipotesi dichiarata, e lo scenario la porta con sé."
+      />
       {/* I comandi non sono parte del documento: in stampa resta l'esito
           dichiarato, non i bottoni per cambiarlo. */}
       <div className="flex flex-wrap items-center gap-1.5 print:hidden">
@@ -189,7 +189,13 @@ export function EsitoPropostaScenario({
           ? `Esito in valutazione: ${ESITI_PROPOSTA.find((e) => e.codice === scelto)?.etichetta} — decide ${ESITI_PROPOSTA.find((e) => e.codice === scelto)?.chiDecide}.`
           : 'Esito in valutazione: nessuno dichiarato — lo scenario resta una proposta da valutare.'}
       </p>
-      <p className="text-[10px] text-slate-500 leading-relaxed italic border-l-2 border-amber-300 pl-2 print:block">
+      <NotaSpiegazione
+        titolo="Esiti non equiparabili"
+        testo={MESSAGGIO_NON_EQUIPARABILI}
+        etichetta="Perché non si equivalgono"
+      />
+      {/* Sulla carta il caveat resta: è parte del documento, non della schermata. */}
+      <p className="hidden print:block text-[10px] text-slate-500 leading-relaxed italic border-l-2 border-amber-300 pl-2">
         {MESSAGGIO_NON_EQUIPARABILI}
       </p>
       {errore && <p className="text-[10px] font-bold text-red-700 print:hidden">{errore}</p>}

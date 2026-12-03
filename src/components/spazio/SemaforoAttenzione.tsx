@@ -19,6 +19,7 @@
 import React from 'react';
 import { AlertTriangle, CircleCheck, HelpCircle } from 'lucide-react';
 import { LegendaColori } from './LegendaColori';
+import { NotaSpiegazione } from './NotaSpiegazione';
 import type { Attenzione } from '@/lib/screening/indicatore';
 
 const STILE = {
@@ -155,11 +156,14 @@ export function SemaforoAttenzione({ attenzione }: { attenzione: Attenzione }) {
         />
       </div>
 
-      <p className="text-[10px] text-slate-500 leading-relaxed pt-2 border-t border-black/5">
-        Indicatore di <span className="font-bold">priorità di attenzione</span>, non di probabilità
-        di insolvenza: le aziende in esame provengono già da una selezione. I due elenchi non sono
-        in ordine di priorità — la scelta su come procedere resta al valutatore.
-      </p>
+      <div className="pt-2 border-t border-black/5">
+        <NotaSpiegazione
+          titolo="Che cosa dice il semaforo"
+          testo={
+            'Indicatore di priorità di attenzione, non di probabilità di insolvenza: le aziende in esame provengono già da una selezione. I due elenchi non sono in ordine di priorità — la scelta su come procedere resta al valutatore.'
+          }
+        />
+      </div>
     </div>
   );
 }

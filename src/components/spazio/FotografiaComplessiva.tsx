@@ -14,6 +14,7 @@ import type {
   Incrocio,
   NaturaIncrocio,
 } from '@/lib/verificaAzienda/interpolazione';
+import { NotaSpiegazione } from './NotaSpiegazione';
 
 const NATURA: Record<NaturaIncrocio, { parola: string; classe: string }> = {
   CONCORDE: {
@@ -119,13 +120,23 @@ export function FotografiaComplessivaView({
         </div>
       )}
 
-      <ul className="space-y-0.5">
-        {complessiva.avvertenze.map((a) => (
-          <li key={a} className="text-[10px] text-slate-500 leading-relaxed">
-            — {a}
-          </li>
-        ))}
-      </ul>
+      {complessiva.avvertenze.length > 0 && (
+        <>
+          <NotaSpiegazione
+            titolo="Avvertenze di lettura"
+            testo={complessiva.avvertenze.map((a) => `— ${a}`).join('\n')}
+          />
+          {/* Il documento che si rilascia le porta con sé: a schermo stanno
+              nell'icona, sulla carta restano. */}
+          <ul className="hidden print:block space-y-0.5">
+            {complessiva.avvertenze.map((a) => (
+              <li key={a} className="text-[10px] text-slate-500 leading-relaxed">
+                — {a}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

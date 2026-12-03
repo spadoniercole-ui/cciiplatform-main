@@ -13,6 +13,7 @@ import {
 } from '@/app/actions/screeningAzienda';
 import { RevisioneTesto, stampaSeConsegnabile } from '@/components/spazio/RevisioneTesto';
 import { improntaBreve } from '@/lib/fascicolo/impronta';
+import { NotaSpiegazione } from './NotaSpiegazione';
 
 interface Props {
   nomeSchema: string;
@@ -44,11 +45,12 @@ export function StoricoScreening({ nomeSchema, aziendaId, versione }: Props) {
           <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
             Generazioni precedenti — {voci.length - 1}
           </h3>
-          <p className="text-[11px] text-slate-600 mt-0.5">
-            Ogni generazione resta, con data, versione della piattaforma e impronta della visura
-            usata. A parità di questi tre elementi il testo può comunque variare, perché è prodotto
-            dall’assistente: fa fede quello corrente.
-          </p>
+          <div className="mt-1">
+            <NotaSpiegazione
+              titolo="Le generazioni precedenti"
+              testo="Ogni generazione resta, con data, versione della piattaforma e impronta della visura usata. A parità di questi tre elementi il testo può comunque variare, perché è prodotto dall’assistente: fa fede quello corrente."
+            />
+          </div>
         </div>
       </div>
       <ul className="divide-y divide-slate-100">

@@ -161,6 +161,7 @@ import {
 } from '@/lib/soglie25novies/baseVera';
 import type { EsitoSoglie } from '@/lib/soglie25novies/calcolo';
 import { SemaforoAttenzione } from '@/components/spazio/SemaforoAttenzione';
+import { NotaSpiegazione } from '@/components/spazio/NotaSpiegazione';
 import { DebitiTriage } from '@/components/spazio/DebitiTriage';
 import type { Attenzione } from '@/lib/screening/indicatore';
 import { improntaFile } from '@/lib/fascicolo/impronta';
@@ -2008,11 +2009,12 @@ export function VerificaSaluteAzienda({
             ← Dashboard della verifica
           </a>
         </div>
-        <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-          Il triage prima dell&apos;istruttoria: si carica la visura camerale, si confermano i dati
-          e si ottiene l&apos;indicatore di attenzione. La posizione diventa una pratica solo se
-          decidi di procedere — ma la verifica resta comunque registrata.
-        </p>
+        <div className="mt-1">
+          <NotaSpiegazione
+            titolo="Come funziona il triage"
+            testo="Il triage prima dell’istruttoria: si carica la visura camerale, si confermano i dati e si ottiene l’indicatore di attenzione. La posizione diventa una pratica solo se decidi di procedere — ma la verifica resta comunque registrata."
+          />
+        </div>
       </div>
 
       {aziendaId && (
@@ -2067,11 +2069,12 @@ export function VerificaSaluteAzienda({
           >
             <Upload className="w-4 h-4" />+ Aggiungi nuova verifica
           </button>
-          <p className="text-[10px] text-slate-400 leading-relaxed">
-            Si apre la scelta del file: serve la visura camerale in PDF. Il file non viene
-            conservato — serve solo all’estrazione, e i campi letti li confermi tu al passo 2 prima
-            che vengano salvati.
-          </p>
+          <div className="mt-1">
+            <NotaSpiegazione
+              titolo="Che file serve"
+              testo="Si apre la scelta del file: serve la visura camerale in PDF. Il file non viene conservato — serve solo all’estrazione, e i campi letti li confermi tu al passo 2 prima che vengano salvati."
+            />
+          </div>
           {inCorso && (
             <p className="text-[11px] text-slate-500">
               <Upload className="w-3 h-3 inline mr-1" />
@@ -2100,12 +2103,12 @@ export function VerificaSaluteAzienda({
             />
           </div>
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Quanto letto viene <span className="font-bold">proposto</span>, non ancora salvato: su
-            un&apos;anagrafica un errore non resta isolato, si trascina in tutto ciò che viene dopo
-            — a partire dalla soglia dell&apos;Agente della Riscossione, che dipende dalla forma
-            giuridica.
-          </p>
+          <div>
+            <NotaSpiegazione
+              titolo="Perché i dati vanno confermati"
+              testo="Quanto letto viene proposto, non ancora salvato: su un’anagrafica un errore non resta isolato, si trascina in tutto ciò che viene dopo — a partire dalla soglia dell’Agente della Riscossione, che dipende dalla forma giuridica."
+            />
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {CAMPI.map(({ chiave, label, numerico }) => {
@@ -2144,13 +2147,12 @@ export function VerificaSaluteAzienda({
               <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">
                 Documenti per l&apos;analisi
               </p>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-                Il triage si regge su documenti pubblici, recuperabili da chiunque: la visura. Basta
-                a leggere l&apos;azienda e a collocarla sulla soglia del CCII senza entrarci — per
-                quello serve la posizione debitoria, più sotto. Il bilancio XBRL non si carica qui:
-                è un approfondimento, e si carica dallo screening in poi, se si decide di
-                proseguire.
-              </p>
+              <div className="mt-1">
+                <NotaSpiegazione
+                  titolo="Documenti per l’analisi"
+                  testo="Il triage si regge su documenti pubblici, recuperabili da chiunque: la visura. Basta a leggere l’azienda e a collocarla sulla soglia del CCII senza entrarci — per quello serve la posizione debitoria, più sotto. Il bilancio XBRL non si carica qui: è un approfondimento, e si carica dallo screening in poi, se si decide di proseguire."
+                />
+              </div>
             </div>
 
             <div>
@@ -2163,12 +2165,12 @@ export function VerificaSaluteAzienda({
                 onChange={(e) => setDataVerifica(e.target.value)}
                 className={`${CLASSE_CAMPO} font-mono max-w-[12rem]`}
               />
-              <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-                Da questa data discendono tre cose: quali periodi sono già esigibili (un periodo
-                scade l&apos;ultimo giorno del mese successivo), quale sia l&apos;anno precedente
-                per il 30%, e da quanto un versamento è in ritardo. Cambiandola, i conti si rifanno
-                su quella data.
-              </p>
+              <div className="mt-1">
+                <NotaSpiegazione
+                  titolo="La data di verifica"
+                  testo="Da questa data discendono tre cose: quali periodi sono già esigibili (un periodo scade l’ultimo giorno del mese successivo), quale sia l’anno precedente per il 30%, e da quanto un versamento è in ritardo. Cambiandola, i conti si rifanno su quella data."
+                />
+              </div>
             </div>
 
             {veraObbligatorio && !haVera && (
@@ -2294,13 +2296,12 @@ export function VerificaSaluteAzienda({
           {/* L'avviso che mancava in questa pagina: una verifica in sospeso non
               è un elenco da consultare, è un lavoro da finire — e il punto in
               cui si finisce sono le comunicazioni per le unità operative. */}
-          <p className="text-[11px] text-slate-500 leading-relaxed mb-2">
-            Una verifica in sospeso si riapre qui:{' '}
-            <span className="font-bold text-slate-700">
-              è da lì che si procede alle comunicazioni per le unità operative
-            </span>{' '}
-            — i report per ufficio si ricompongono dai dati salvati e dalle lavorazioni configurate.
-          </p>
+          <div className="mb-2">
+            <NotaSpiegazione
+              titolo="Riprendere una verifica"
+              testo="Una verifica in sospeso si riapre qui: è da lì che si procede alle comunicazioni per le unità operative — i report per ufficio si ricompongono dai dati salvati e dalle lavorazioni configurate."
+            />
+          </div>
           <div className="divide-y divide-slate-100">
             {storico.slice(0, 15).map((v) => (
               // Cliccabile: una verifica che non si può riaprire è un elenco
@@ -2628,10 +2629,12 @@ export function VerificaSaluteAzienda({
                   </li>
                 ))}
               </ul>
-              <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-                Tutti dati dell&apos;istituto, aggregati riga per riga dai fogli caricati: il conto
-                è rifacibile sul file di partenza.
-              </p>
+              <div className="mt-2">
+                <NotaSpiegazione
+                  titolo="I fogli INPS"
+                  testo="Tutti dati dell’istituto, aggregati riga per riga dai fogli caricati: il conto è rifacibile sul file di partenza."
+                />
+              </div>
             </div>
           )}
           {coppieVera.length > 0 && (
@@ -2639,13 +2642,12 @@ export function VerificaSaluteAzienda({
               <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
                 La stessa cifra scritta due volte nella certificazione dei debiti
               </h3>
-              <p className="text-[11px] text-slate-600 leading-relaxed mt-2">
-                Il file descrive la stessa obbligazione due volte — il versamento non eseguito («F24
-                non presentato») e la denuncia non trasmessa, stesso periodo e stesso importo — e la
-                cifra è contata una volta sola: l&apos;esposizione, i documenti per gli uffici e il
-                fascicolo di evidenza leggono tutti questo conteggio. Se per questa posizione sono
-                due debiti distinti, dillo qui.
-              </p>
+              <div className="mt-2">
+                <NotaSpiegazione
+                  titolo="La stessa cifra scritta due volte"
+                  testo="Il file descrive la stessa obbligazione due volte — il versamento non eseguito («F24 non presentato») e la denuncia non trasmessa, stesso periodo e stesso importo — e la cifra è contata una volta sola: l’esposizione, i documenti per gli uffici e il fascicolo di evidenza leggono tutti questo conteggio. Se per questa posizione sono due debiti distinti, dillo qui."
+                />
+              </div>
               <ul className="mt-3 space-y-2">
                 {coppieVera.map((c) => {
                   const rigaF24 = righeVera[c.f24];
@@ -2717,13 +2719,12 @@ export function VerificaSaluteAzienda({
                 })}
               </ul>
               {erroreCoppia && <p className="text-[11px] text-red-700 mt-2">{erroreCoppia}</p>}
-              <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-                La scelta vale da subito nei totali e nei documenti; il conteggio letto dai fogli
-                resta quello del momento della lettura del file. Le due righe restano entrambe in
-                elenco: la denuncia non trasmessa è comunque lavoro da fare. Un nuovo import della
-                certificazione dei debiti ricostruisce la posizione e riparte dal riconoscimento
-                automatico.
-              </p>
+              <div className="mt-2">
+                <NotaSpiegazione
+                  titolo="Che effetto ha la scelta"
+                  testo="La scelta vale da subito nei totali e nei documenti; il conteggio letto dai fogli resta quello del momento della lettura del file. Le due righe restano entrambe in elenco: la denuncia non trasmessa è comunque lavoro da fare. Un nuovo import della certificazione dei debiti ricostruisce la posizione e riparte dal riconoscimento automatico."
+                />
+              </div>
             </div>
           )}
           {/* LA CHECK LIST VIENE PRIMA DELLE CRITICITÀ (0.169.0). Le risposte
@@ -2735,10 +2736,12 @@ export function VerificaSaluteAzienda({
                 <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
                   Check list dei prodotti — analisi qualitativa
                 </h3>
-                <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                  Le risposte alle domande dei prodotti si leggono prima delle criticità: sono il
-                  quadro qualitativo su cui il giudizio si appoggia, insieme alle soglie.
-                </p>
+                <div className="mt-1">
+                  <NotaSpiegazione
+                    titolo="Che cosa aggiunge la check list"
+                    testo="Le risposte alle domande dei prodotti si leggono prima delle criticità: sono il quadro qualitativo su cui il giudizio si appoggia, insieme alle soglie."
+                  />
+                </div>
               </div>
               <p className="text-sm font-bold text-slate-900">{checklistProdotti.etichetta}</p>
               <p className="text-[11px] text-slate-600 leading-relaxed">
@@ -3273,15 +3276,12 @@ export function VerificaSaluteAzienda({
                 Report per unità operativa
               </h3>
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Un PDF per ufficio, raggruppato per{' '}
-              <span className="font-bold">codice di partita</span> e, quando la voce non ne porta
-              uno, per <span className="font-bold">materia</span>: per ogni voce la materia, le
-              lavorazioni da svolgere con i passi e l&apos;esito, e le inadempienze che la
-              compongono — periodo, stato e importo. L&apos;ufficio è la dipendenza del codice, o
-              quella della sua materia quando il codice non ne ha una propria. Si scarica da qui e
-              lo invii tu: la piattaforma non manda nulla, e ogni scaricamento resta registrato.
-            </p>
+            <div>
+              <NotaSpiegazione
+                titolo="Come è fatto il report per unità operativa"
+                testo="Un PDF per ufficio, raggruppato per codice di partita e, quando la voce non ne porta uno, per materia: per ogni voce la materia, le lavorazioni da svolgere con i passi e l’esito, e le inadempienze che la compongono — periodo, stato e importo. L’ufficio è la dipendenza del codice, o quella della sua materia quando il codice non ne ha una propria. Si scarica da qui e lo invii tu: la piattaforma non manda nulla, e ogni scaricamento resta registrato."
+              />
+            </div>
 
             {erroreUo && (
               <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3 leading-relaxed">
@@ -3690,30 +3690,14 @@ export function VerificaSaluteAzienda({
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
             <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">E adesso?</h3>
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              La verifica è registrata: resta consultabile anche se decidi di non proseguire, ed è
-              la traccia di chi ha guardato questa posizione e quando.
-            </p>
-            {tipoSpazio === 'NON_ENTE' ? (
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Procedendo, l&apos;azienda entra fra quelle in lavorazione e viene pre-compilata la{' '}
-                <span className="font-bold">check list</span> — un minuto circa. La troverai già
-                pronta nella scheda. I bilanci <span className="font-bold">XBRL</span> si chiedono
-                dopo, nell’analisi di bilancio: qui non sono un requisito.
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Procedendo, l&apos;azienda entra fra quelle in lavorazione e si apre{' '}
-                <span className="font-bold">Posizione Ente › Anagrafica</span>: salva almeno un
-                parametro dell&apos;ente (matricola, posizione…) perché da lì in poi l&apos;azienda
-                si riconosce con i tuoi riferimenti interni. Al salvataggio parte da sola la prima
-                elaborazione dello <span className="font-bold">screening</span> con la visura
-                caricata qui, che resta conservata. I bilanci{' '}
-                <span className="font-bold">XBRL</span> si chiedono dopo, nell’analisi di bilancio:
-                in questa fase l’unico documento esterno è la visura, e la sua assenza di bilanci
-                non è un allarme.
-              </p>
-            )}
+            <NotaSpiegazione
+              titolo="Che cosa succede se procedi"
+              testo={`La verifica è registrata: resta consultabile anche se decidi di non proseguire, ed è la traccia di chi ha guardato questa posizione e quando. ${
+                tipoSpazio === 'NON_ENTE'
+                  ? 'Procedendo, l’azienda entra fra quelle in lavorazione e viene pre-compilata la check list — un minuto circa. La troverai già pronta nella scheda. I bilanci XBRL si chiedono dopo, nell’analisi di bilancio: qui non sono un requisito.'
+                  : 'Procedendo, l’azienda entra fra quelle in lavorazione e si apre Posizione Ente › Anagrafica: salva almeno un parametro dell’ente (matricola, posizione…) perché da lì in poi l’azienda si riconosce con i tuoi riferimenti interni. Al salvataggio parte da sola la prima elaborazione dello screening con la visura caricata qui, che resta conservata. I bilanci XBRL si chiedono dopo, nell’analisi di bilancio: in questa fase l’unico documento esterno è la visura, e la sua assenza di bilanci non è un allarme.'
+              }`}
+            />
             {avanzamento && <p className="text-[11px] font-mono text-slate-500">{avanzamento}</p>}
             {checklistProdottiIncompleta && (
               <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2 leading-relaxed">

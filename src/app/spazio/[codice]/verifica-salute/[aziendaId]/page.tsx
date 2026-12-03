@@ -19,6 +19,7 @@ import { FlussiEnteAzienda } from '@/components/spazio/FlussiEnteAzienda';
 import { PassoProcedura } from '@/components/spazio/PassoProcedura';
 import { valutaValidita } from '@/lib/screening/validitaVerifica';
 import { segnalazioniAmministrative } from '@/lib/posizionePratica/segnalazioni';
+import { NotaSpiegazione } from '@/components/spazio/NotaSpiegazione';
 
 // L'ESITO DELLA VERIFICA AMMINISTRATIVA (0.194.0).
 //
@@ -133,11 +134,12 @@ export default async function EsitoVerificaAmministrativaPage({
               <Building2 className="w-4 h-4 text-blue-600" />
               Esito della verifica amministrativa — {risultato.azienda.ragioneSociale}
             </h1>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed max-w-3xl">
-              Il risultato della verifica resta qui: check list dei prodotti, certificazione dei
-              debiti e soglie di segnalazione. La verifica contabile legge il dato storico
-              dell’azienda e non ripete questi dati.
-            </p>
+            <div className="mt-1">
+              <NotaSpiegazione
+                titolo="Che cosa contiene questo esito"
+                testo="Il risultato della verifica resta qui: check list dei prodotti, certificazione dei debiti e soglie di segnalazione. La verifica contabile legge il dato storico dell’azienda e non ripete questi dati."
+              />
+            </div>
           </div>
           <div className="shrink-0 flex items-center gap-3">
             {/* Il report in PDF si lancia da qui: apre il documento stampabile
@@ -192,10 +194,10 @@ export default async function EsitoVerificaAmministrativaPage({
               </li>
             ))}
           </ul>
-          <p className="text-[10px] text-slate-500 leading-relaxed">
-            Sono le segnalazioni delle verifiche di questa pagina, non un giudizio: la scelta su
-            come procedere resta al valutatore.
-          </p>
+          <NotaSpiegazione
+            titolo="Che cosa sono le segnalazioni"
+            testo="Sono le segnalazioni delle verifiche di questa pagina, non un giudizio: la scelta su come procedere resta al valutatore."
+          />
         </div>
       )}
 

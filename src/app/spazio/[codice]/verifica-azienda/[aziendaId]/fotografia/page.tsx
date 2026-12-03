@@ -9,6 +9,7 @@ import { leggiFotografiaComplessiva } from '@/lib/verificaAzienda/fotografiaComp
 import type { LetturaAmministrativa } from '@/lib/verificaAzienda/interpolazione';
 import { FotografiaComplessivaView } from '@/components/spazio/FotografiaComplessiva';
 import { StampaDocumento } from '@/components/spazio/StampaDocumento';
+import { NotaSpiegazione } from '@/components/spazio/NotaSpiegazione';
 
 export const dynamic = 'force-dynamic';
 
@@ -106,12 +107,10 @@ export default async function FotografiaComplessivaPage({
         )}
       </section>
 
-      <p className="text-[10px] text-slate-400 leading-relaxed">
-        La fotografia incrocia ciò che le due verifiche hanno accertato e dichiarato. Le divergenze
-        fra le letture sono riportate con la loro spiegazione: non si compensano e non producono un
-        giudizio nuovo. Nessuna conclusione giuridica: la scelta su come procedere resta al
-        valutatore dell’ente.
-      </p>
+      <NotaSpiegazione
+        titolo="Validità della fotografia"
+        testo="La fotografia incrocia ciò che le due verifiche hanno accertato e dichiarato. Le divergenze fra le letture sono riportate con la loro spiegazione: non si compensano e non producono un giudizio nuovo. Nessuna conclusione giuridica: la scelta su come procedere resta al valutatore dell’ente."
+      />
     </div>
   );
 }

@@ -32,6 +32,7 @@ import { indiciVisibili, valoreIndice } from '@/lib/xbrl/indiciVisibili';
 import type { FotografiaComplessiva } from '@/lib/verificaAzienda/interpolazione';
 import { FotografiaComplessivaView } from './FotografiaComplessiva';
 import { PassoProcedura } from './PassoProcedura';
+import { NotaSpiegazione } from './NotaSpiegazione';
 
 const euro = (n: number | undefined | null) =>
   typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
@@ -209,11 +210,14 @@ export function VerificaAziendaScheda({
             </Link>
           )}
         </div>
-        <p className="text-xs text-slate-500 leading-relaxed max-w-3xl">
-          Le due verifiche restano due letture distinte: il dato attuale dell’amministrativa e il
-          dato storico della contabile. La verifica aziendale ne è la fotografia: le colonne del
-          prospetto contabile già proiettato e, sul credito vantato, i tre scenari dell’ente.
-        </p>
+        <div className="mt-1">
+          <NotaSpiegazione
+            titolo="Come si legge la verifica azienda"
+            testo={
+              'Le due verifiche restano due letture distinte: il dato attuale dell’amministrativa e il dato storico della contabile. La verifica aziendale ne è la fotografia: le colonne del prospetto contabile già proiettato e, sul credito vantato, i tre scenari dell’ente.'
+            }
+          />
+        </div>
       </div>
 
       <PassoProcedura
@@ -393,15 +397,19 @@ export function VerificaAziendaScheda({
         />
 
         {risultato?.asse && (
-          <p className="text-[10px] text-slate-500 leading-relaxed">
-            Asse della contabile: base {risultato.asse.annoBase ?? '—'}, ultimo bilancio{' '}
-            {risultato.asse.annoUltimoBilancio ?? '—'}, verifica {risultato.asse.annoVerifica}
-            {risultato.asse.annualitaCalcolate.length > 0
-              ? ` · annualità calcolate: ${risultato.asse.annualitaCalcolate.join(', ')}`
-              : ''}
-            . «Storico» è il dato depositato, «calcolato» quello costruito dai differenziali sulla
-            base: la verifica aziendale non aggiunge annualità sue.
-          </p>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              Asse della contabile: base {risultato.asse.annoBase ?? '—'}, ultimo bilancio{' '}
+              {risultato.asse.annoUltimoBilancio ?? '—'}, verifica {risultato.asse.annoVerifica}
+              {risultato.asse.annualitaCalcolate.length > 0
+                ? ` · annualità calcolate: ${risultato.asse.annualitaCalcolate.join(', ')}`
+                : ''}
+            </p>
+            <NotaSpiegazione
+              titolo="Asse della contabile"
+              testo="«Storico» è il dato depositato, «calcolato» quello costruito dai differenziali sulla base: la verifica aziendale non aggiunge annualità sue."
+            />
+          </div>
         )}
 
         {fotografia?.motivo && (
@@ -502,11 +510,12 @@ export function VerificaAziendaScheda({
                 </table>
               </div>
             )}
-            <p className="text-[10px] text-slate-400 leading-relaxed">
-              Gli indici sono quelli abilitati in Parametri di Spazio e si calcolano sullo stesso
-              motore del resto della piattaforma. Il DSCR non si calcola dal bilancio depositato:
-              serve il servizio del debito, che esiste negli scenari.
-            </p>
+            <div className="mt-1">
+              <NotaSpiegazione
+                titolo="Come si leggono gli indici"
+                testo="Gli indici sono quelli abilitati in Parametri di Spazio e si calcolano sullo stesso motore del resto della piattaforma. Il DSCR non si calcola dal bilancio depositato: serve il servizio del debito, che esiste negli scenari."
+              />
+            </div>
           </>
         )}
       </div>
@@ -642,16 +651,14 @@ export function VerificaAziendaScheda({
               </div>
             );
           })()}
-          <p className="text-[10px] text-slate-500 leading-relaxed">
-            L’accordo non è un recupero: è la capacità dell’azienda di rispondere del credito con la
-            cassa che ha e con quella che l’esercizio produce, e il debito per un eventuale accordo
-            deve rispettare la soglia di riscontro configurata per l’ente. Se non copre l’importo
-            dovuto, la proposta è probabilmente destinata al rigetto — e contano i due esiti
-            collettivi, dove l’interesse dell’ente è il credito vantato. Le percentuali di
-            liquidazione e cram down sono quelle fissate dall’ente nella tabella Scenari del triage:
-            quando il rango del credito non è scelto, l’importo si legge come intervallo fra la
-            percentuale più bassa e la più alta — un conto grossolano, che serve ad avvertire.
-          </p>
+          <div className="mt-1">
+            <NotaSpiegazione
+              titolo="Come si leggono i tre scenari"
+              testo={
+                'L’accordo non è un recupero: è la capacità dell’azienda di rispondere del credito con la cassa che ha e con quella che l’esercizio produce, e il debito per un eventuale accordo deve rispettare la soglia di riscontro configurata per l’ente. Se non copre l’importo dovuto, la proposta è probabilmente destinata al rigetto — e contano i due esiti collettivi, dove l’interesse dell’ente è il credito vantato. Le percentuali di liquidazione e cram down sono quelle fissate dall’ente nella tabella Scenari del triage: quando il rango del credito non è scelto, l’importo si legge come intervallo fra la percentuale più bassa e la più alta — un conto grossolano, che serve ad avvertire.'
+              }
+            />
+          </div>
 
           {fotografia.avvertenze.map((a, i) => (
             <p
@@ -679,10 +686,10 @@ export function VerificaAziendaScheda({
             titolo={`Nota integrativa — ${risultato.nota.anno ?? 'ultimo bilancio'}`}
             obiettivo="Leggere il contesto dichiarato dagli amministratori: continuità, piani e intenzioni. Spiega i numeri, non li cambia."
           />
-          <p className="text-[10px] text-slate-500 leading-relaxed">
-            Sezioni lette: {risultato.nota.sezioni.join(', ')}. È il contesto dichiarato dagli
-            amministratori: si legge accanto alla fotografia e non ne cambia i numeri.
-          </p>
+          <NotaSpiegazione
+            titolo="Nota integrativa"
+            testo={`Sezioni lette: ${risultato.nota.sezioni.join(', ')}. È il contesto dichiarato dagli amministratori: si legge accanto alla fotografia e non ne cambia i numeri.`}
+          />
           {risultato.nota.continuita && (
             <p className="text-[11px] text-slate-700 leading-relaxed">
               <strong>Continuità:</strong> {risultato.nota.continuita}
@@ -702,10 +709,12 @@ export function VerificaAziendaScheda({
           titolo="Base degli scenari"
           obiettivo="Fissare questa fotografia come punto di partenza degli scenari: se cambia, gli scenari ripartono da qui."
         />
-        <p className="text-[11px] text-slate-600 leading-relaxed">
-          La fotografia si può fissare come base della verifica aziendale: gli scenari si aprono da
-          qui invece che dalla sola amministrativa.
-        </p>
+        <div className="mt-1">
+          <NotaSpiegazione
+            titolo="Base degli scenari"
+            testo="La fotografia si può fissare come base della verifica aziendale: gli scenari si aprono da qui invece che dalla sola amministrativa."
+          />
+        </div>
         <button
           type="button"
           onClick={() => void salvaBase()}
@@ -735,11 +744,12 @@ export function VerificaAziendaScheda({
             titolo="Report dell’azienda"
             obiettivo="Emettere il documento che raccoglie le due verifiche e l’analisi, scegliendo che cosa includere."
           />
-          <p className="text-[11px] text-slate-600 leading-relaxed max-w-2xl">
-            Un documento solo con l’esito amministrativo (in sola lettura), il dato contabile e
-            l’analisi. Scegli che cosa includere prima di emetterlo: l’emissione è definitiva, e
-            rigenerare crea una nuova generazione.
-          </p>
+          <div className="mt-1">
+            <NotaSpiegazione
+              titolo="Il report dell’azienda"
+              testo="Un documento solo con l’esito amministrativo (in sola lettura), il dato contabile e l’analisi. Scegli che cosa includere prima di emetterlo: l’emissione è definitiva, e rigenerare crea una nuova generazione."
+            />
+          </div>
           <Link
             href={`/spazio/${codice}/aziende/${aziendaId}/report`}
             className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-700 hover:text-blue-800"
@@ -749,11 +759,10 @@ export function VerificaAziendaScheda({
         </div>
       )}
 
-      <p className="text-[11px] text-slate-500 leading-relaxed">
-        Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso.
-        La fotografia è il dato della contabile, senza ipotesi aggiunte; la verifica amministrativa
-        resta il dato attuale. Nessuna conclusione giuridica.
-      </p>
+      <NotaSpiegazione
+        titolo="Validità della fotografia"
+        testo="Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso. La fotografia è il dato della contabile, senza ipotesi aggiunte; la verifica amministrativa resta il dato attuale. Nessuna conclusione giuridica."
+      />
     </div>
   );
 }

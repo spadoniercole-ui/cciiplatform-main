@@ -42,6 +42,7 @@ import { ottieniVisuraTriageAction } from '@/app/actions/visuraTriage';
 import { RevisioneTesto } from '@/components/spazio/RevisioneTesto';
 import { FattiVisura } from '@/components/spazio/FattiVisura';
 import { StoricoScreening } from '@/components/spazio/StoricoScreening';
+import { NotaSpiegazione } from '@/components/spazio/NotaSpiegazione';
 import { htmlCopertinaEsito } from '@/lib/iai/esitoHtml';
 import { htmlRiferimentiEMetodo } from '@/lib/iai/riferimentiHtml';
 import { valutaSoglieAction } from '@/app/actions/soglie25novies';
@@ -308,24 +309,15 @@ export function RelazioneInquadramento({
         <h2 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
           Relazione di inquadramento
         </h2>
-        <p className="text-[11px] text-slate-500 leading-relaxed">
-          {tipoSpazio === 'NON_ENTE' ? (
-            <>
-              Da bilancio XBRL e fascicolo storico, un tentativo di rispondere alle domande fisse
-              della Check List Ministeriale (56, Sezione II del decreto) — solo dove i dati lo
-              dimostrano, mai per invenzione. Il resto si completa a mano in{' '}
-              <span className="font-bold">Check List</span>.
-            </>
-          ) : (
-            <>
-              La parte scritta della verifica: dal bilancio XBRL e dal fascicolo storico, un
-              questionario mirato alle direttrici di questo ente e una relazione di inquadramento —
-              basati solo su quello che è già pubblico o nei tuoi sistemi. Le domande generate si
-              rispondono nel <span className="font-bold">triage</span>. L’esito non cambia: è quello
-              della verifica, qui sopra.
-            </>
-          )}
-        </p>
+        <NotaSpiegazione
+          titolo="Che cos’è la relazione di inquadramento"
+          etichetta="Che cos’è"
+          testo={
+            tipoSpazio === 'NON_ENTE'
+              ? 'Da bilancio XBRL e fascicolo storico, un tentativo di rispondere alle domande fisse della Check List Ministeriale (56, Sezione II del decreto) — solo dove i dati lo dimostrano, mai per invenzione. Il resto si completa a mano in Check List.'
+              : 'La parte scritta della verifica: dal bilancio XBRL e dal fascicolo storico, un questionario mirato alle direttrici di questo ente e una relazione di inquadramento — basati solo su quello che è già pubblico o nei tuoi sistemi. Le domande generate si rispondono nel triage. L’esito non cambia: è quello della verifica, qui sopra.'
+          }
+        />
 
         {tipoSpazio !== 'NON_ENTE' && (stato?.identificativiEnte.length ?? 0) > 0 && (
           <p className="text-[11px] text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 flex flex-wrap gap-x-4 gap-y-1">
@@ -516,11 +508,14 @@ export function RelazioneInquadramento({
           </div>
         )}
 
-        <p className="text-[10px] text-slate-400">
-          {tipoSpazio === 'NON_ENTE'
-            ? 'Ripetere l’operazione sovrascrive solo le domande già compilate dalla relazione — quelle risposte a mano restano intatte.'
-            : 'Rigenerare sovrascrive il questionario e la relazione attuali, e azzera le risposte già date nel triage. L’esito della verifica non cambia: dipende dai dati, non dal testo.'}
-        </p>
+        <NotaSpiegazione
+          titolo="Se rigeneri"
+          testo={
+            tipoSpazio === 'NON_ENTE'
+              ? 'Ripetere l’operazione sovrascrive solo le domande già compilate dalla relazione — quelle risposte a mano restano intatte.'
+              : 'Rigenerare sovrascrive il questionario e la relazione attuali, e azzera le risposte già date nel triage. L’esito della verifica non cambia: dipende dai dati, non dal testo.'
+          }
+        />
         <p className="text-[10px] text-slate-400">
           Documenti e dati si aggiornano{' '}
           <Link href={base} className="font-bold text-blue-700 hover:underline">

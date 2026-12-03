@@ -26,6 +26,35 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.12 — 2026-12-03
+
+LA STESSA REGOLA SU TUTTE LE SCHEDE: SOTTO L’OUTPUT SOLO L’OUTPUT.
+
+Il report contabile aveva già le spiegazioni dietro un’icona; le altre schede continuavano a
+srotolare paragrafi di metodo sotto i numeri. Ora usano lo stesso componente (`NotaSpiegazione`) e
+la pagina resta quello che la procedura produce.
+
+- **Esito della verifica contabile**: la descrizione delle cinque dimensioni e la regola che le
+  tiene separate dall’esito stanno dietro l’icona; i determinanti, le lacune e i grafici restano.
+- **Semaforo dell’attenzione**: il caveat («priorità, non probabilità di insolvenza») dietro
+  l’icona, in tutte le schede che lo usano.
+- **Fotografia complessiva**: le avvertenze di lettura dietro l’icona a schermo e, per intero, sulla
+  carta — è il documento che si rilascia. Sintesi, incroci e lacune restano visibili.
+- **Verifica azienda**: asse della contabile, indici, lettura dei tre scenari, nota integrativa,
+  base degli scenari, report e validità del documento dietro l’icona. Colonne, indici, scenari,
+  importi e confronto restano.
+- **Verifica amministrativa (triage)**: introduzione, documento richiesto, conferma dell’anagrafica,
+  data di verifica, ripresa di una verifica, doppio conteggio della certificazione dei debiti, check list,
+  report per unità operativa e «E adesso?» dietro l’icona.
+- **Screening**: che cos’è la relazione, che cosa succede rigenerando e le generazioni precedenti
+  dietro l’icona.
+- **Inquadramento della proposta**: perimetro, intenzioni di voto e riscontro sui creditori pubblici
+  dietro l’icona; i valori calcolati e il riscontro numerico restano.
+- **Esito della proposta e pagina dell’esito amministrativo**: introduzione, esiti non equiparabili e
+  segnalazioni spiegati dall’icona; sulla stampa il caveat resta.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.11 — 2026-12-03
 
 LE SPIEGAZIONI ESCONO DAL DOCUMENTO E DIVENTANO ALLEGATI.
