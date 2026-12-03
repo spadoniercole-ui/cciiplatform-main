@@ -165,15 +165,18 @@ Per liberare spazio, in ordine di preferenza:
    e la rotazione l'avrebbe cancellata comunque.
 
 **La chiave delle copie conservate.** Si aprono solo con la chiave con cui
-sono state scritte. In questa edizione il container `app` non riceve
-`CHIAVE_SERVER`, quindi la chiave è derivata da `SUPERADMIN_PASSWORD` e da
-`DATABASE_URL` (che contiene `POSTGRES_PASSWORD`): cambiando una delle due,
-le copie già depositate non si aprono più — il pannello lo dice con un
-messaggio esplicito, e il backup scaricato sul PC resta la via di ritorno.
-Per legare le copie a un segreto che non cambi, aggiungere `CHIAVE_SERVER` al
-file `.env`, passarla al servizio `app` in `docker-compose.yml`
-(`CHIAVE_SERVER: ${CHIAVE_SERVER:-}`) e custodirla insieme ai backup: senza la
-chiave, le copie sul server non sono recuperabili.
+sono state scritte. Il compose passa già `CHIAVE_SERVER` al servizio `app`:
+basta compilarla nel file `.env` (es. `openssl rand -hex 32`) e riavviare con
+`docker compose up -d`. Se resta vuota vale la chiave derivata da
+`SUPERADMIN_PASSWORD` e `DATABASE_URL` (che contiene `POSTGRES_PASSWORD`): con
+quella, cambiare una delle due credenziali rende illeggibili le copie già
+depositate — il pannello lo dice con un messaggio esplicito, e il backup
+scaricato sul PC resta la via di ritorno.
+
+La chiave va quindi impostata **all'installazione, prima del primo deposito**,
+e custodita insieme ai backup: senza, le copie sul server non sono
+recuperabili. Applicarla a un server che ha già copie scritte con la chiave
+derivata le rende illeggibili tutte in una volta.
 
 **File caricati.** I PDF caricati (visure, documenti delle simulazioni) sono
 nel volume `dati` (`/dati/file`, la stessa cartella delle copie conservate) e

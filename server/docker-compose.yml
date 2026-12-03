@@ -45,6 +45,9 @@ services:
       DATABASE_URL: postgres://ccii:${POSTGRES_PASSWORD}@db:5432/ccii
       SUPERADMIN_USER: ${SUPERADMIN_USER:?Impostare SUPERADMIN_USER nel file .env}
       SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:?Impostare SUPERADMIN_PASSWORD nel file .env}
+      # Chiave delle copie conservate (e di quelle che precedono un ripristino):
+      # vuota = derivata da SUPERADMIN_PASSWORD e DATABASE_URL. Vedi .env.example.
+      CHIAVE_SERVER: ${CHIAVE_SERVER:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_VISURE_PER_UTENTE_ORA: ${AI_VISURE_PER_UTENTE_ORA:-}
       AI_VISURE_PER_SPAZIO_GIORNO: ${AI_VISURE_PER_SPAZIO_GIORNO:-}
