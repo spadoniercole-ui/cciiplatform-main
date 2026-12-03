@@ -11,7 +11,7 @@
 // Un solo posto per il comportamento: le schermate che spiegano un output
 // usano questo componente invece di disseminare paragrafi.
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
 import type { AllegatiReport } from '@/lib/reportAzienda/allegati';
 
@@ -31,14 +31,34 @@ export function NotaSpiegazione({
   allegato = null,
 }: Props) {
   const [aperta, setAperta] = useState(false);
+  const idTitolo = useId();
+  const pulsante = useRef<HTMLButtonElement | null>(null);
+  const pannello = useRef<HTMLDivElement | null>(null);
 
+  // IL RIQUADRO SI COMPORTA COME UNA FINESTRA.
+  //
+  // Il fuoco entra nel pannello all'apertura (così la lettura parte dal titolo
+  // e dal testo, non dal fondo della pagina), la pagina sotto non scorre, e
+  // alla chiusura — con Esc, con la X o col clic sullo sfondo — il fuoco torna
+  // al pulsante da cui si è partiti. Senza quest'ultimo passaggio chi naviga da
+  // tastiera si ritrovava in cima al documento dopo ogni spiegazione.
   useEffect(() => {
     if (!aperta) return;
+    const scorrimento = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    pannello.current?.focus();
+
     const chiudi = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setAperta(false);
     };
     window.addEventListener('keydown', chiudi);
-    return () => window.removeEventListener('keydown', chiudi);
+
+    return () => {
+      window.removeEventListener('keydown', chiudi);
+      document.body.style.overflow = scorrimento;
+      const ritorno = pulsante.current;
+      if (ritorno?.isConnected) ritorno.focus();
+    };
   }, [aperta]);
 
   if (!testo.trim()) return null;
@@ -46,6 +66,7 @@ export function NotaSpiegazione({
   return (
     <>
       <button
+        ref={pulsante}
         type="button"
         onClick={() => setAperta(true)}
         aria-haspopup="dialog"
@@ -61,16 +82,21 @@ export function NotaSpiegazione({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={titolo}
+          aria-labelledby={idTitolo}
           onClick={() => setAperta(false)}
           className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 print:hidden"
         >
           <div
+            ref={pannello}
+            tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
-            className="my-8 w-full max-w-2xl rounded-xl bg-white p-5 shadow-xl"
+            className="my-8 w-full max-w-2xl rounded-xl bg-white p-5 shadow-xl outline-none"
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-2">
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <h3
+                id={idTitolo}
+                className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+              >
                 {allegato ? `Allegato ${allegato} — ${titolo}` : titolo}
               </h3>
               <button

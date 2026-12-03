@@ -26,6 +26,25 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.13 — 2026-12-03
+
+IL RIQUADRO DELLE SPIEGAZIONI SI COMPORTA COME UNA FINESTRA.
+
+Si apriva sopra la pagina come un semplice strato: chi usava la tastiera restava a tabulare dietro lo
+sfondo, la pagina continuava a scorrere sotto il testo e il lettore di schermo annunciava un dialogo
+senza nome.
+
+- **Il fuoco entra nel pannello** all’apertura, così la lettura parte dal titolo e dal testo.
+- **Alla chiusura torna al pulsante** da cui si è partiti — con Esc, con la X o col clic sullo sfondo.
+- **La pagina sotto non scorre** finché il riquadro è aperto; lo scorrimento torna com’era alla chiusura.
+- **Il titolo è collegato al riquadro** con `aria-labelledby` (id stabile con `useId`), al posto di una
+  etichetta duplicata.
+
+Il progetto non aveva un comportamento di finestra condiviso da riusare (`FinestreApp` gestisce solo
+avvisi e conferme): il comportamento sta nel componente, con il suo test (`NotaSpiegazione.test.tsx`).
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.12 — 2026-12-03
 
 LA STESSA REGOLA SU TUTTE LE SCHEDE: SOTTO L’OUTPUT SOLO L’OUTPUT.
@@ -70,7 +89,7 @@ lettera, che si scelgono al momento dell’emissione.
 - **Si scelgono al lancio**: nuova casella «Allegati — come si leggono i dati», spenta di default.
   Accesa, la stampa li accoda dopo un salto pagina; spenta, resta il rimando in fondo con
   - **La scheda del report li elenca** e li apre in un riquadro (`NotaSpiegazione`), senza stamparli:
-  la prosa non occupa più lo scorrimento della pagina.
+    la prosa non occupa più lo scorrimento della pagina.
 - **Anche il report contabile**: introduzioni, note delle tabelle e domande per la spiegazione sono
   negli allegati A–C, consultabili dall’icona accanto al titolo e accludibili con «Allegati in
   stampa». Le note integrative spiegano che cosa sono in un riquadro.
