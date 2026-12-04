@@ -26,6 +26,27 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.17 — 2026-12-04
+
+ANCHE LE ULTIME TRE FINESTRE PASSANO DALL’HOOK.
+
+Restavano la schermata di acquisizione demo, le finestre di avviso e conferma dell’applicativo e
+l’overlay delle scelte sul piano: ognuna gestiva da sé fuoco, scorrimento, Esc e titolo.
+
+- **`DemoUploadProvider`**: fuoco nel pannello all’apertura e ritorno al campo che ha aperto la
+  schermata, pagina ferma, Tab trattenuto, titolo legato con `aria-labelledby` al posto della
+  `aria-label`. Esc chiude, ma non mentre i documenti si preparano — lo stesso divieto della X e del
+  clic sullo sfondo.
+- **`FinestreApp`** (avvisi e conferme al posto di `alert`/`confirm`): via il gestore di Esc sul
+  contenitore, che funzionava solo col fuoco già dentro; ora il comportamento è quello condiviso e il
+  titolo è collegato al dialogo.
+- **`SimulazioneRiceventeScenario`** (scelte sul piano prima della valutazione): fuoco dentro, pagina
+  ferma, Tab trattenuto, titolo collegato; Esc equivale ad «Annulla».
+- Nelle conferme il pulsante non si prende più il fuoco da solo: la lettura parte dal titolo e il
+  comando si raggiunge con Tab.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.16 — 2026-12-04
 
 NON RESTA UNA SECONDA IMPLEMENTAZIONE DI FINESTRA.

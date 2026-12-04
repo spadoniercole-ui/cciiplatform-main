@@ -48,6 +48,7 @@ import {
 } from '@/lib/demo/documenti';
 import { APP_VERSION } from '@/lib/appVersion';
 import { caricaPosizioneDebitoriaDemoAction } from '@/app/actions/debitiEnte';
+import { useFinestraModale } from './useFinestraModale';
 
 const DemoContext = createContext(false);
 const DemoAziendaContext = createContext<(azienda: string | null) => void>(() => undefined);
@@ -183,6 +184,12 @@ export function DemoUploadProvider({
     setAperto(false);
   };
 
+  // La schermata di acquisizione ha il comportamento di tutte le finestre:
+  // fuoco dentro, pagina ferma, Tab trattenuto, titolo legato al dialogo e
+  // fuoco di ritorno al campo che l'ha aperta. Esc chiude, ma non mentre i
+  // documenti si stanno preparando: lì `chiudi` non fa nulla.
+  const { pannello, idTitolo } = useFinestraModale(attivo && aperto, chiudi);
+
   /**
    * Consegna la scelta alla pagina che ha aperto il modale.
    *
@@ -287,12 +294,16 @@ export function DemoUploadProvider({
             className="fixed inset-0 z-[100] bg-slate-950/45 flex items-center justify-center p-4"
             role="dialog"
             aria-modal="true"
-            aria-label="Acquisizione documenti demo"
+            aria-labelledby={idTitolo}
             onMouseDown={(e) => {
               if (e.target === e.currentTarget) chiudi();
             }}
           >
-            <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div
+              ref={pannello}
+              tabIndex={-1}
+              className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden outline-none"
+            >
               <div className="flex items-start gap-3 px-5 py-4 border-b border-slate-100">
                 <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                   <Upload className="w-4 h-4" />
@@ -301,7 +312,7 @@ export function DemoUploadProvider({
                   <p className="text-[10px] font-bold uppercase tracking-wider text-sky-700">
                     Ambiente demo · simulazione di acquisizione
                   </p>
-                  <h2 className="text-sm font-bold text-slate-900 mt-0.5">
+                  <h2 id={idTitolo} className="text-sm font-bold text-slate-900 mt-0.5">
                     Scegli i documenti per {etichettaAzienda}
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">

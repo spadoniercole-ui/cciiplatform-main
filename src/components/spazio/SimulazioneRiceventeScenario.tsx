@@ -67,6 +67,7 @@ import type { LetturaPosizionePdf } from '@/lib/posizioneAggiornata/letturaPdf';
 import { CAMPI_POSIZIONE } from '@/lib/posizioneAggiornata/schemaCampi';
 import { ottieniDebitiVera } from '@/app/actions/posizioneVera';
 import { generaConfrontoLiquidatorioSeNecessarioAction } from '@/app/actions/confrontoLiquidatorio';
+import { useFinestraModale } from './useFinestraModale';
 
 interface Props {
   nomeSchema: string;
@@ -125,6 +126,14 @@ export function SimulazioneRiceventeScenario({
   const [dichiarazioni, setDichiarazioni] = useState<DichiarazioniValutazione>({});
   const [modalePiano, setModalePiano] = useState(false);
   const [sceltePiano, setSceltePiano] = useState<SceltePianoValutazione | null>(null);
+
+  // Le scelte sul piano sono una finestra come le altre: fuoco dentro, pagina
+  // ferma, Tab trattenuto, titolo legato al dialogo e fuoco di ritorno quando
+  // si chiude. Esc equivale ad «Annulla».
+  const { pannello: pannelloSceltePiano, idTitolo: idTitoloSceltePiano } = useFinestraModale(
+    modalePiano && !!stato?.pianoSviluppoAttivo && !!sceltePiano,
+    () => setModalePiano(false)
+  );
   const [settoreInCorso, setSettoreInCorso] = useState(false);
   const [settoreNonDisponibile, setSettoreNonDisponibile] = useState(false);
   const settoreAvviato = useRef(false);
@@ -1069,11 +1078,18 @@ export function SimulazioneRiceventeScenario({
           className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 p-4 sm:p-8"
           role="dialog"
           aria-modal="true"
-          aria-label="Scelte sul piano prima della valutazione"
+          aria-labelledby={idTitoloSceltePiano}
         >
-          <div className="mx-auto max-w-2xl bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+          <div
+            ref={pannelloSceltePiano}
+            tabIndex={-1}
+            className="mx-auto max-w-2xl bg-white border border-slate-200 rounded-xl p-5 space-y-4 outline-none"
+          >
             <div>
-              <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
+              <h3
+                id={idTitoloSceltePiano}
+                className="font-bold text-slate-900 uppercase text-xs tracking-wider"
+              >
                 Prima di avviare la valutazione
               </h3>
               <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">

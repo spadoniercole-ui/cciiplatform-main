@@ -11,6 +11,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Info } from 'lucide-react';
+import { useFinestraModale } from './spazio/useFinestraModale';
 
 const EVENTO = 'ccii:finestra';
 
@@ -53,33 +54,44 @@ export function FinestreApp() {
     return () => window.removeEventListener(EVENTO, ascolta);
   }, []);
   const corrente = coda[0];
-  if (!corrente) return null;
 
   const chiudi = (esito: boolean) => {
+    if (!corrente) return;
     corrente.risolvi(esito);
     setCoda((c) => c.slice(1));
   };
+
+  // La finestra ha il comportamento condiviso: fuoco dentro, pagina ferma, Tab
+  // trattenuto e, alla chiusura, fuoco di ritorno a chi l'ha aperta. Esc vale
+  // «Annulla» anche per il solo avviso, che con un pulsante solo non conferma
+  // nulla.
+  const { pannello, idTitolo } = useFinestraModale(!!corrente, () => chiudi(false));
+
+  if (!corrente) return null;
+
   const distruttiva = corrente.tipo === 'conferma' && corrente.distruttiva;
+  const titolo = corrente.titolo ?? (corrente.tipo === 'conferma' ? 'Conferma' : 'Avviso');
 
   return (
     <div
       role={corrente.tipo === 'conferma' ? 'alertdialog' : 'dialog'}
       aria-modal="true"
-      aria-label={corrente.titolo ?? (corrente.tipo === 'conferma' ? 'Conferma' : 'Avviso')}
+      aria-labelledby={idTitolo}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 p-4"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') chiudi(false);
-      }}
     >
-      <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3">
+      <div
+        ref={pannello}
+        tabIndex={-1}
+        className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3 outline-none"
+      >
         <div className="flex items-center gap-2">
           {distruttiva ? (
             <AlertTriangle className="w-5 h-5 text-red-600" />
           ) : (
             <Info className="w-5 h-5 text-blue-600" />
           )}
-          <h4 className="font-bold text-slate-900 text-sm">
-            {corrente.titolo ?? (corrente.tipo === 'conferma' ? 'Conferma' : 'Avviso')}
+          <h4 id={idTitolo} className="font-bold text-slate-900 text-sm">
+            {titolo}
           </h4>
         </div>
         <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
@@ -97,7 +109,6 @@ export function FinestreApp() {
           )}
           <button
             type="button"
-            autoFocus
             onClick={() => chiudi(true)}
             className={`px-3 py-2 text-white text-[10px] font-bold uppercase rounded-lg ${distruttiva ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
           >
