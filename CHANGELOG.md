@@ -10,7 +10,7 @@ situazioni):
 
 - **Cloud** — la piattaforma SaaS servita da Vercel. Numerazione `0.x`
   (allineata a `version` in `package.json` e a `APP_VERSION`). Ultima
-  release cloud: **0.257.19**. (I numeri 0.102–0.104 non sono stati riusati
+  release cloud: **0.257.20**. (I numeri 0.102–0.104 non sono stati riusati
   per il cloud: erano già comparsi su build portable consegnate, così
   nessun numero è mai condiviso tra le due linee.)
 - **Portable** — l'edizione stand-alone da chiavetta USB. Contatore
@@ -25,6 +25,26 @@ sale per cambi strutturali importanti, il secondo per funzionalità nuove,
 il terzo per correzioni.
 
 ---
+
+## 0.257.20 — 2026-12-04
+
+- **Documenti: il modello e il DOCX.** Il documento non è più solo un testo da
+  stampare: `src/lib/documenti/modello.ts` lo definisce come sequenza di blocchi
+  tipizzati (titolo, sottotitolo, paragrafo, elenco, tabella, salto) con variabili
+  `{{chiave}}`. `risolviModello` sostituisce i valori e **restituisce le variabili
+  mancanti**, che restano visibili nel documento come `[chiave]`: un buco si vede, non
+  si riempie e non sparisce. Un valore vuoto o non finito è un buco. Una tabella con un
+  numero di celle diverso dalle intestazioni è un errore dichiarato, con l'indice della
+  riga.
+- `src/lib/documenti/zip.ts` scrive l'archivio ZIP con `node:zlib` (CRC32 e deflate
+  grezzo): nessuna dipendenza nuova. `src/lib/documenti/docx.ts` genera il DOCX —
+  documento, stili, A4 con margini di 2 cm, tabelle con intestazione ripetuta,
+  metadati — in modo **deterministico**: lo stesso modello dà gli stessi byte, così
+  l'impronta del file è verificabile.
+- Prove: 15 test nuovi (risoluzione, buchi dichiarati, tabelle, round-trip
+  dell'archivio, escape XML, determinismo, metadati). Non è ancora collegato
+  all'interfaccia: la consegna successiva porta il pulsante «Scarica DOCX» e i modelli
+  per spazio.
 
 ## 0.257.19 — 2026-12-04
 
