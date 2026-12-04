@@ -421,6 +421,16 @@ export function VerificaSaluteAzienda({
     mostraArchiviazione,
     () => setMostraArchiviazione(false)
   );
+  // La finestra della demo non è un caso a parte: fuoco dentro, pagina ferma,
+  // Tab trattenuto, titolo legato al dialogo. Non ha una via d'uscita — si
+  // chiude rispondendo alle domande — quindi Esc resta senza effetto, ma non
+  // lascia nemmeno il fuoco vagare dietro al velo.
+  const { pannello: pannelloDemo, idTitolo: idTitoloDemo } = useFinestraModale(
+    demo && fase === 'checklist' && aziendaId !== null,
+    () => {
+      // Il passo non si annulla: si chiude completando la check list.
+    }
+  );
   /**
    * LA CHECK LIST DEI PRODOTTI, come la vede il triage (0.161.0).
    *
@@ -2509,12 +2519,19 @@ export function VerificaSaluteAzienda({
           }
           role={demo ? 'dialog' : undefined}
           aria-modal={demo ? true : undefined}
-          aria-label={demo ? 'Check list dei prodotti' : undefined}
+          aria-labelledby={demo ? idTitoloDemo : undefined}
         >
-          <div className={demo ? 'mx-auto max-w-3xl' : ''}>
+          <div
+            ref={pannelloDemo}
+            tabIndex={demo ? -1 : undefined}
+            className={demo ? 'mx-auto max-w-3xl outline-none' : ''}
+          >
             <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
               <div>
-                <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
+                <h3
+                  id={demo ? idTitoloDemo : undefined}
+                  className="font-bold text-slate-900 uppercase text-xs tracking-wider"
+                >
                   Documenti acquisiti — check list dei prodotti
                 </h3>
                 <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">

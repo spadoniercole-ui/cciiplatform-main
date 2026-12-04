@@ -21,6 +21,7 @@ import { ottieniSimulazioneBaseAction } from '@/app/actions/verificaAzienda';
 import type { TipoProposta } from '@/lib/origineProposta';
 import { etichettaIstruttoria } from '@/lib/giudice/lettura';
 import { useDemo } from '@/components/spazio/DemoUploadProvider';
+import { useFinestraModale } from './useFinestraModale';
 
 type Situazione = 'PROPOSTA' | 'DECRETO_LIQUIDAZIONE' | 'CRAM_DOWN';
 
@@ -98,6 +99,17 @@ export function ScenariManager({ codiceSpazio, nomeSchema, aziendeConsentite, ti
   const [scenarioDaEliminare, setScenarioDaEliminare] = useState<Scenario | null>(null);
   const [confermaNome, setConfermaNome] = useState('');
   const [azioneInCorso, setAzioneInCorso] = useState<number | null>(null);
+
+  // La conferma di eliminazione è una finestra: fuoco dentro, pagina ferma,
+  // Tab trattenuto e, alla chiusura, fuoco di ritorno al cestino che l'ha
+  // aperta. Esc equivale ad «Annulla».
+  const { pannello: pannelloEliminazione, idTitolo: idTitoloEliminazione } = useFinestraModale(
+    scenarioDaEliminare !== null,
+    () => {
+      setScenarioDaEliminare(null);
+      setConfermaNome('');
+    }
+  );
 
   const caricaAziende = async () => {
     try {
@@ -569,8 +581,17 @@ export function ScenariManager({ codiceSpazio, nomeSchema, aziendeConsentite, ti
 
           {scenarioDaEliminare && (
             <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-              <div className="bg-white rounded-xl p-5 max-w-sm w-full space-y-3">
-                <div className="font-bold text-slate-900 text-sm">Eliminare questo scenario?</div>
+              <div
+                ref={pannelloEliminazione}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={idTitoloEliminazione}
+                tabIndex={-1}
+                className="bg-white rounded-xl p-5 max-w-sm w-full space-y-3 outline-none"
+              >
+                <div id={idTitoloEliminazione} className="font-bold text-slate-900 text-sm">
+                  Eliminare questo scenario?
+                </div>
                 <p className="text-xs text-slate-500">
                   Cancella per intero <strong>{scenarioDaEliminare.nome}</strong> — proposta,
                   posizione ente, check list, indici, simulazioni, tutto. Non è recuperabile; usa
@@ -583,7 +604,6 @@ export function ScenariManager({ codiceSpazio, nomeSchema, aziendeConsentite, ti
                   onChange={(e) => setConfermaNome(e.target.value)}
                   placeholder={scenarioDaEliminare.nome}
                   className="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg outline-none focus:border-red-400 text-slate-900"
-                  autoFocus
                 />
                 <div className="flex gap-2 justify-end pt-1">
                   <button

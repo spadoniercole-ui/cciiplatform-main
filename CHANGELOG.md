@@ -26,6 +26,25 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.16 — 2026-12-04
+
+NON RESTA UNA SECONDA IMPLEMENTAZIONE DI FINESTRA.
+
+L’hook creato in 0.257.15 era usato dai riquadri con la copia più recente; tre ne avevano ancora una
+propria — o nessuna, e si aprivano sopra la pagina come semplici strati.
+
+- **La finestra demo della check list dei prodotti** (`VerificaSaluteAzienda`) passa dall’hook: fuoco
+  nel pannello, pagina ferma, Tab trattenuto, titolo legato con `aria-labelledby` al posto di una
+  `aria-label` scritta a mano. Non ha una via d’uscita — si chiude rispondendo alle domande — quindi
+  Esc resta senza effetto, come prima.
+- **La conferma di eliminazione di `ScenariManager`** è ora un dialogo con titolo collegato, fuoco che
+  entra e torna al cestino da cui si è partiti; Esc equivale ad «Annulla». Il campo del nome non si
+  prende più il fuoco da solo: la lettura parte dal titolo, come nelle altre finestre.
+- **La legenda «Come funziona» di `ChecklistPesiManager`** è un dialogo con titolo collegato, fuoco che
+  entra e torna al pulsante, pagina che non scorre sotto, Esc che chiude.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.15 — 2026-12-03
 
 IL COMPORTAMENTO DELLE FINESTRE STA IN UN POSTO SOLO.

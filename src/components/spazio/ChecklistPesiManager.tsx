@@ -12,6 +12,7 @@ import {
   aggiornaParametroNumericoAction,
   type ConfigurazioneChecklist,
 } from '@/app/actions/checklistConfig';
+import { useFinestraModale } from './useFinestraModale';
 
 interface Props {
   nomeSchema: string;
@@ -22,6 +23,10 @@ export function ChecklistPesiManager({ nomeSchema }: Props) {
   const [caricamento, setCaricamento] = useState(true);
   const [errore, setErrore] = useState<string | null>(null);
   const [mostraLegenda, setMostraLegenda] = useState(false);
+
+  // La legenda è una finestra come le altre: fuoco dentro, pagina ferma, Tab
+  // trattenuto e, alla chiusura, fuoco di ritorno al pulsante «Come funziona».
+  const { pannello, idTitolo } = useFinestraModale(mostraLegenda, () => setMostraLegenda(false));
 
   const carica = async () => {
     setCaricamento(true);
@@ -86,7 +91,14 @@ export function ChecklistPesiManager({ nomeSchema }: Props) {
 
       {mostraLegenda && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 relative">
+          <div
+            ref={pannello}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={idTitolo}
+            tabIndex={-1}
+            className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 relative outline-none"
+          >
             <button
               type="button"
               onClick={() => setMostraLegenda(false)}
@@ -94,7 +106,7 @@ export function ChecklistPesiManager({ nomeSchema }: Props) {
             >
               <X className="w-5 h-5" />
             </button>
-            <h2 className="font-bold text-slate-900 text-sm">
+            <h2 id={idTitolo} className="font-bold text-slate-900 text-sm">
               Come funziona il peso delle domande
             </h2>
             <div className="space-y-3 text-xs text-slate-700">
