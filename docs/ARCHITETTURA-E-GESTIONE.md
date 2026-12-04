@@ -1,7 +1,7 @@
 # CCIIplatform — Logica applicativa e guida alla gestione
 
-Documento unico di ricostruzione. Riferimento: versione **0.133.3**
-(Portable **1.2.16**), verificato sui sorgenti il 19/10/2026.
+Documento unico di ricostruzione. Riferimento: versione **0.257.19**
+(Portable **1.2.16**), verificato sui sorgenti il 4/12/2026.
 
 Come è costruito: prima il prodotto e il modello concettuale, poi la sequenza logica
 completa (fasi 0–10), poi le regole trasversali, la mappa del codice, i dati, le fonti
@@ -497,13 +497,13 @@ dell'esito** (`src/lib/iai/esitoHtml.ts`).
 | Copie conservate sul server (deposito, rotazione, ripristino diretto) | `src/lib/backup/archivio.ts`, `src/lib/backup/depositi.ts` |
 | Edizioni | `src/lib/edizioneServer.ts`, `src/lib/portableDb.ts`, `src/lib/blobStore.ts` |
 
-71 server action in `src/app/actions/`: sono il livello di orchestrazione (leggono il DB,
-verificano i permessi, delegano il calcolo ai moduli puri). `propostaScenario.ts` è la più
+Oltre 350 funzioni server action in 88 file di `src/app/actions/`: sono il livello di
+orchestrazione (leggono il DB, verificano i permessi, delegano il calcolo ai moduli puri). `propostaScenario.ts` è la più
 grande (~1.088 righe) e concentra acquisizione, verifica e relazione.
 
 ### Test
 
-105 file di test accanto al sorgente: `*.test.ts` (Vitest, ambiente node, alias `@`) e,
+256 file di test accanto al sorgente: `*.test.ts` (Vitest, ambiente node, alias `@`) e,
 per l'interfaccia, `*.test.tsx` con `// @vitest-environment jsdom` in testa — montano il
 componente vero con Testing Library e leggono ciò che l'operatore vede. Sono la
 specifica comportamentale più affidabile: prima di cambiare una regola, leggi il test che
@@ -587,15 +587,15 @@ modifica.
 
 ---
 
-## 9. Incoerenze e debito tecnico (trovati, non corretti)
+## 9. Incoerenze e debito tecnico (i primi due chiusi nella 0.257.19)
 
-1. **`CHANGELOG.md` non è coerente con sé stesso.** L'intestazione dichiara "ultima release
-   cloud 0.105.0" mentre `package.json` e `APP_VERSION` sono a 0.133.3; inoltre dopo
-   l'intestazione compaiono `0.69.0` e `0.70.1` prima della serie discendente da 0.133.3. Il
-   changelog va letto come diario, non come indice.
-2. **`CLAUDE.md` dice `tipo_spazio = ENTE | RED`**, il codice usa `ENTE | NON_ENTE`
-   (default `NON_ENTE`). È la documentazione da correggere, non il codice: cambiare il
-   valore romperebbe i dati esistenti.
+1. **`CHANGELOG.md` (risolto nella 0.257.19).** L'intestazione dichiarava una release vecchia
+   (0.105.0, poi 0.256.28) mentre `package.json` e `APP_VERSION` erano più avanti. Ora dichiara
+   l'ultima release e va aggiornata alla stessa voce a ogni consegna. Resta l'ordine storico
+   delle voci: il changelog si legge come diario, non come indice.
+2. **`tipo_spazio` (risolto nella 0.257.19).** `CLAUDE.md` diceva `ENTE | RED`; il codice usa
+   `ENTE | NON_ENTE` (default `NON_ENTE`) ed è la documentazione a essere stata corretta:
+   cambiare il valore romperebbe i dati esistenti.
 3. **`/spazio/[codice]/report`** non è più un residuo: dalla 0.200.0 è l'elenco dei report
    emessi per azienda, e il documento si genera da `…/aziende/[aziendaId]/report`. Le
    «cinque tipologie» del vecchio placeholder non esistono: il report è uno, cambia che cosa
@@ -674,10 +674,9 @@ modifica.
 
 ## 11. Decisioni aperte
 
-1. **Versione corrente ufficiale**: 0.133.3 è la linea da dichiarare? Aggiornare
-   l'intestazione del CHANGELOG e l'ordine delle voci.
-2. **`tipo_spazio`**: confermare `NON_ENTE` e correggere `CLAUDE.md` (consigliato), oppure
-   introdurre un alias `RED` a livello di sola UI.
+1. ~~**Versione corrente ufficiale**~~ — risolta nella 0.257.19: la linea è quella di
+   `package.json` e `APP_VERSION`, e l'intestazione del CHANGELOG la dichiara.
+2. ~~**`tipo_spazio`**~~ — risolta nella 0.257.19: resta `ENTE | NON_ENTE`, nessun alias `RED`.
 3. **`/spazio/[codice]/report`**: implementare le cinque tipologie o rimuovere la voce.
 4. **`giudicante`**: roadmap o campo da eliminare.
 5. **Drizzle**: dichiararlo ufficialmente marginale (consigliato) o avviare una migrazione

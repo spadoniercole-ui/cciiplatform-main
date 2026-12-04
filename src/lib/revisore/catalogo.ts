@@ -11,8 +11,10 @@
 //                   ruoli fuori dalla lettera a); sul testo libero non e'
 //                   verificabile, e il revisore lo dichiara.
 //   FASCICOLO     — richiede che ogni dato porti il proprio identificativo di
-//                   provenienza (il «motore dati e prove» indicato da Libra):
-//                   non ancora costruito.
+//                   provenienza. Il fascicolo di evidenza esiste (impronte
+//                   SHA-256, stati, riconciliazione usata da REV-010), ma non
+//                   ogni riga porta il documento d'origine: il controllo resta
+//                   non verificato finché la provenienza non è completa.
 //   SEMANTICO     — richiede di capire il senso della frase: spettera' al
 //                   revisore AI (fase 5) con validazione umana.
 // Un controllo non eseguito NON risulta mai superato: risulta NON_VERIFICATO.
@@ -281,7 +283,7 @@ export const MOTIVO_NON_VERIFICATO: Record<Exclude<ModalitaControllo, 'REGOLA_TE
   MOTORE:
     'Garantito a monte dal motore di calcolo; sul testo libero non è verificabile in modo deterministico.',
   FASCICOLO:
-    'Richiede che ogni dato porti l’identificativo della propria provenienza (fascicolo di evidenza): non ancora disponibile.',
+    'Il fascicolo di evidenza c’è e riconcilia gli importi (REV-010), ma non ogni riga porta il documento d’origine: completare la provenienza per eseguire il controllo.',
   SEMANTICO:
     'Richiede di interpretare il senso del testo: spetta alla revisione professionale, e in seguito al revisore AI con validazione umana.',
 };

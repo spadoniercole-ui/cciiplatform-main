@@ -10,7 +10,7 @@ situazioni):
 
 - **Cloud** — la piattaforma SaaS servita da Vercel. Numerazione `0.x`
   (allineata a `version` in `package.json` e a `APP_VERSION`). Ultima
-  release cloud: **0.256.28**. (I numeri 0.102–0.104 non sono stati riusati
+  release cloud: **0.257.19**. (I numeri 0.102–0.104 non sono stati riusati
   per il cloud: erano già comparsi su build portable consegnate, così
   nessun numero è mai condiviso tra le due linee.)
 - **Portable** — l'edizione stand-alone da chiavetta USB. Contatore
@@ -25,6 +25,31 @@ sale per cambi strutturali importanti, il secondo per funzionalità nuove,
 il terzo per correzioni.
 
 ---
+
+## 0.257.19 — 2026-12-04
+
+LA DOCUMENTAZIONE DICE LA VERSIONE VERA.
+
+Quattro documenti si contraddicevano da soli: l’intestazione del CHANGELOG ferma a una release
+vecchia, `CLAUDE.md` con un valore di `tipo_spazio` che il codice non usa, la ricostruzione
+dell’architettura ferma alla 0.133.3 e il catalogo del revisore che dava il fascicolo di evidenza
+per non costruito mentre è in uso. Sono i primi documenti che un valutatore apre: un numero
+sbagliato lì fa dubitare di tutto il resto.
+
+- **`CHANGELOG.md`**: l’intestazione dichiara l’ultima release cloud (0.257.19), non più 0.256.28.
+- **`CLAUDE.md`**: `tipo_spazio` vale `ENTE | NON_ENTE` (default `NON_ENTE`), non `ENTE | RED`;
+  il percorso `REDIGENTE` è la declinazione di `NON_ENTE`, non un valore memorizzato.
+- **`docs/ARCHITETTURA-E-GESTIONE.md`**: riferimento alla 0.257.19 e verifica al 4 dicembre 2026;
+  i conteggi tornano (256 file di test, oltre 350 funzioni server action in 88 file); le due
+  incoerenze chiuse con questa consegna sono segnate come risolte, non lasciate aperte.
+- **`src/lib/revisore/catalogo.ts`**: il fascicolo di evidenza esiste — impronte SHA-256, stati,
+  riconciliazione usata da REV-010 — e i quattro controlli che chiedono la provenienza riga per
+  riga restano non verificati perché non tutte le righe portano il documento d’origine, non
+  perché il fascicolo manchi. Il motivo mostrato a schermo ora dice questo.
+- **`src/lib/fascicolo/evidenza.ts`**: il commento non promette più l’impronta «nelle prossime
+  tappe»: si registra al caricamento, e le righe importate prima lo dichiarano.
+
+Verificato: type-check, lint, test, build.
 
 ## 0.257.18 — 2026-12-04
 

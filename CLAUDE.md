@@ -13,8 +13,10 @@ estrazione visure, screening aziende, debiti verso l'ente, simulazioni, backup/r
 - **Superadmin**: non sta nel DB, credenziali da `SUPERADMIN_USER` / `SUPERADMIN_PASSWORD`
   (`src/app/actions/auth.ts`). Gestisce spazi, licenze, parametri, indici.
 - **Spazio** (tenant, `/spazio/[codice]`): `tipo_spazio` = `ENTE` (ente creditore) oppure
-  `RED` (professionista che redige la proposta; percorso `REDIGENTE` vs `RICEVENTE`, vedi
-  `src/lib/proposta/inquadramento.ts`). Alcune funzioni sono solo ENTE (es. Screening).
+  `NON_ENTE` (professionista che redige la proposta; il percorso `REDIGENTE` è la
+  declinazione di `NON_ENTE`, che è il valore predefinito — vedi
+  `src/lib/proposta/inquadramento.ts` e `src/lib/autorizzazione.ts`). Alcune funzioni sono
+  solo ENTE (es. Screening).
 - **Utenti di spazio**: Admin di spazio (`src/lib/ruoliAdminSpazio.ts`) e utenti con permessi
   per modulo `NESSUNO | LETTURA | SCRITTURA` (`src/lib/moduliPermesso.ts`).
 

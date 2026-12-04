@@ -7,10 +7,10 @@
 // Prima tappa (0.109.84): il fascicolo si COMPONE AL VOLO dai dati che la
 // piattaforma ha gia' — righe della proposta, posizione debitoria dell'ente,
 // certificazione dei debiti — senza duplicarli in una tabella nuova: nessuno stato da tenere
-// allineato, sempre coerente con i dati correnti. Di molte righe oggi NON si
-// conosce il documento di origine (l'importazione non lo registrava): il
-// fascicolo lo dichiara, riga per riga, invece di tacerlo. Le prossime tappe
-// registreranno l'impronta SHA-256 di ogni file al caricamento.
+// allineato, sempre coerente con i dati correnti. L'impronta SHA-256 di ogni
+// file si registra al caricamento (`src/lib/fascicolo/impronta.ts`,
+// `documenti_origine`); le righe importate prima che ciò avvenisse non ce
+// l'hanno, e il fascicolo lo dichiara riga per riga invece di tacerlo.
 //
 // Logica pura: niente database, niente React.
 
