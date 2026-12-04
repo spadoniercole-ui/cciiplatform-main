@@ -13,7 +13,19 @@
 // della relazione generata resta consultabile, mai sovrascritta.
 
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Copy, CheckCircle2, Circle, Lock, Unlock, History, Printer } from 'lucide-react';
+import {
+  Sparkles,
+  Copy,
+  CheckCircle2,
+  Circle,
+  Lock,
+  Unlock,
+  History,
+  Printer,
+  FileDown,
+} from 'lucide-react';
+import { scaricaRelazioneDocx } from '@/app/actions/documentiDocx';
+import { scaricaBase64 } from '@/lib/documenti/scarica';
 import {
   ottieniPropostaScenario,
   verificaRicevibilitaProposta,
@@ -75,6 +87,8 @@ export function RelazioneAiScenario({
   const [generazioneInCorso, setGenerazioneInCorso] = useState(false);
   const [relazione, setRelazione] = useState<string | null>(null);
   const [erroreRelazione, setErroreRelazione] = useState<string | null>(null);
+  const [scaricamentoDocx, setScaricamentoDocx] = useState(false);
+  const [erroreDocx, setErroreDocx] = useState<string | null>(null);
 
   const [bloccatoIl, setBloccatoIl] = useState(bloccatoIlIniziale);
   const [sblocchi, setSblocchi] = useState<SbloccoScenario[]>([]);
@@ -177,6 +191,24 @@ export function RelazioneAiScenario({
       await caricaStoricoSbloccoEVersioni();
     } finally {
       setGenerazioneInCorso(false);
+    }
+  };
+
+  // Il DOCX nasce dal testo già salvato sul server: nessuna rigenerazione, e
+  // nessun costo. Dopo un ricaricamento della pagina la relazione in memoria
+  // non c'è, ma l'ultima versione salvata sì.
+  const handleScaricaDocx = async () => {
+    setScaricamentoDocx(true);
+    setErroreDocx(null);
+    try {
+      const risultato = await scaricaRelazioneDocx(nomeSchema, scenarioId);
+      if (!risultato.success || !risultato.base64 || !risultato.nomeFile) {
+        setErroreDocx(risultato.error || 'Impossibile creare il DOCX.');
+        return;
+      }
+      scaricaBase64(risultato.base64, risultato.nomeFile);
+    } finally {
+      setScaricamentoDocx(false);
     }
   };
 
@@ -327,26 +359,48 @@ export function RelazioneAiScenario({
           <h3 className="font-bold text-slate-900 uppercase text-xs tracking-wider">
             Genera relazione
           </h3>
-          <button
-            type="button"
-            onClick={handleGeneraRelazione}
-            disabled={generazioneInCorso || !pronto || bloccato}
-            title={
-              bloccato
-                ? 'Scenario bloccato — sblocca sopra prima di rigenerare.'
-                : !pronto
-                  ? 'Completa i prerequisiti sopra prima di generare la relazione.'
-                  : ''
-            }
-            className="flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white font-bold text-[10px] uppercase rounded-lg transition-colors"
-          >
-            {generazioneInCorso ? 'Generazione...' : 'Genera Relazione AI'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleGeneraRelazione}
+              disabled={generazioneInCorso || !pronto || bloccato}
+              title={
+                bloccato
+                  ? 'Scenario bloccato — sblocca sopra prima di rigenerare.'
+                  : !pronto
+                    ? 'Completa i prerequisiti sopra prima di generare la relazione.'
+                    : ''
+              }
+              className="flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-300 text-white font-bold text-[10px] uppercase rounded-lg transition-colors"
+            >
+              {generazioneInCorso ? 'Generazione...' : 'Genera Relazione AI'}
+            </button>
+            <button
+              type="button"
+              onClick={handleScaricaDocx}
+              disabled={scaricamentoDocx || (!relazione && versioni.length === 0)}
+              title={
+                !relazione && versioni.length === 0
+                  ? 'Genera la relazione: il DOCX si crea dal testo salvato.'
+                  : 'Scarica l’ultima relazione salvata in un file Word'
+              }
+              className="flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-100 disabled:bg-slate-100 border border-slate-300 disabled:border-slate-200 text-slate-700 disabled:text-slate-400 font-bold text-[10px] uppercase rounded-lg transition-colors"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {scaricamentoDocx ? 'Preparo...' : 'Scarica DOCX'}
+            </button>
+          </div>
         </div>
 
         {erroreRelazione && (
           <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
             {erroreRelazione}
+          </div>
+        )}
+
+        {erroreDocx && (
+          <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
+            {erroreDocx}
           </div>
         )}
 

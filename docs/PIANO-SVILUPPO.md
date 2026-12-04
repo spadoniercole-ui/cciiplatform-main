@@ -7,7 +7,8 @@ una chat, si scrive «sviluppa il punto N» e non serve spiegare altro. Se un pu
 nella chat, la risposta è qui, non nella memoria di chi ha scritto prima.
 
 - **Riferimento del prodotto**: `CLAUDE.md` (comandi, architettura, autorizzazione, versioni).
-- **Da dove vengono i punti**: `docs/PIANO-SVILUPPO.md` §9 e l'analisi dei focus dei benchmark
+- **Da dove vengono i punti**: l'analisi dei focus dei benchmark (artefatto «Focus dei benchmark:
+  copertura e debolezze condivise»)
   (P1…P10 Presolvia, L1…L7 Lexdebita, D1…D6 Lidia, G1…G4 gestionali). Le sigle si usano solo
   nel campo «Focus»: servono a dire perché un punto esiste, non a spiegarlo ogni volta.
 - **Numerazione**: 1…21, continua. Le versioni sono `0.258.x` (sessione 1), `0.259.x`
@@ -122,7 +123,8 @@ e si mostra in `src/components/spazio/RelazioneAiScenario.tsx`. I corredo nascon
 2. `src/app/actions/documentiDocx.ts` (`'use server'`, solo export `async`):
    `scaricaRelazioneDocx(nomeSchema, scenarioId)` e
    `scaricaCorredoDocx(nomeSchema, scenarioId, tipo)`. Prima istruzione:
-   `richiediAccessoScenario(nomeSchema, scenarioId, { modulo: ['report'] })`. Leggono il testo
+   `richiediAccessoScenario(nomeSchema, scenarioId, { modulo: ['relazione', 'report'] })`: uno
+   dei due permessi basta. Leggono il testo
    già salvato (non rigenerano con l'AI: nessun costo, nessuna sorpresa), lo convertono, e
    restituiscono `{ success, nomeFile, base64 }`. Nome file:
    `<azienda>-relazione-<AAAA-MM-GG>.docx`, con i caratteri non validi per Windows sostituiti.
@@ -157,7 +159,8 @@ DOCX del punto 1, le pagine dei parametri di spazio (`src/app/actions/parametriS
 
 **Cosa fare.**
 
-1. `assicuraTabellaModelliDocumento(nomeSchema)` in `src/db/ensureTables.ts` (idempotente,
+1. `assicuraTabellaModelliDocumento(nomeSchema)` in `src/db/provision.ts`, dove vivono le altre
+   `assicura…` dei tenant (idempotente,
    compatibile con i tenant esistenti) con `modelli_documento`: `id`, `tipo` (relazione,
    asseverazione, convocazione, memoria, verbale), `nome`, `contenuto` jsonb (il
    `ModelloDocumento`), `predefinito` boolean, `creato_il`, `aggiornato_il`.
@@ -175,7 +178,7 @@ DOCX del punto 1, le pagine dei parametri di spazio (`src/app/actions/parametriS
 regge il confronto con i modelli CNDCEC del punto 21. Non migrare i dati esistenti: non ce ne
 sono.
 
-**Accettazione.** Quattro controlli verdi; su copia del database, `ensureTables` applicato due
+**Accettazione.** Quattro controlli verdi; su copia del database, l'auto-inizializzazione applicata due
 volte non cambia niente (idempotenza); in anteprima: creare un modello con una variabile in
 più, scaricare il DOCX e vederla; cancellarlo e vedere che torna il modello di codice.
 
@@ -190,7 +193,7 @@ Sul percorso ente esistono già le richieste (`posizionePratica/richieste.ts`): 
 stessa cosa per chi redige la proposta.
 
 **Cosa esiste.** `posizionePratica/richieste.ts` e `prontezza` (lato ente), `listaControllo`
-(6 voci, solo simulazione ricevente), `documenti_origine` (archivio per spazio). Nessuna
+(`src/lib/valutazione/listaControllo.ts`, 6 voci, solo simulazione ricevente), `documenti_origine` (archivio per spazio). Nessuna
 checklist del redigente: verificato per assenza.
 
 **Cosa fare.**
@@ -262,8 +265,11 @@ include nel documento; il calcolo è indipendente · focus: D4
 (`quadraturaCredito`, tolleranza 1 €). Manca quella del **riparto**: somma delle offerte
 contro cassa, capienza per classe, spese, rango. È il controllo che un revisore fa a mano.
 
-**Cosa esiste.** `src/lib/posizionePratica/composizione.ts` (quadratura del credito,
-prontezza, break-even), `ScenariPerClasse`, `confrontoScenario`, `stimaSenzaProvvedimento`.
+**Cosa esiste.** `src/lib/posizionePratica/quadratura.ts` (`quadraturaCredito`, tolleranza 1 €),
+`src/lib/posizionePratica/composizione.ts` (che la impiega con prontezza e break-even),
+`ScenariPerClasse` (`src/lib/debitiEnte/classificazioneCredito.ts`), `confrontoScenario`
+(`src/app/actions/confrontoScenario.ts`), `stimaSenzaProvvedimento`
+(`src/lib/giudice/stimaSenzaProvvedimento.ts`).
 
 **Cosa fare.**
 
@@ -299,7 +305,7 @@ creditori: oggi ci sono asseverazione, convocazione e memoria.
 
 **Cosa esiste.** `DOCUMENTI_CORREDO` (`src/lib/documentiCorredo/costanti.ts`, tre tipi),
 `generaDocumentoCorredoAction` con il suo prompt per tipo, `assicuraTabellaDocumentiCorredo`
-(la colonna `tipo` è testo: nessuno schema nuovo).
+(`src/db/provision.ts`; la colonna `tipo` è testo: nessuno schema nuovo).
 
 **Cosa fare.**
 
@@ -330,7 +336,7 @@ fanno gli altri corredo).
 vale un immobile servono le quotazioni OMI; per dire quanto è già impegnato servono le
 ipoteche. Entrambe sono assenti dal codice (verificato per assenza).
 
-**Cosa esiste.** Il quadro patrimoniale da bilancio, la visura (`visura/fatti`, estrazione con
+**Cosa esiste.** Il quadro patrimoniale da bilancio, la visura (`src/lib/visura/fatti.ts`, estrazione con
 documento e passo), il contratto dell'evidenza del punto 4. Nessun valore di mercato né
 ipoteca nel codice: verificato per assenza, si parte da zero.
 
@@ -370,8 +376,8 @@ la fonte e il semestre di ogni valore.
 un campo `esito_procedura` né un aggregato. Senza questo, «quante omologhe» non è una domanda
 a cui il prodotto sa rispondere.
 
-**Cosa esiste.** `giudice/lettura` (legge il decreto e restituisce i dati con documento e
-passo), `istruttoriaGiudice`, le tabelle dello scenario. Nessun campo di esito.
+**Cosa esiste.** `src/lib/giudice/lettura.ts` (legge il decreto e restituisce i dati con
+documento e passo), `src/app/actions/istruttoriaGiudice.ts`, le tabelle dello scenario. Nessun campo di esito.
 
 **Cosa fare.**
 
@@ -397,7 +403,7 @@ vero, modificarlo, vedere la storia; la query di aggregazione conta 1.
 
 ### Punto 9 — La misura che oggi non abbiamo
 
-`0.258.8` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `fascicolo/evidenza.ts`
+`0.258.8` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
 esistente · focus: debolezze condivise (accuratezza, esiti, falso negativo)
 
 **Obiettivo.** Non abbiamo nessuna metrica: i test misurano il codice, non l'estrazione. Questo
@@ -405,7 +411,8 @@ punto rende visibili tre numeri che il prodotto può già calcolare, senza inven
 quota di cifre con un'evidenza, il tasso di omologa sui casi registrati, i dati che il sistema
 non ha proposto.
 
-**Cosa esiste.** `fascicolo/evidenza.ts` (quattro stati, impronta, riconciliazione importi),
+**Cosa esiste.** `src/lib/fascicolo/evidenza.ts` (quattro stati, impronta, riconciliazione
+importi),
 `documenti_origine`, gli esiti del punto 8, lo stato `IMPORTO_NON_NOTO`.
 
 **Cosa fare.**
@@ -439,9 +446,9 @@ con il denominatore visibile accanto a ogni percentuale.
 sapere in anticipo dove metterli. Questo punto apre un canale unico che accetta il fascicolo
 come arriva, lo classifica e lo distribuisce.
 
-**Cosa esiste.** `documentiOrigine` (archivio per spazio, 25 MB per chiamata), `primaLettura`
-(classifica 5 tipi del plico della proposta, solo ricevente), `fascicolo/evidenza.ts`,
-`blobStore.ts`.
+**Cosa esiste.** `src/app/actions/documentiOrigine.ts` (archivio per spazio, 25 MB per
+chiamata), `src/lib/proposta/primaLettura.ts` (classifica 5 tipi del plico della proposta, solo
+ricevente), `src/lib/fascicolo/evidenza.ts`, `src/lib/blobStore.ts`.
 
 **Cosa fare.**
 
@@ -487,8 +494,8 @@ repository. Senza testo, i file del punto 10 sono solo classificati.
   L'agente prepara le due strade e le stima su un file vero del committente; la scelta si scrive
   qui, in una riga, con la data.
 
-**Cosa esiste.** `blobStore`, i documenti del punto 10, `serviziEsterni.ts` per gli errori di
-rete, `limiteAi.ts` per il consumo.
+**Cosa esiste.** `src/lib/blobStore.ts`, i documenti del punto 10, `src/lib/serviziEsterni.ts`
+per gli errori di rete, `src/lib/limiteAi.ts` per il consumo.
 
 **Cosa fare (comune alle due strade).**
 
@@ -518,8 +525,9 @@ leggibile, `FALLITO` con il motivo, non un testo inventato.
 non è applicato riga per riga: le righe importate prima delle impronte non hanno documento, e
 il fascicolo lo dichiara. Questo punto chiude quel buco su tutte le fonti.
 
-**Cosa esiste.** `primaLettura` e `giudice/lettura` (chiedono documento e passo, `null` se non
-c'è), `visura/fatti`, `fascicolo/evidenza.ts` con i quattro stati, i documenti dei punti 10–11
+**Cosa esiste.** `src/lib/proposta/primaLettura.ts` e `src/lib/giudice/lettura.ts` (chiedono documento e passo,
+`null` se non c'è), `src/lib/visura/fatti.ts`, `src/lib/fascicolo/evidenza.ts` con i quattro
+stati, i documenti dei punti 10–11
 con il testo estratto.
 
 **Cosa fare.**
@@ -554,7 +562,7 @@ DOCX della relazione riporta il conteggio.
 debitore e alla famiglia quanto serve a vivere, e per valutare la meritevolezza (punto 15).
 
 **Cosa esiste.** Il quadro reddituale (punto 4), il nucleo familiare come dato, gli importi
-ISTAT per il settore (`datiSettore`), nessuna tabella del minimo vitale.
+ISTAT per il settore (`src/app/actions/datiSettore.ts`), nessuna tabella del minimo vitale.
 
 **Cosa fare.**
 
@@ -587,7 +595,8 @@ punto 4, residuo corretto; senza tabella: `NON_VERIFICABILE` e nessun numero.
 `atti di disposizione`, `colpa grave`, e il confronto CRIF contro estratti conto. Questo punto
 le rende verificabili, con la prova.
 
-**Cosa esiste.** `confrontoLiquidatorio` (alternativa liquidatoria, coperta), le richieste
+**Cosa esiste.** `src/app/actions/confrontoLiquidatorio.ts` (alternativa liquidatoria, coperta),
+le richieste
 dell'ente (documenti mancanti lato ente), i documenti del punto 10 (CRIF, estratti conto),
 la provenienza del punto 12. Nulla su atti di disposizione e colpa grave.
 
@@ -701,7 +710,7 @@ nessuno dei tre benchmark dichiara di avere.
    anno, per tipo di procedura, per tribunale; tempo fra deposito e provvedimento dove le date
    ci sono; casi esclusi dichiarati (in corso, esito altro, data mancante).
 2. Pagina di lettura (admin di spazio) con i numeri assoluti accanto alle percentuali e il
-   periodo; esportazione in Excel con `reportExport` (il pattern esiste già).
+   periodo; esportazione in Excel con `src/lib/xbrl/reportExport.ts` (il pattern esiste già).
 3. Nella relazione di uno scenario concluso: una riga che dice l'esito e la data, nulla di più.
 
 **Confini.** Nessun confronto fra spazi, nessun dato aggregato fra tenant. Nessuna
@@ -755,7 +764,8 @@ nel codice. Oggi la piattaforma sceglie fra sette strumenti ma solo due hanno un
 collaudata. Questo punto porta a tre le procedure con regola, inquadramento e documenti.
 
 **Cosa esiste.** `src/lib/proposta/inquadramento.ts` (percorsi REDIGENTE/RICEVENTE), gli
-strumenti selezionabili, la ricevibilità a quattro livelli, `soglie25novies`.
+strumenti selezionabili, la ricevibilità a quattro livelli (`src/lib/proposta/ricevibilita.ts`), `soglie25novies`
+(`src/app/actions/soglie25novies.ts`).
 
 **Cosa fare.**
 
@@ -862,7 +872,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 
 | #   | Versione | Punto                                               | Ore | Schema | Focus               | Stato | Commit |
 | --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | ------ |
-| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬜    | —      |
+| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬛    | —      |
 | 2   | 0.258.1  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —      |
 | 3   | 0.258.2  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —      |
 | 4   | 0.258.3  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —      |

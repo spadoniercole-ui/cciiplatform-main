@@ -1,0 +1,217 @@
+'use server';
+
+// IL DOCX DEI DOCUMENTI GIÀ SCRITTI (0.258.0).
+//
+// Il motore DOCX della 0.257.20 non era collegato a niente: il professionista
+// poteva leggere la relazione a schermo e stamparla in PDF, ma non aprirla in
+// Word per correggerla. Qui il testo **già salvato** diventa un file.
+//
+// Non si rigenera nulla con l'AI: la relazione è l'ultima versione in
+// `relazione_generazioni`, il corredo è la riga in `documenti_corredo`. Un
+// download non deve costare una chiamata né cambiare il testo che si è letto.
+//
+// Il file porta in testa azienda e data e, in fondo, le variabili rimaste senza
+// valore: un buco si vede nel documento, non sparisce.
+
+import { pool } from '@/lib/db';
+import { richiediAccessoScenario } from '@/lib/autorizzazione';
+import { assicuraTabellaDocumentiCorredo } from '@/db/provision';
+import { ottieniScenarioPerId } from '@/app/actions/scenari';
+import { ottieniAziendaPerId } from '@/app/actions/aziende';
+import {
+  metaDocumentoCorredo,
+  DOCUMENTI_CORREDO,
+  type TipoDocumentoCorredo,
+} from '@/lib/documentiCorredo/costanti';
+import { daTesto } from '@/lib/documenti/daTesto';
+import { risolviModello, type BloccoDocumento } from '@/lib/documenti/modello';
+import { generaDocx } from '@/lib/documenti/docx';
+
+export interface RisultatoDocumentoDocx {
+  success: boolean;
+  nomeFile?: string;
+  /** Il file in base64: le azioni server non possono restituire un Buffer. */
+  base64?: string;
+  error?: string;
+}
+
+function validaSchema(nomeSchema: string): boolean {
+  return /^[a-z0-9_]+$/.test(nomeSchema);
+}
+
+function tipoValido(tipo: string): tipo is TipoDocumentoCorredo {
+  return DOCUMENTI_CORREDO.some((d) => d.tipo === tipo);
+}
+
+function dueCifre(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** La data di oggi, senza `toLocaleDateString`: il formato non deve dipendere dal runtime. */
+function oggi(): string {
+  const adesso = new Date();
+  return `${adesso.getFullYear()}-${dueCifre(adesso.getMonth() + 1)}-${dueCifre(adesso.getDate())}`;
+}
+
+function dataItaliana(): string {
+  const adesso = new Date();
+  return `${dueCifre(adesso.getDate())}/${dueCifre(adesso.getMonth() + 1)}/${adesso.getFullYear()}`;
+}
+
+/** I caratteri che Windows non accetta in un nome di file diventano un trattino. */
+function nomeFileSicuro(base: string): string {
+  // I caratteri di controllo si filtrano per code point: una classe di
+  // caratteri in una regex li renderebbe illeggibili (e lint li segnala).
+  const NON_AMMESSI = '\\/:*?"<>|';
+  let ripulito = '';
+  for (const carattere of base) {
+    const codice = carattere.codePointAt(0) ?? 0;
+    ripulito += codice < 32 || NON_AMMESSI.includes(carattere) ? '-' : carattere;
+  }
+  const pulito = ripulito
+    .replace(/\s+/g, ' ')
+    .trim()
+    // Windows non ammette punto o spazio in fondo al nome.
+    .replace(/[. ]+$/, '')
+    .slice(0, 120);
+  return pulito || 'documento';
+}
+
+/**
+ * Dal testo al modello pronto per il DOCX: intestazione con azienda e data,
+ * corpo convertito, e in fondo le variabili che `risolviModello` ha lasciato
+ * scoperte — così il buco resta visibile anche nel file.
+ */
+function componiModello(testo: string, titolo: string, azienda: string) {
+  const convertito = daTesto(testo, { titolo });
+  const blocchi: BloccoDocumento[] = [
+    { tipo: 'paragrafo', testo: '{{azienda}}', allineamento: 'destra' },
+    { tipo: 'paragrafo', testo: '{{data}}', allineamento: 'destra' },
+    ...convertito.blocchi,
+  ];
+  const esito = risolviModello(
+    { titolo: convertito.titolo || titolo, blocchi },
+    { azienda, data: dataItaliana() }
+  );
+  if (esito.mancanti.length > 0) {
+    const elenco = esito.mancanti.map((chiave) => `[${chiave}]`).join(', ');
+    esito.modello.blocchi.push({
+      tipo: 'paragrafo',
+      testo: `Variabili senza valore: ${elenco}.`,
+    });
+  }
+  return esito.modello;
+}
+
+function costruisci(modello: ReturnType<typeof componiModello>) {
+  return generaDocx(modello, { creatoIl: new Date(), autore: 'CCIIplatform' }).toString('base64');
+}
+
+/** Il DOCX dell'ultima relazione generata per lo scenario. */
+export async function scaricaRelazioneDocx(
+  nomeSchema: string,
+  scenarioId: number
+): Promise<RisultatoDocumentoDocx> {
+  try {
+    // Relazione o Proposta: la pagina che mostra il documento è una delle due.
+    await richiediAccessoScenario(nomeSchema, scenarioId, { modulo: ['relazione', 'report'] });
+    if (!validaSchema(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+
+    const scenarioRis = await ottieniScenarioPerId(nomeSchema, scenarioId);
+    if (!scenarioRis.success || !scenarioRis.scenario) {
+      return { success: false, error: scenarioRis.error || 'Scenario non trovato.' };
+    }
+
+    const relazione = await pool.query(
+      `SELECT testo FROM "${nomeSchema}".relazione_generazioni
+       WHERE scenario_id = $1 ORDER BY numero_versione DESC LIMIT 1`,
+      [scenarioId]
+    );
+    const testo: string | null = relazione.rows[0]?.testo ?? null;
+    if (!testo || testo.trim() === '') {
+      return {
+        success: false,
+        error: 'La relazione non è ancora stata generata: generala prima di scaricare il DOCX.',
+      };
+    }
+
+    const aziendaRis = await ottieniAziendaPerId(nomeSchema, scenarioRis.scenario.aziendaId);
+    const azienda =
+      aziendaRis.success && aziendaRis.azienda ? aziendaRis.azienda.ragioneSociale : '';
+
+    const modello = componiModello(testo, 'Relazione finale', azienda);
+    return {
+      success: true,
+      nomeFile: nomeFileSicuro(`${azienda || 'azienda'}-relazione-${oggi()}`) + '.docx',
+      base64: costruisci(modello),
+    };
+  } catch (error: any) {
+    console.error('[scaricaRelazioneDocx] Errore:', error);
+    return {
+      success: false,
+      error: `Impossibile creare il DOCX: ${error.message || error}`,
+    };
+  }
+}
+
+/** Il DOCX di un documento di corredo, dalla bozza salvata. */
+export async function scaricaCorredoDocx(
+  nomeSchema: string,
+  scenarioId: number,
+  tipo: string
+): Promise<RisultatoDocumentoDocx> {
+  try {
+    await richiediAccessoScenario(nomeSchema, scenarioId, {
+      modulo: ['report'],
+      livello: 'SCRITTURA',
+    });
+    if (!validaSchema(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+    if (!tipoValido(tipo)) return { success: false, error: 'Tipo di documento non valido.' };
+
+    const scenarioRis = await ottieniScenarioPerId(nomeSchema, scenarioId);
+    if (!scenarioRis.success || !scenarioRis.scenario) {
+      return { success: false, error: scenarioRis.error || 'Scenario non trovato.' };
+    }
+    // I corredo sono un istituto del percorso Redigente: su una proposta
+    // ricevuta non c'è nulla da scaricare.
+    if (scenarioRis.scenario.tipoProposta === 'RICEVUTA') {
+      return {
+        success: false,
+        error:
+          'I documenti di corredo si redigono solo nel percorso Redigente, non per le proposte ricevute.',
+      };
+    }
+
+    await assicuraTabellaDocumentiCorredo(nomeSchema);
+    const documento = await pool.query(
+      `SELECT testo FROM "${nomeSchema}".documenti_corredo
+       WHERE scenario_id = $1 AND tipo = $2`,
+      [scenarioId, tipo]
+    );
+    const testo: string | null = documento.rows[0]?.testo ?? null;
+    if (!testo || testo.trim() === '') {
+      return {
+        success: false,
+        error: 'Il documento non è ancora stato generato: generalo prima di scaricare il DOCX.',
+      };
+    }
+
+    const aziendaRis = await ottieniAziendaPerId(nomeSchema, scenarioRis.scenario.aziendaId);
+    const azienda =
+      aziendaRis.success && aziendaRis.azienda ? aziendaRis.azienda.ragioneSociale : '';
+
+    const meta = metaDocumentoCorredo(tipo);
+    const modello = componiModello(testo, meta.titolo, azienda);
+    return {
+      success: true,
+      nomeFile: nomeFileSicuro(`${azienda || 'azienda'}-${tipo.toLowerCase()}-${oggi()}`) + '.docx',
+      base64: costruisci(modello),
+    };
+  } catch (error: any) {
+    console.error('[scaricaCorredoDocx] Errore:', error);
+    return {
+      success: false,
+      error: `Impossibile creare il DOCX: ${error.message || error}`,
+    };
+  }
+}

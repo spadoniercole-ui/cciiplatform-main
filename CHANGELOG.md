@@ -26,6 +26,23 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.0 — 2026-12-04 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+- **La relazione e i documenti di corredo escono in DOCX.** Il motore della 0.257.20 era nel
+  repository ma scollegato: nessun pulsante produceva un Word. `src/lib/documenti/daTesto.ts`
+  porta un testo con titoli `#`/`##`, paragrafi, elenchi `-` e tabelle `|` a `ModelloDocumento`.
+  Le righe vuote consecutive restano un blocco solo; una riga che non è tabella resta un
+  paragrafo, e una tabella con una riga di celle diverse si chiude lì senza perdere la riga. Il
+  primo `#` diventa il titolo del documento, non un blocco: non compare due volte.
+- `src/app/actions/documentiDocx.ts`: `scaricaRelazioneDocx` e `scaricaCorredoDocx` leggono il
+  testo **già salvato** (`relazione_generazioni`, `documenti_corredo`) e restituiscono
+  `{ success, nomeFile, base64 }`. Nessuna chiamata all'AI: un download non costa e non cambia il
+  testo letto. La guardia è `richiediAccessoScenario` sul modulo Relazione o Proposta; i corredo
+  restano solo del percorso Redigente.
+- Pulsante «Scarica DOCX» nella relazione e in ogni documento di corredo. Il file porta in testa
+  azienda e data e, in fondo, le variabili rimaste senza valore come `[chiave]`: un buco resta
+  visibile anche nel documento.
+
 ## 0.257.20 — 2026-12-04
 
 - **Documenti: il modello e il DOCX.** Il documento non è più solo un testo da
