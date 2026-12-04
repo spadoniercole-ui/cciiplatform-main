@@ -62,13 +62,13 @@ dipendenze.
 
 ## 2. Prerequisiti (non sono punti: sono cose che devono esistere prima)
 
-| #     | Cosa serve                                                                                                                      | Blocca                                                  | Chi lo fornisce                                        |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
-| **A** | Un **Postgres dedicato all'ambiente Preview** su Vercel, separato da `DATABASE_URL` delle demo                                  | ogni punto con «schema: sì» (2, 3, 4, 7, 8, 10, 13, 16) | committente (Vercel → Project → Environment Variables) |
-| **B** | Tabella **ISTAT del minimo vitale** (importi per numero di componenti e anno) in un formato leggibile (CSV o tabella)           | punti 13                                                | committente                                            |
-| **C** | **10–20 decreti/proposte omologate**, anche anonimizzati, con l'esito                                                           | punto 16                                                | committente                                            |
-| **D** | **Quotazioni OMI** (comune, zona, tipologia, €/m²) o la decisione di prenderle dagli open data dell'Agenzia delle Entrate       | punto 7                                                 | committente (o decisione)                              |
-| **E** | Conferma che **PEC/PCT** (L4), **gestionale dell'organismo** (L5, G4), **registro e compensi** (G1) restano **fuori perimetro** | §10                                                     | committente                                            |
+| #     | Cosa serve                                                                                                                      | Blocca                                                                    | Chi lo fornisce                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| **A** | Un **Postgres dedicato all'ambiente Preview** su Vercel, separato da `DATABASE_URL` delle demo                                  | **tutti** i punti con «schema: sì»: 2, 3, 4, 7, 8, 10, 11, 13, 14, 16, 19 | committente (Vercel → Project → Environment Variables) |
+| **B** | Tabella **ISTAT del minimo vitale** (importi per numero di componenti e anno) in un formato leggibile (CSV o tabella)           | punti 13                                                                  | committente                                            |
+| **C** | **10–20 decreti/proposte omologate**, anche anonimizzati, con l'esito                                                           | punto 16                                                                  | committente                                            |
+| **D** | **Quotazioni OMI** (comune, zona, tipologia, €/m²) o la decisione di prenderle dagli open data dell'Agenzia delle Entrate       | punto 7                                                                   | committente (o decisione)                              |
+| **E** | Conferma che **PEC/PCT** (L4), **gestionale dell'organismo** (L5, G4), **registro e compensi** (G1) restano **fuori perimetro** | §10                                                                       | committente                                            |
 
 Se un punto è bloccato da un prerequisito, l'agente lo dice subito e propone il punto
 successivo non bloccato. Non aggira il blocco con un dato finto.
