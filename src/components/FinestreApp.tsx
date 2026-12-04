@@ -64,8 +64,9 @@ export function FinestreApp() {
   // La finestra ha il comportamento condiviso: fuoco dentro, pagina ferma, Tab
   // trattenuto e, alla chiusura, fuoco di ritorno a chi l'ha aperta. Esc vale
   // «Annulla» anche per il solo avviso, che con un pulsante solo non conferma
-  // nulla.
-  const { pannello, idTitolo } = useFinestraModale(!!corrente, () => chiudi(false));
+  // nulla. Il fuoco va sul pulsante che risponde — conferma o Ok — così Invio
+  // fa quello che la finestra chiede, senza tabulare fino ad esso.
+  const { pannello, idTitolo, primoComando } = useFinestraModale(!!corrente, () => chiudi(false));
 
   if (!corrente) return null;
 
@@ -109,6 +110,7 @@ export function FinestreApp() {
           )}
           <button
             type="button"
+            ref={primoComando}
             onClick={() => chiudi(true)}
             className={`px-3 py-2 text-white text-[10px] font-bold uppercase rounded-lg ${distruttiva ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
           >

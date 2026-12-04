@@ -26,6 +26,37 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.18 — 2026-12-04
+
+IL FUOCO VA SUL PRIMO COMANDO, NON SUL PANNELLO.
+
+Con l’hook condiviso la finestra si apriva col fuoco sul pannello: il titolo si leggeva, ma nelle
+avvisi e conferme Invio non confermava più e nella conferma di eliminazione degli scenari il campo del
+nome non si prendeva più il fuoco. Chi usa la tastiera doveva tabulare ogni volta fino al comando.
+
+- **`useFinestraModale`** restituisce `primoComando`, un riferimento da mettere sul comando che si usa
+  per primo: all’apertura il fuoco va lì invece che sul pannello. Il titolo continua a leggersi,
+  perché il fuoco entra nel dialogo che ha `aria-labelledby` sull’intestazione — è questo che fa
+  annunciare il nome della finestra; fermare il fuoco sul pannello lo faceva leggere, ma a quel prezzo.
+  Se il comando è spento (disabilitato) il fuoco non ci si ferma: la finestra se ne accorge e torna
+  sul pannello, senza lasciarlo sullo sfondo.
+- **Avvisi e conferme** (`FinestreApp`): il fuoco va sul pulsante che risponde — «Conferma» o «Ok» —
+  così Invio conferma di nuovo. Esc resta «Annulla».
+- **Eliminazione scenario** (`ScenariManager`): il fuoco va sul campo in cui si scrive il nome, che è
+  la condizione per poter eliminare.
+- **Motivo dell’archiviazione** (`VerificaSaluteAzienda`): il fuoco va sul campo del motivo, che è ciò
+  che la finestra chiede.
+- **Esportazione bloccata** (`RevisioneTesto`): il fuoco va su «Vai ai rilievi», la strada che la
+  finestra indica.
+- **Acquisizione demo** (`DemoUploadProvider`): il fuoco va su «Avvia acquisizione demo», che è il
+  gesto della schermata; senza documenti da avviare resta sul pannello.
+- Le finestre che sono solo da leggere — la nota di spiegazione, la legenda dei pesi, le soglie, la
+  check list demo, la mappatura delle sezioni e delle voci — restano col fuoco sul pannello: lì il
+  primo gesto è leggere, e il comando arriva dopo. Lo stesso per le scelte sul piano, dove la prima
+  cosa da fare è guardare le caselle, non premerle.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.257.17 — 2026-12-04
 
 ANCHE LE ULTIME TRE FINESTRE PASSANO DALL’HOOK.

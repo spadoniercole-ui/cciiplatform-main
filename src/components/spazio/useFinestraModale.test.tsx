@@ -29,6 +29,26 @@ function Prova({ attiva, onChiudi }: { attiva: boolean; onChiudi: () => void }) 
   );
 }
 
+function ProvaConComando({ attiva, spento }: { attiva: boolean; spento: boolean }) {
+  const { pannello, idTitolo, primoComando } = useFinestraModale(attiva, () => {});
+  return (
+    <>
+      <button type="button">Fuori</button>
+      {attiva && (
+        <div role="dialog" aria-modal="true" aria-labelledby={idTitolo}>
+          <div ref={pannello} tabIndex={-1}>
+            <h3 id={idTitolo}>Eliminare questo scenario?</h3>
+            <input type="text" aria-label="Nome dello scenario" />
+            <button type="button" ref={primoComando} disabled={spento}>
+              Conferma
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 afterEach(() => {
   cleanup();
   document.body.style.overflow = '';
@@ -88,5 +108,30 @@ describe('useFinestraModale — la finestra si comporta come una finestra', () =
     fuori.focus();
     fireEvent.keyDown(window, { key: 'Tab' });
     expect(document.activeElement).toBe(primo);
+  });
+
+  it('apre col fuoco sul primo comando utile, così Invio fa quello che la finestra chiede', () => {
+    const { rerender } = render(<ProvaConComando attiva={false} spento={false} />);
+    screen.getByRole('button', { name: 'Fuori' }).focus();
+
+    rerender(<ProvaConComando attiva spento={false} />);
+
+    const conferma = screen.getByRole('button', { name: 'Conferma' });
+    expect(document.activeElement).toBe(conferma);
+
+    // Il nome della finestra resta annunciato: il fuoco entra nel dialogo che
+    // porta il titolo in `aria-labelledby`.
+    const finestra = screen.getByRole('dialog');
+    expect(finestra.getAttribute('aria-labelledby')).toBe(
+      screen.getByRole('heading', { name: 'Eliminare questo scenario?' }).id
+    );
+  });
+
+  it('se il comando è spento il fuoco resta sul pannello, e non fuori dalla finestra', () => {
+    render(<ProvaConComando attiva spento />);
+
+    const finestra = screen.getByRole('dialog');
+    expect(finestra.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Conferma' }));
   });
 });

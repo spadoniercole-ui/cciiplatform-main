@@ -102,14 +102,16 @@ export function ScenariManager({ codiceSpazio, nomeSchema, aziendeConsentite, ti
 
   // La conferma di eliminazione è una finestra: fuoco dentro, pagina ferma,
   // Tab trattenuto e, alla chiusura, fuoco di ritorno al cestino che l'ha
-  // aperta. Esc equivale ad «Annulla».
-  const { pannello: pannelloEliminazione, idTitolo: idTitoloEliminazione } = useFinestraModale(
-    scenarioDaEliminare !== null,
-    () => {
-      setScenarioDaEliminare(null);
-      setConfermaNome('');
-    }
-  );
+  // aperta. Esc equivale ad «Annulla». Il fuoco va sul campo del nome, che è
+  // la condizione per poter eliminare: chi ha aperto la finestra scrive subito.
+  const {
+    pannello: pannelloEliminazione,
+    idTitolo: idTitoloEliminazione,
+    primoComando: campoConfermaNome,
+  } = useFinestraModale(scenarioDaEliminare !== null, () => {
+    setScenarioDaEliminare(null);
+    setConfermaNome('');
+  });
 
   const caricaAziende = async () => {
     try {
@@ -600,6 +602,7 @@ export function ScenariManager({ codiceSpazio, nomeSchema, aziendeConsentite, ti
                 </p>
                 <input
                   type="text"
+                  ref={campoConfermaNome}
                   value={confermaNome}
                   onChange={(e) => setConfermaNome(e.target.value)}
                   placeholder={scenarioDaEliminare.nome}

@@ -124,8 +124,9 @@ export function RevisioneTesto({ testo, tipo, fascicolo }: Props) {
   const riferimento = useRef<HTMLElement>(null);
 
   // La finestra dell'esportazione bloccata: fuoco dentro, pagina ferma, Tab
-  // trattenuto, fuoco restituito al comando che l'ha aperta.
-  const { pannello, idTitolo } = useFinestraModale(avvisoBlocchi !== null, () =>
+  // trattenuto, fuoco restituito al comando che l'ha aperta. Il fuoco va su
+  // «Vai ai rilievi»: è la strada che la finestra indica, e Invio la imbocca.
+  const { pannello, idTitolo, primoComando } = useFinestraModale(avvisoBlocchi !== null, () =>
     setAvvisoBlocchi(null)
   );
 
@@ -215,6 +216,7 @@ export function RevisioneTesto({ testo, tipo, fascicolo }: Props) {
               </button>
               <button
                 type="button"
+                ref={primoComando}
                 onClick={vaiAiRilievi}
                 className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold uppercase rounded-lg"
               >

@@ -417,10 +417,14 @@ export function VerificaSaluteAzienda({
     mostraSoglie,
     () => setMostraSoglie(false)
   );
-  const { pannello: pannelloArchiviazione, idTitolo: idTitoloArchiviazione } = useFinestraModale(
-    mostraArchiviazione,
-    () => setMostraArchiviazione(false)
-  );
+  // Nella finestra del motivo il fuoco va sul campo da scrivere: è la
+  // condizione per archiviare, e chi ha deciso di non procedere ha in mente
+  // la ragione.
+  const {
+    pannello: pannelloArchiviazione,
+    idTitolo: idTitoloArchiviazione,
+    primoComando: campoMotivo,
+  } = useFinestraModale(mostraArchiviazione, () => setMostraArchiviazione(false));
   // La finestra della demo non è un caso a parte: fuoco dentro, pagina ferma,
   // Tab trattenuto, titolo legato al dialogo. Non ha una via d'uscita — si
   // chiude rispondendo alle domande — quindi Esc resta senza effetto, ma non
@@ -3169,6 +3173,7 @@ export function VerificaSaluteAzienda({
                   </label>
                   <textarea
                     id="motivo-archiviazione"
+                    ref={campoMotivo}
                     value={motivoArchiviazione}
                     onChange={(e) => setMotivoArchiviazione(e.target.value)}
                     rows={3}

@@ -187,8 +187,11 @@ export function DemoUploadProvider({
   // La schermata di acquisizione ha il comportamento di tutte le finestre:
   // fuoco dentro, pagina ferma, Tab trattenuto, titolo legato al dialogo e
   // fuoco di ritorno al campo che l'ha aperta. Esc chiude, ma non mentre i
-  // documenti si stanno preparando: lì `chiudi` non fa nulla.
-  const { pannello, idTitolo } = useFinestraModale(attivo && aperto, chiudi);
+  // documenti si stanno preparando: lì `chiudi` non fa nulla. Il fuoco va su
+  // «Avvia acquisizione»: i documenti sono già proposti e preselezionati, e
+  // Invio avvia. Se non c'è nulla da avviare il comando è spento e il fuoco
+  // resta sul pannello.
+  const { pannello, idTitolo, primoComando } = useFinestraModale(attivo && aperto, chiudi);
 
   /**
    * Consegna la scelta alla pagina che ha aperto il modale.
@@ -496,6 +499,7 @@ export function DemoUploadProvider({
                     </button>
                     <button
                       type="button"
+                      ref={primoComando}
                       disabled={selezionati.size === 0}
                       onClick={() => void avviaAcquisizione()}
                       className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white font-bold text-[10px] uppercase rounded-lg"
