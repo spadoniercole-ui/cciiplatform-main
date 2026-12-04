@@ -870,29 +870,29 @@ vedere le variabili mancanti, compilarle, scaricare il DOCX che Word apre.
 
 Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prerequisito fra parentesi).
 
-| #   | Versione | Punto                                               | Ore | Schema | Focus               | Stato | Commit |
-| --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | ------ |
+| #   | Versione | Punto                                               | Ore | Schema | Focus               | Stato | Commit    |
+| --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | --------- |
 | 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬛    | `cb54787` |
-| 2   | 0.258.1  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —      |
-| 3   | 0.258.2  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —      |
-| 4   | 0.258.3  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —      |
-| 5   | 0.258.4  | Quadratura del riparto                              | 5   | no     | D4                  | ⬜    | —      |
-| 6   | 0.258.5  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —      |
-| 7   | 0.258.6  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —      |
-| 8   | 0.258.7  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —      |
-| 9   | 0.258.8  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —      |
-| 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —      |
-| 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —      |
-| 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —      |
-| 13  | 0.259.3  | Minimo vitale ISTAT (M2)                            | 8   | sì     | P9, P3              | ⬜    | —      |
-| 14  | 0.259.4  | Meritevolezza: atti, colpa grave, CRIF (M2)         | 8   | sì     | P9                  | ⬜    | —      |
-| 15  | 0.259.5  | Sostenibilità e merito (M2)                         | 8   | no     | P9, P3              | ⬜    | —      |
-| 16  | 0.260.0  | Corpus delle omologate (M3)                         | 10  | sì     | P10                 | ⬜    | —      |
-| 17  | 0.260.1  | Esiti e tasso di omologa (M3)                       | 8   | no     | M3                  | ⬜    | —      |
-| 18  | 0.260.2  | Accuratezza e falso negativo (M3)                   | 8   | no     | M3                  | ⬜    | —      |
-| 19  | 0.260.3  | Concordato minore, liquidazione, esdebitazione (M4) | 12  | sì     | D2, L6              | ⬜    | —      |
-| 20  | 0.260.4  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —      |
-| 21  | 0.260.5  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —      |
+| 2   | 0.258.1  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
+| 3   | 0.258.2  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
+| 4   | 0.258.3  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
+| 5   | 0.258.4  | Quadratura del riparto                              | 5   | no     | D4                  | ⬜    | —         |
+| 6   | 0.258.5  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 7   | 0.258.6  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
+| 8   | 0.258.7  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 9   | 0.258.8  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
+| 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
+| 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
+| 13  | 0.259.3  | Minimo vitale ISTAT (M2)                            | 8   | sì     | P9, P3              | ⬜    | —         |
+| 14  | 0.259.4  | Meritevolezza: atti, colpa grave, CRIF (M2)         | 8   | sì     | P9                  | ⬜    | —         |
+| 15  | 0.259.5  | Sostenibilità e merito (M2)                         | 8   | no     | P9, P3              | ⬜    | —         |
+| 16  | 0.260.0  | Corpus delle omologate (M3)                         | 10  | sì     | P10                 | ⬜    | —         |
+| 17  | 0.260.1  | Esiti e tasso di omologa (M3)                       | 8   | no     | M3                  | ⬜    | —         |
+| 18  | 0.260.2  | Accuratezza e falso negativo (M3)                   | 8   | no     | M3                  | ⬜    | —         |
+| 19  | 0.260.3  | Concordato minore, liquidazione, esdebitazione (M4) | 12  | sì     | D2, L6              | ⬜    | —         |
+| 20  | 0.260.4  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —         |
+| 21  | 0.260.5  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —         |
 
 **Totale**: 21 punti, 149 ore, 21 versioni. Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
@@ -904,10 +904,10 @@ M3 = 16–18, M4 = 19–21.
 Una riga per punto chiuso: data, versione, commit, esito di `npm run consegna`, cosa è stato
 visto davvero (e cosa no).
 
-| Data       | Punto                | Versione | Commit    | Anteprima         | Cosa è stato verificato                                               |
-| ---------- | -------------------- | -------- | --------- | ----------------- | --------------------------------------------------------------------- |
-| 2026-12-04 | 0.257.20 fuori piano | 0.257.20 | `8bc6fc5` | Ready (1 min 3 s) | motore DOCX e ZIP con 17 test; il DOCX non è mai stato aperto in Word |
-| 2026-12-04 | 1 — Relazione e corredo in DOCX | 0.258.0 | `cb54787` | in corso | quattro controlli verdi (261 file, 2.450 test passati); `daTesto` con 10 test; DOCX generato dal testo salvato, **non ancora aperto in Word** |
+| Data       | Punto                           | Versione | Commit    | Anteprima          | Cosa è stato verificato                                                                                                                       |
+| ---------- | ------------------------------- | -------- | --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-04 | 0.257.20 fuori piano            | 0.257.20 | `8bc6fc5` | Ready (1 min 3 s)  | motore DOCX e ZIP con 17 test; il DOCX non è mai stato aperto in Word                                                                         |
+| 2026-12-04 | 1 — Relazione e corredo in DOCX | 0.258.0  | `cb54787` | Ready (1 min 34 s) | quattro controlli verdi (261 file, 2.450 test passati); `daTesto` con 10 test; DOCX generato dal testo salvato, **non ancora aperto in Word** |
 
 ---
 
