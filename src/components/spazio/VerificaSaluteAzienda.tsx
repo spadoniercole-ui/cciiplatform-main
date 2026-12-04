@@ -167,6 +167,7 @@ import type { Attenzione } from '@/lib/screening/indicatore';
 import { improntaFile } from '@/lib/fascicolo/impronta';
 import { registraDocumentoOrigineAction } from '@/app/actions/documentiOrigine';
 import { useDemo } from './DemoUploadProvider';
+import { useFinestraModale } from './useFinestraModale';
 import { AZIENDA_LOGISTICA, documentiDemoPerAzienda } from '@/lib/demo/documenti';
 
 /** «21/10/2026, 15:42» — data e ora locali della consegna. */
@@ -409,6 +410,17 @@ export function VerificaSaluteAzienda({
    * modificare si va nella scheda, ma solo se lo si sceglie.
    */
   const [mostraSoglie, setMostraSoglie] = useState(false);
+
+  // Le due finestre del triage hanno il comportamento condiviso: fuoco dentro,
+  // pagina ferma, Tab trattenuto, fuoco restituito a chi le ha aperte.
+  const { pannello: pannelloSoglie, idTitolo: idTitoloSoglie } = useFinestraModale(
+    mostraSoglie,
+    () => setMostraSoglie(false)
+  );
+  const { pannello: pannelloArchiviazione, idTitolo: idTitoloArchiviazione } = useFinestraModale(
+    mostraArchiviazione,
+    () => setMostraArchiviazione(false)
+  );
   /**
    * LA CHECK LIST DEI PRODOTTI, come la vede il triage (0.161.0).
    *
@@ -2894,16 +2906,18 @@ export function VerificaSaluteAzienda({
               onClick={() => setMostraSoglie(false)}
             >
               <div
+                ref={pannelloSoglie}
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="soglie-titolo"
+                aria-labelledby={idTitoloSoglie}
+                tabIndex={-1}
                 onClick={(e) => e.stopPropagation()}
-                className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4"
+                className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4 outline-none"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3
-                      id="soglie-titolo"
+                      id={idTitoloSoglie}
                       className="font-bold text-slate-900 uppercase text-xs tracking-wider"
                     >
                       Soglie di segnalazione — i valori del confronto
@@ -3098,16 +3112,18 @@ export function VerificaSaluteAzienda({
               onClick={() => setMostraArchiviazione(false)}
             >
               <div
+                ref={pannelloArchiviazione}
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="archivia-titolo"
+                aria-labelledby={idTitoloArchiviazione}
+                tabIndex={-1}
                 onClick={(e) => e.stopPropagation()}
-                className="mx-auto my-8 w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4"
+                className="mx-auto my-8 w-full max-w-lg bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4 outline-none"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h3
-                      id="archivia-titolo"
+                      id={idTitoloArchiviazione}
                       className="font-bold text-slate-900 uppercase text-xs tracking-wider"
                     >
                       Non procedo — archivia la verifica

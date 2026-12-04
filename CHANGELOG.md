@@ -26,6 +26,25 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.15 — 2026-12-03
+
+IL COMPORTAMENTO DELLE FINESTRE STA IN UN POSTO SOLO.
+
+Fuoco che entra e torna, pagina che non scorre, titolo legato al dialogo, Tab trattenuto: stava
+riscritto dentro ogni riquadro, e ogni correzione ne lasciava indietro qualcuno.
+
+- **Nuovo `useFinestraModale`** (`src/components/spazio/useFinestraModale.ts`): prende `attiva`,
+  `onChiudi` e il comando a cui tornare, e restituisce il rif del pannello e l’id del titolo.
+- **Lo usano `NotaSpiegazione`** (che lo aveva in proprio), **`MappaturaSezioniVera`**,
+  **`MateriaVociVera`**, le finestre **soglie** e **archiviazione** del triage in
+  `VerificaSaluteAzienda` e **`RevisioneTesto`** (l’avviso di esportazione bloccata, che ora ha
+  anche il titolo collegato). Esc chiude; dove un salvataggio è in corso, Esc non interrompe.
+- **Test dedicato** (`useFinestraModale.test.tsx`): fuoco all’apertura e ritorno alla chiusura,
+  scorrimento bloccato e ripristinato, Esc, Tab e Shift+Tab in cerchio, Tab che riporta dentro il
+  fuoco finito sullo sfondo.
+
+Verificato: type-check, lint, test (256 file, 2421 test), build.
+
 ## 0.257.14 — 2026-12-03
 
 LE CAUTELE TORNANO SULLA CARTA DELLA VERIFICA AZIENDALE, E IL RIQUADRO TRATTIENE IL TAB.

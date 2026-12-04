@@ -18,6 +18,7 @@ import { ETICHETTA_TIPO_OUTPUT, LIVELLI_OUTPUT, type TipoOutput } from '@/lib/re
 import { stampaTesto, stampaHtml } from '@/lib/stampaTesto';
 import type { Evidenza } from '@/lib/fascicolo/evidenza';
 import { appendiceRilievi } from '@/lib/revisore/correzione';
+import { useFinestraModale } from './useFinestraModale';
 
 const STILE_ESITO: Record<EsitoControllo, { etichetta: string; classe: string }> = {
   PASS: { etichetta: 'Superato', classe: 'bg-emerald-100 text-emerald-800' },
@@ -122,6 +123,12 @@ export function RevisioneTesto({ testo, tipo, fascicolo }: Props) {
   const [avvisoBlocchi, setAvvisoBlocchi] = useState<number | null>(null);
   const riferimento = useRef<HTMLElement>(null);
 
+  // La finestra dell'esportazione bloccata: fuoco dentro, pagina ferma, Tab
+  // trattenuto, fuoco restituito al comando che l'ha aperta.
+  const { pannello, idTitolo } = useFinestraModale(avvisoBlocchi !== null, () =>
+    setAvvisoBlocchi(null)
+  );
+
   useEffect(() => {
     const ascolta = (e: Event) => {
       const d = (e as CustomEvent<EventoEsportazioneBloccata>).detail;
@@ -159,13 +166,19 @@ export function RevisioneTesto({ testo, tipo, fascicolo }: Props) {
         <div
           role="alertdialog"
           aria-modal="true"
-          aria-label="Esportazione non disponibile"
+          aria-labelledby={idTitolo}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
         >
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3">
+          <div
+            ref={pannello}
+            tabIndex={-1}
+            className="bg-white rounded-xl shadow-xl max-w-md w-full p-5 space-y-3 outline-none"
+          >
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-5 h-5 text-red-600" />
-              <h4 className="font-bold text-slate-900 text-sm">Esportazione non disponibile</h4>
+              <h4 id={idTitolo} className="font-bold text-slate-900 text-sm">
+                Esportazione non disponibile
+              </h4>
             </div>
             <p className="text-xs text-slate-700 leading-relaxed">
               Il PDF non può essere generato:{' '}

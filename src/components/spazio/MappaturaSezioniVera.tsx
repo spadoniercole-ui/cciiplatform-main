@@ -26,6 +26,7 @@ import {
 import { ottieniMaterieEnteAction } from '@/app/actions/titoliEnte';
 import { chiaveMateria } from '@/lib/lavorazioni/instradamentoMateria';
 import { formattaImportoEuro } from '@/lib/lavorazioni/comunicazioni';
+import { useFinestraModale } from './useFinestraModale';
 
 /** Una sezione del file che nessuna materia e nessuna categoria reclamano. */
 export interface SezioneDaMappare {
@@ -52,6 +53,11 @@ export function MappaturaSezioniVera({ nomeSchema, sezioni, onChiudi, onSalvate 
   const [caricamento, setCaricamento] = useState(true);
   const [inSalvataggio, setInSalvataggio] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
+
+  // La finestra: fuoco dentro, pagina ferma, Tab trattenuto, fuoco restituito.
+  const { pannello, idTitolo } = useFinestraModale(true, () => {
+    if (!inSalvataggio) onChiudi();
+  });
 
   // Le due destinazioni possibili: la materia dell'ente (che porta le
   // lavorazioni e l'ufficio che le compie) e la categoria di debito, che resta
@@ -123,16 +129,18 @@ export function MappaturaSezioniVera({ nomeSchema, sezioni, onChiudi, onSalvate 
       onClick={() => !inSalvataggio && onChiudi()}
     >
       <div
+        ref={pannello}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="mappatura-vera-titolo"
+        aria-labelledby={idTitolo}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4"
+        className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3
-              id="mappatura-vera-titolo"
+              id={idTitolo}
               className="flex items-center gap-2 font-bold text-slate-900 uppercase text-xs tracking-wider"
             >
               <Link2 className="w-4 h-4 text-slate-500" />

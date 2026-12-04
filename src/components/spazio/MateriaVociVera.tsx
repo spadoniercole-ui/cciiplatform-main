@@ -21,6 +21,7 @@ import { salvaMaterieVociVeraAction } from '@/app/actions/posizioneVera';
 import { ottieniMaterieEnteAction } from '@/app/actions/titoliEnte';
 import { chiaveVoceVera } from '@/lib/titoliEnte/materiaVera';
 import { formattaImportoEuro } from '@/lib/lavorazioni/comunicazioni';
+import { useFinestraModale } from './useFinestraModale';
 
 /** Una voce del file che il report sta mandando a un ufficio, e la materia oggi. */
 export interface VoceDaRimappare {
@@ -54,6 +55,11 @@ export function MateriaVociVera({ nomeSchema, voci, onChiudi, onSalvate }: Props
   const [caricamento, setCaricamento] = useState(true);
   const [inSalvataggio, setInSalvataggio] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
+
+  // La finestra: fuoco dentro, pagina ferma, Tab trattenuto, fuoco restituito.
+  const { pannello, idTitolo } = useFinestraModale(true, () => {
+    if (!inSalvataggio) onChiudi();
+  });
 
   useEffect(() => {
     let vivo = true;
@@ -126,16 +132,18 @@ export function MateriaVociVera({ nomeSchema, voci, onChiudi, onSalvate }: Props
       onClick={() => !inSalvataggio && onChiudi()}
     >
       <div
+        ref={pannello}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="materia-voci-titolo"
+        aria-labelledby={idTitolo}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4"
+        className="mx-auto my-8 w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl p-5 space-y-4 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3
-              id="materia-voci-titolo"
+              id={idTitolo}
               className="flex items-center gap-2 font-bold text-slate-900 uppercase text-xs tracking-wider"
             >
               <Layers className="w-4 h-4 text-slate-500" />

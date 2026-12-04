@@ -11,8 +11,9 @@
 // Un solo posto per il comportamento: le schermate che spiegano un output
 // usano questo componente invece di disseminare paragrafi.
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
+import { useFinestraModale } from './useFinestraModale';
 import type { AllegatiReport } from '@/lib/reportAzienda/allegati';
 
 interface Props {
@@ -39,79 +40,14 @@ export function NotaSpiegazione({
   suCarta = false,
 }: Props) {
   const [aperta, setAperta] = useState(false);
-  const idTitolo = useId();
   const pulsante = useRef<HTMLButtonElement | null>(null);
-  const pannello = useRef<HTMLDivElement | null>(null);
 
   // IL RIQUADRO SI COMPORTA COME UNA FINESTRA.
   //
-  // Il fuoco entra nel pannello all'apertura (così la lettura parte dal titolo
-  // e dal testo, non dal fondo della pagina), la pagina sotto non scorre, e
-  // alla chiusura — con Esc, con la X o col clic sullo sfondo — il fuoco torna
-  // al pulsante da cui si è partiti. Senza quest'ultimo passaggio chi naviga da
-  // tastiera si ritrovava in cima al documento dopo ogni spiegazione.
-  //
-  // Tab però continuava a uscire dal riquadro verso i comandi dello sfondo:
-  // un dialogo che si dice `aria-modal` ma che si lascia attraversare è una
-  // trappola solo per chi guarda. Qui il Tab si chiude in cerchio fra i comandi
-  // del pannello, e da fuori ci riporta dentro.
-  useEffect(() => {
-    if (!aperta) return;
-    const scorrimento = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    pannello.current?.focus();
-
-    /** I comandi che si possono raggiungere con Tab, nell'ordine del documento. */
-    const comandi = () =>
-      Array.from(
-        pannello.current?.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        ) ?? []
-      );
-
-    const sullaTastiera = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setAperta(false);
-        return;
-      }
-      if (e.key !== 'Tab') return;
-
-      const dentro = comandi();
-      const primo = dentro[0];
-      const ultimo = dentro[dentro.length - 1];
-      if (!primo || !ultimo) {
-        // Nessun comando: il fuoco resta sul pannello, che è leggibile.
-        e.preventDefault();
-        pannello.current?.focus();
-        return;
-      }
-
-      const attivo = document.activeElement as HTMLElement | null;
-      const fuori = !attivo || !pannello.current?.contains(attivo);
-      if (fuori) {
-        e.preventDefault();
-        (e.shiftKey ? ultimo : primo).focus();
-        return;
-      }
-      if (e.shiftKey && (attivo === primo || attivo === pannello.current)) {
-        e.preventDefault();
-        ultimo.focus();
-        return;
-      }
-      if (!e.shiftKey && attivo === ultimo) {
-        e.preventDefault();
-        primo.focus();
-      }
-    };
-    window.addEventListener('keydown', sullaTastiera);
-
-    return () => {
-      window.removeEventListener('keydown', sullaTastiera);
-      document.body.style.overflow = scorrimento;
-      const ritorno = pulsante.current;
-      if (ritorno?.isConnected) ritorno.focus();
-    };
-  }, [aperta]);
+  // Fuoco che entra e torna al pulsante, pagina che non scorre, titolo legato
+  // al dialogo, Tab che non scivola sullo sfondo: tutto in `useFinestraModale`,
+  // che è la stessa cosa per le altre finestre dell'applicativo.
+  const { pannello, idTitolo } = useFinestraModale(aperta, () => setAperta(false), pulsante);
 
   if (!testo.trim()) return null;
 
