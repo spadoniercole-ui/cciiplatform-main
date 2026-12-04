@@ -26,6 +26,24 @@ il terzo per correzioni.
 
 ---
 
+## 0.257.14 — 2026-12-03
+
+LE CAUTELE TORNANO SULLA CARTA DELLA VERIFICA AZIENDALE, E IL RIQUADRO TRATTIENE IL TAB.
+
+Il pulsante «Stampa» della scheda stampa la pagina: con la prosa dietro l’icona, le note di metodo e le
+cautele sparivano anche dal foglio, perché il riquadro è `print:hidden`. A schermo la pagina resta
+solo output; sulla carta il testo torna per esteso.
+
+- **`NotaSpiegazione` ha `suCarta`**: l’icona resta a schermo, e in stampa compare il testo — titolo e
+  paragrafo — nello stesso punto, con `hidden print:block`.
+- **La verifica aziendale lo usa su tutte le note**: come si legge la verifica, asse della contabile,
+  indici, tre scenari, nota integrativa, base degli scenari, report, validità del documento.
+- **La fotografia complessiva** non tiene più la sua copia a mano: passa la stessa proprietà al
+  componente (avvertenze di lettura e validità della fotografia).
+- **Il riquadro blocca il fuoco**: con Tab e Shift+Tab si gira fra i suoi comandi e si torna al primo o
+  all’ultimo; se il fuoco è finito sullo sfondo, il Tab lo riporta dentro. Esc, la X e il clic sullo
+  sfondo continuano a chiudere e a restituire il fuoco al pulsante di partenza.
+
 ## 0.257.13 — 2026-12-03
 
 IL RIQUADRO DELLE SPIEGAZIONI SI COMPORTA COME UNA FINESTRA.

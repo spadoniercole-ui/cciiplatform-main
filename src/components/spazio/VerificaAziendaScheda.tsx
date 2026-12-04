@@ -213,6 +213,7 @@ export function VerificaAziendaScheda({
         <div className="mt-1">
           <NotaSpiegazione
             titolo="Come si legge la verifica azienda"
+            suCarta
             testo={
               'Le due verifiche restano due letture distinte: il dato attuale dell’amministrativa e il dato storico della contabile. La verifica aziendale ne è la fotografia: le colonne del prospetto contabile già proiettato e, sul credito vantato, i tre scenari dell’ente.'
             }
@@ -407,6 +408,7 @@ export function VerificaAziendaScheda({
             </p>
             <NotaSpiegazione
               titolo="Asse della contabile"
+              suCarta
               testo="«Storico» è il dato depositato, «calcolato» quello costruito dai differenziali sulla base: la verifica aziendale non aggiunge annualità sue."
             />
           </div>
@@ -513,6 +515,7 @@ export function VerificaAziendaScheda({
             <div className="mt-1">
               <NotaSpiegazione
                 titolo="Come si leggono gli indici"
+                suCarta
                 testo="Gli indici sono quelli abilitati in Parametri di Spazio e si calcolano sullo stesso motore del resto della piattaforma. Il DSCR non si calcola dal bilancio depositato: serve il servizio del debito, che esiste negli scenari."
               />
             </div>
@@ -654,6 +657,7 @@ export function VerificaAziendaScheda({
           <div className="mt-1">
             <NotaSpiegazione
               titolo="Come si leggono i tre scenari"
+              suCarta
               testo={
                 'L’accordo non è un recupero: è la capacità dell’azienda di rispondere del credito con la cassa che ha e con quella che l’esercizio produce, e il debito per un eventuale accordo deve rispettare la soglia di riscontro configurata per l’ente. Se non copre l’importo dovuto, la proposta è probabilmente destinata al rigetto — e contano i due esiti collettivi, dove l’interesse dell’ente è il credito vantato. Le percentuali di liquidazione e cram down sono quelle fissate dall’ente nella tabella Scenari del triage: quando il rango del credito non è scelto, l’importo si legge come intervallo fra la percentuale più bassa e la più alta — un conto grossolano, che serve ad avvertire.'
               }
@@ -688,6 +692,7 @@ export function VerificaAziendaScheda({
           />
           <NotaSpiegazione
             titolo="Nota integrativa"
+            suCarta
             testo={`Sezioni lette: ${risultato.nota.sezioni.join(', ')}. È il contesto dichiarato dagli amministratori: si legge accanto alla fotografia e non ne cambia i numeri.`}
           />
           {risultato.nota.continuita && (
@@ -712,6 +717,7 @@ export function VerificaAziendaScheda({
         <div className="mt-1">
           <NotaSpiegazione
             titolo="Base degli scenari"
+            suCarta
             testo="La fotografia si può fissare come base della verifica aziendale: gli scenari si aprono da qui invece che dalla sola amministrativa."
           />
         </div>
@@ -747,6 +753,7 @@ export function VerificaAziendaScheda({
           <div className="mt-1">
             <NotaSpiegazione
               titolo="Il report dell’azienda"
+              suCarta
               testo="Un documento solo con l’esito amministrativo (in sola lettura), il dato contabile e l’analisi. Scegli che cosa includere prima di emetterlo: l’emissione è definitiva, e rigenerare crea una nuova generazione."
             />
           </div>
@@ -761,6 +768,7 @@ export function VerificaAziendaScheda({
 
       <NotaSpiegazione
         titolo="Validità della fotografia"
+        suCarta
         testo="Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso. La fotografia è il dato della contabile, senza ipotesi aggiunte; la verifica amministrativa resta il dato attuale. Nessuna conclusione giuridica."
       />
     </div>

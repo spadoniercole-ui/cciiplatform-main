@@ -109,6 +109,7 @@ export default async function FotografiaComplessivaPage({
 
       <NotaSpiegazione
         titolo="Validità della fotografia"
+        suCarta
         testo="La fotografia incrocia ciò che le due verifiche hanno accertato e dichiarato. Le divergenze fra le letture sono riportate con la loro spiegazione: non si compensano e non producono un giudizio nuovo. Nessuna conclusione giuridica: la scelta su come procedere resta al valutatore dell’ente."
       />
     </div>
