@@ -872,7 +872,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 
 | #   | Versione | Punto                                               | Ore | Schema | Focus               | Stato | Commit |
 | --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | ------ |
-| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬛    | —      |
+| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬛    | `cb54787` |
 | 2   | 0.258.1  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —      |
 | 3   | 0.258.2  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —      |
 | 4   | 0.258.3  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —      |
@@ -907,6 +907,7 @@ visto davvero (e cosa no).
 | Data       | Punto                | Versione | Commit    | Anteprima         | Cosa è stato verificato                                               |
 | ---------- | -------------------- | -------- | --------- | ----------------- | --------------------------------------------------------------------- |
 | 2026-12-04 | 0.257.20 fuori piano | 0.257.20 | `8bc6fc5` | Ready (1 min 3 s) | motore DOCX e ZIP con 17 test; il DOCX non è mai stato aperto in Word |
+| 2026-12-04 | 1 — Relazione e corredo in DOCX | 0.258.0 | `cb54787` | in corso | quattro controlli verdi (261 file, 2.450 test passati); `daTesto` con 10 test; DOCX generato dal testo salvato, **non ancora aperto in Word** |
 
 ---
 
