@@ -1,6 +1,6 @@
 # Piano di sviluppo a punti numerati
 
-_Deciso il 4 dicembre 2026 · versione 1 · ramo di lavoro `sviluppo/sessione-1` · base `main` = 0.257.20_
+_Deciso il 4 dicembre 2026 · versione 1 · ramo di lavoro `sviluppo/sessione-1` · base `main` = 0.257.19_
 
 Questo file è la **specifica unica** del lavoro concordato. Ogni punto è una consegna: si apre
 una chat, si scrive «sviluppa il punto N» e non serve spiegare altro. Se un punto non è chiaro
@@ -80,7 +80,7 @@ successivo non bloccato. Non aggira il blocco con un dato finto.
 
 | Sessione | Punti | Versioni            | Ore stimate | Cosa cambia per chi usa l'app                                                                                                                                                                                                                                    |
 | -------- | ----- | ------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | 1–9   | `0.258.0`–`0.258.8` | 47          | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
+| 1        | 1–9   | `0.258.0`–`0.258.9` | 47          | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
 | 2        | 10–15 | `0.259.0`–`0.259.5` | 50          | **M1** fascicolo generico con OCR e conferma riga per riga; **M2** meritevolezza, minimo vitale, redditi e sostenibilità                                                                                                                                         |
 | 3        | 16–21 | `0.260.0`–`0.260.5` | 52          | **M3** corpus delle omologate e misura (esiti, accuratezza, falso negativo); **M4** atti e procedure (concordato minore, liquidazione controllata, esdebitazione, ricorso, riparto, modelli CNDCEC)                                                              |
 
@@ -147,7 +147,7 @@ solo dopo averla vista.
 
 ### Punto 2 — Il modello del documento è dello spazio, non del codice
 
-`0.258.1` · **6 h** · schema: **sì** · dipende da: **A** · focus: L3, P7
+`0.258.2` · **6 h** · schema: **sì** · dipende da: **A** · focus: L3, P7
 
 **Obiettivo.** Ogni tribunale e ogni studio ha il suo modello di asseverazione. Oggi il
 modello sta nel codice: questo punto lo rende modificabile dallo spazio, senza riscrivere
@@ -186,7 +186,7 @@ più, scaricare il DOCX e vederla; cancellarlo e vedere che torna il modello di 
 
 ### Punto 3 — La checklist documentale del redigente (29 documenti, 7 sezioni)
 
-`0.258.2` · **5 h** · schema: **sì** · dipende da: **A** · focus: L2, P9
+`0.258.3` · **5 h** · schema: **sì** · dipende da: **A** · focus: L2, P9
 
 **Obiettivo.** Sul percorso redigente manca la lista dei documenti da farsi dare dal debitore.
 Sul percorso ente esistono già le richieste (`posizionePratica/richieste.ts`): qui si fa la
@@ -224,7 +224,7 @@ scende e sale di conseguenza.
 
 ### Punto 4 — I redditi del nucleo familiare entrano nel fascicolo
 
-`0.258.3` · **6 h** · schema: **sì** · dipende da: **A** · focus: P3, P7
+`0.258.4` · **6 h** · schema: **sì** · dipende da: **A** · focus: P3, P7
 
 **Obiettivo.** Il quadro reddituale non esiste: `nucleo familiare` e `redditi per membro` non
 compaiono nel codice. Senza questo dato i punti 13 e 15 (minimo vitale, sostenibilità) non
@@ -258,7 +258,7 @@ dato mancante; la relazione mostra il buco come `[mancante]` e il totale come in
 
 ### Punto 5 — La quadratura del riparto
 
-`0.258.4` · **5 h** · schema: **no** · dipende da: punto 4 solo per il lato reddituale se lo si
+`0.258.5` · **5 h** · schema: **no** · dipende da: punto 4 solo per il lato reddituale se lo si
 include nel documento; il calcolo è indipendente · focus: D4
 
 **Obiettivo.** La quadratura che abbiamo confronta la stessa cifra fra fonti diverse
@@ -298,7 +298,7 @@ quale e di quanto.
 
 ### Punto 6 — Il verbale dell'incontro
 
-`0.258.5` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
+`0.258.6` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
 
 **Obiettivo.** Degli atti che compongono la procedura manca il verbale dell'incontro con i
 creditori: oggi ci sono asseverazione, convocazione e memoria.
@@ -330,7 +330,7 @@ fanno gli altri corredo).
 
 ### Punto 7 — OMI e ipoteche nel quadro patrimoniale
 
-`0.258.6` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
+`0.258.7` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
 
 **Obiettivo.** Il patrimoniale oggi viene solo dal bilancio: attivo e passivo. Per dire quanto
 vale un immobile servono le quotazioni OMI; per dire quanto è già impegnato servono le
@@ -370,7 +370,7 @@ la fonte e il semestre di ogni valore.
 
 ### Punto 8 — L'esito della procedura diventa un dato
 
-`0.258.7` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
+`0.258.8` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
 
 **Obiettivo.** Leggiamo i decreti (`giudice/lettura`) ma non registriamo l'esito: non esiste
 un campo `esito_procedura` né un aggregato. Senza questo, «quante omologhe» non è una domanda
@@ -403,7 +403,7 @@ vero, modificarlo, vedere la storia; la query di aggregazione conta 1.
 
 ### Punto 9 — La misura che oggi non abbiamo
 
-`0.258.8` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
+`0.258.9` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
 esistente · focus: debolezze condivise (accuratezza, esiti, falso negativo)
 
 **Obiettivo.** Non abbiamo nessuna metrica: i test misurano il codice, non l'estrazione. Questo
@@ -872,15 +872,15 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 
 | #   | Versione | Punto                                               | Ore | Schema | Focus               | Stato | Commit    |
 | --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | --------- |
-| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | ⬛    | `cb54787` |
-| 2   | 0.258.1  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
-| 3   | 0.258.2  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
-| 4   | 0.258.3  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
-| 5   | 0.258.4  | Quadratura del riparto                              | 5   | no     | D4                  | ⬜    | —         |
-| 6   | 0.258.5  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
-| 7   | 0.258.6  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
-| 8   | 0.258.7  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
-| 9   | 0.258.8  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | 🟨    | `43e3725` |
+| 2   | 0.258.2  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
+| 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
+| 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
+| 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | ⬜    | —         |
+| 6   | 0.258.6  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 7   | 0.258.7  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
+| 8   | 0.258.8  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 9   | 0.258.9  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
 | 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
 | 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
 | 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
@@ -894,7 +894,14 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 20  | 0.260.4  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —         |
 | 21  | 0.260.5  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —         |
 
-**Totale**: 21 punti, 149 ore, 21 versioni. Le quattro macro: M1 = 10–12, M2 = 13–15,
+**Punto 1**: codice, controlli e anteprima sono fatti, ma l'accettazione chiede che un Word apra il
+file: resta 🟨 finché il committente non l'ha visto (§9).
+
+Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
+guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2` e la sessione 1 arriva a `0.258.9`.
+
+**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, che è una correzione fuori piano e
+non un punto). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
 
 ---
@@ -908,6 +915,11 @@ visto davvero (e cosa no).
 | ---------- | ------------------------------- | -------- | --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-04 | 0.257.20 fuori piano            | 0.257.20 | `8bc6fc5` | Ready (1 min 3 s)  | motore DOCX e ZIP con 17 test; il DOCX non è mai stato aperto in Word                                                                         |
 | 2026-12-04 | 1 — Relazione e corredo in DOCX | 0.258.0  | `cb54787` | Ready (1 min 34 s) | quattro controlli verdi (261 file, 2.450 test passati); `daTesto` con 10 test; DOCX generato dal testo salvato, **non ancora aperto in Word** |
+| 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `—`       | —                  | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia |
+
+Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
+punto a piano (stato e registro). Nel §8 la colonna Commit indica il commit di chiusura; nel registro
+quello della consegna verificata.
 
 ---
 

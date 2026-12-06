@@ -10,7 +10,7 @@ situazioni):
 
 - **Cloud** — la piattaforma SaaS servita da Vercel. Numerazione `0.x`
   (allineata a `version` in `package.json` e a `APP_VERSION`). Ultima
-  release cloud: **0.257.20**. (I numeri 0.102–0.104 non sono stati riusati
+  release cloud: **0.257.19**. (I numeri 0.102–0.104 non sono stati riusati
   per il cloud: erano già comparsi su build portable consegnate, così
   nessun numero è mai condiviso tra le due linee.)
 - **Portable** — l'edizione stand-alone da chiavetta USB. Contatore
@@ -25,6 +25,21 @@ sale per cambi strutturali importanti, il secondo per funzionalità nuove,
 il terzo per correzioni.
 
 ---
+
+## 0.258.1 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+SCARICARE UN DOCUMENTO È UNA LETTURA.
+
+- **La guardia di `scaricaCorredoDocx` chiedeva `SCRITTURA`.** Chi poteva leggere la pagina del
+  documento — e quindi il testo che il pulsante «Scarica DOCX» consegna — si vedeva rifiutare il
+  download di quello stesso testo: due permessi per un gesto solo, e vinceva il più stretto. Ora
+  la guardia è `richiediAccessoScenario(nomeSchema, scenarioId)`, la stessa di
+  `ottieniDocumentiCorredo`, che quel testo lo dà alla pagina: il livello implicito è `LETTURA`.
+- **Scrivere resta un'altra cosa.** `generaDocumentoCorredoAction` e `salvaDocumentoCorredoAction`
+  continuano a chiedere `SCRITTURA` sul modulo Proposta. `scaricaRelazioneDocx` era già in sola
+  lettura e non cambia.
+
+Verificato: type-check, lint, test, build.
 
 ## 0.258.0 — 2026-12-04 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
@@ -43,7 +58,7 @@ il terzo per correzioni.
   azienda e data e, in fondo, le variabili rimaste senza valore come `[chiave]`: un buco resta
   visibile anche nel documento.
 
-## 0.257.20 — 2026-12-04
+## 0.257.20 — 2026-12-04 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 - **Documenti: il modello e il DOCX.** Il documento non è più solo un testo da
   stampare: `src/lib/documenti/modello.ts` lo definisce come sequenza di blocchi

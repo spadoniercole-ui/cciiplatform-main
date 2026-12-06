@@ -161,10 +161,8 @@ export async function scaricaCorredoDocx(
   tipo: string
 ): Promise<RisultatoDocumentoDocx> {
   try {
-    await richiediAccessoScenario(nomeSchema, scenarioId, {
-      modulo: ['report'],
-      livello: 'SCRITTURA',
-    });
+    // Il DOCX contiene il testo che la pagina mostra: chi lo legge lo può scaricare.
+    await richiediAccessoScenario(nomeSchema, scenarioId);
     if (!validaSchema(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
     if (!tipoValido(tipo)) return { success: false, error: 'Tipo di documento non valido.' };
 
