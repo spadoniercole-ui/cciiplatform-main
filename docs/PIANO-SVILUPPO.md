@@ -915,7 +915,7 @@ visto davvero (e cosa no).
 | ---------- | ------------------------------- | -------- | --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | 2026-12-04 | 0.257.20 fuori piano            | 0.257.20 | `8bc6fc5` | Ready (1 min 3 s)  | motore DOCX e ZIP con 17 test; il DOCX non è mai stato aperto in Word                                                                         |
 | 2026-12-04 | 1 — Relazione e corredo in DOCX | 0.258.0  | `cb54787` | Ready (1 min 34 s) | quattro controlli verdi (261 file, 2.450 test passati); `daTesto` con 10 test; DOCX generato dal testo salvato, **non ancora aperto in Word** |
-| 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `—`       | —                  | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia |
+| 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `b7e87c6` | non eseguita       | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia. Quattro controlli verdi (261 file di test); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
 punto a piano (stato e registro). Nel §8 la colonna Commit indica il commit di chiusura; nel registro
