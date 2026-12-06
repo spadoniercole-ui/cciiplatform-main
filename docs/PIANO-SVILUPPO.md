@@ -876,7 +876,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 2   | 0.258.2  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
-| 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | ⬜    | —         |
+| 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
 | 6   | 0.258.6  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
 | 7   | 0.258.7  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
 | 8   | 0.258.8  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
@@ -896,6 +896,10 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 
 **Punto 1**: codice, controlli e anteprima sono fatti, ma l'accettazione chiede che un Word apra il
 file: resta 🟨 finché il committente non l'ha visto (§9).
+
+**Punto 5**: motore, riquadro e tabella DOCX sono fatti e i quattro controlli sono verdi; resta 🟨
+perché l'accettazione chiede, in anteprima, uno scenario con una classe che sfora — e senza il
+Postgres dedicato (**A**) la consegna toccherebbe il database delle demo.
 
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
 guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2` e la sessione 1 arriva a `0.258.9`.

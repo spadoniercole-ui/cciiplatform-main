@@ -26,6 +26,8 @@ import {
 import { daTesto } from '@/lib/documenti/daTesto';
 import { risolviModello, type BloccoDocumento } from '@/lib/documenti/modello';
 import { generaDocx } from '@/lib/documenti/docx';
+import { ottieniQuadraturaRipartoAction } from '@/app/actions/quadraturaRiparto';
+import { tabellaQuadraturaRiparto } from '@/lib/proposta/quadraturaRiparto';
 
 export interface RisultatoDocumentoDocx {
   success: boolean;
@@ -139,7 +141,16 @@ export async function scaricaRelazioneDocx(
     const azienda =
       aziendaRis.success && aziendaRis.azienda ? aziendaRis.azienda.ragioneSociale : '';
 
-    const modello = componiModello(testo, 'Relazione finale', azienda);
+    // La tabella delle sei verifiche entra nel DOCX, non nel testo salvato: la
+    // relazione resta quella che si è letta, e il controllo viaggia con il file.
+    const quadraturaRis = await ottieniQuadraturaRipartoAction(nomeSchema, scenarioId).catch(
+      () => null
+    );
+    const testoDocumento =
+      quadraturaRis?.success && quadraturaRis.quadratura
+        ? `${testo}\n\n${tabellaQuadraturaRiparto(quadraturaRis.quadratura)}`
+        : testo;
+    const modello = componiModello(testoDocumento, 'Relazione finale', azienda);
     return {
       success: true,
       nomeFile: nomeFileSicuro(`${azienda || 'azienda'}-relazione-${oggi()}`) + '.docx',

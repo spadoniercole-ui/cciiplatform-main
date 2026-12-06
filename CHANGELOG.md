@@ -26,6 +26,28 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.5 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+IL RIPARTO SI CONTROLLA PRIMA DI FIRMARLO.
+
+- **Sei verifiche, tre esiti.** `src/lib/proposta/quadraturaRiparto.ts` (+ test) confronta la
+  somma delle offerte con la cassa disponibile, la capienza di ogni classe con il realizzo che le
+  è attribuito, le spese di procedura con il realizzo lordo, la percentuale delle classi inferiori
+  con quella delle superiori, il totale del riparto con la base distribuibile e, in fondo, la
+  tolleranza dichiarata. Ogni verifica è `SUPERATA`, `NON_SUPERATA` o `NON_VERIFICABILE`: un dato
+  che manca non è una verifica superata.
+- **La cassa non è un campo nuovo.** È il realizzo netto che gli scenari già calcolano per classe
+  (`ScenariPerClasse.liquidazione`): il lordo meno le spese. Se il realizzo non è calcolabile, la
+  verifica lo dichiara invece di usare zero.
+- **La base distribuibile, non il totale dei debiti.** Con un soddisfacimento parziale le offerte
+  non possono coincidere con i debiti ammessi: la base è il minore fra la cassa e il totale
+  ammesso, e il riparto deve pareggiare quello.
+- **Il riquadro** compare nella pagina del confronto scenari e in testa alla relazione, con la
+  riga che non torna e di quanto, e la legenda dei colori. Nel DOCX della relazione la tabella
+  delle sei verifiche viaggia in fondo al documento.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.1 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 SCARICARE UN DOCUMENTO È UNA LETTURA.

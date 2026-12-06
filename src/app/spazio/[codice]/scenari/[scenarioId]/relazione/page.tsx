@@ -4,6 +4,8 @@ import { ottieniScenarioPerId } from '@/app/actions/scenari';
 import { ottieniFunzioniPlusSpazio } from '@/app/actions/funzioniPlus';
 import { RelazioneAiScenario } from '@/components/spazio/RelazioneAiScenario';
 import { FunzionePlusNonAbilitata } from '@/components/spazio/FunzionePlusNonAbilitata';
+import { QuadraturaRiparto } from '@/components/spazio/QuadraturaRiparto';
+import { ottieniQuadraturaRipartoAction } from '@/app/actions/quadraturaRiparto';
 import { leggiStoricoSituazione } from '@/lib/scenari/storicoSituazione';
 
 // La generazione della Relazione legge un confronto liquidatorio già
@@ -37,25 +39,31 @@ export default async function RelazioneScenarioPage({
     return <FunzionePlusNonAbilitata nomeFunzione="Relazione AI" />;
   }
 
-  const storicoSituazione = await leggiStoricoSituazione(
-    contesto.nomeSchema,
-    Number(scenarioId),
-    50
-  ).catch(() => []);
+  const [storicoSituazione, quadraturaRis] = await Promise.all([
+    leggiStoricoSituazione(contesto.nomeSchema, Number(scenarioId), 50).catch(() => []),
+    // Le sei verifiche del riparto accompagnano la relazione: è il controllo che
+    // si rifà a mano prima di firmarla, e deve stare accanto al testo.
+    ottieniQuadraturaRipartoAction(contesto.nomeSchema, Number(scenarioId)).catch(() => null),
+  ]);
 
   return (
-    <RelazioneAiScenario
-      nomeSchema={contesto.nomeSchema}
-      situazione={risultato.scenario!.tipoIstruttoria ?? 'PROPOSTA'}
-      storicoSituazione={storicoSituazione}
-      scenarioId={Number(scenarioId)}
-      aziendaId={risultato.scenario!.aziendaId}
-      tipoProposta={risultato.scenario!.tipoProposta}
-      eAdminSpazio={contesto.modalita === 'ADMIN_SPAZIO' || contesto.modalita === 'SALVAGENTE'}
-      identitaUtente={
-        contesto.email || (contesto.modalita === 'SALVAGENTE' ? 'Superadmin (salvagente)' : null)
-      }
-      bloccatoIl={risultato.scenario!.bloccatoIl}
-    />
+    <div className="space-y-4">
+      <QuadraturaRiparto
+        quadratura={quadraturaRis?.success ? (quadraturaRis.quadratura ?? null) : null}
+      />
+      <RelazioneAiScenario
+        nomeSchema={contesto.nomeSchema}
+        situazione={risultato.scenario!.tipoIstruttoria ?? 'PROPOSTA'}
+        storicoSituazione={storicoSituazione}
+        scenarioId={Number(scenarioId)}
+        aziendaId={risultato.scenario!.aziendaId}
+        tipoProposta={risultato.scenario!.tipoProposta}
+        eAdminSpazio={contesto.modalita === 'ADMIN_SPAZIO' || contesto.modalita === 'SALVAGENTE'}
+        identitaUtente={
+          contesto.email || (contesto.modalita === 'SALVAGENTE' ? 'Superadmin (salvagente)' : null)
+        }
+        bloccatoIl={risultato.scenario!.bloccatoIl}
+      />
+    </div>
   );
 }
