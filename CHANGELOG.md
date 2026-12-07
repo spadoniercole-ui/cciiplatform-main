@@ -26,6 +26,179 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.9 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+IL VERBALE DELL'INCONTRO.
+
+- **Nuovo documento di corredo: `VERBALE`.** L'incontro con i creditori non aveva un atto che
+  lo registrasse (c'erano asseverazione, convocazione e memoria). È un documento **eventuale**
+  (`sempre: false`), con titolo e sottotitolo che dicono cosa contiene: presenti, posizioni
+  espresse, accordi raggiunti, punti aperti. Nessuno schema nuovo: `documenti_corredo.tipo` è
+  già `TEXT`, quindi la card, il salvataggio manuale, la stampa/PDF e il DOCX funzionano come per
+  gli altri documenti di corredo.
+- **La voce del prompt** chiede i punti dell'incontro: data e luogo, presenti con la loro
+  qualità, creditori rappresentati, punti trattati, posizioni espresse, accordi raggiunti, punti
+  aperti, rinvio. Con una regola esplicita: ciò che non è stato detto non si inventa — si scrive
+  «non risulta», e dove manca un dato puntuale resta un segnaposto fra parentesi quadre. Il
+  verbale registra, non argomenta sulla convenienza della proposta.
+- **I prompt escono dall'azione server.** Stavano dentro `src/app/actions/documentiCorredo.ts`,
+  che è un file `'use server'` e può esportare solo funzioni async: il testo del prompt, che è
+  comportamento, non si poteva leggere da un test. Ora stanno in
+  `src/lib/documentiCorredo/prompt.ts` e l'azione li importa; il testo dei tre documenti
+  esistenti è rimasto identico.
+- **Test nuovi:** i metadati (verbale eventuale, ordine della procedura, un tipo per volta) e i
+  prompt (una voce propria per ogni tipo, gli otto punti del verbale, il divieto di riempire i
+  vuoti).
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.8 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+ANCHE LA BASE DISTRIBUIBILE STA SULLO STESSO PERIMETRO.
+
+- **La base distribuibile confrontava il totale di tutti con la cassa del solo ente.** «Totale del
+  riparto e base distribuibile» sommava le offerte di ogni creditore della proposta e le metteva
+  accanto a `min(cassa, debiti ammessi)`, dove la cassa è il realizzo netto del solo credito
+  dell'ente: lo stesso perimetro misto corretto nella capienza alla `0.258.7`, un livello più su.
+  Un creditore terzo che offre molto faceva «non quadrare» un riparto che l'ente paga dentro le
+  proprie possibilità. Ora il totale del riparto e i debiti ammessi della base si contano sulle
+  righe segnate come credito dell'ente (`rilevante_per_ente`).
+- **Senza righe dell'ente la base non si calcola.** Se nessuna riga è segnata, la verifica è «non
+  verificabile» e dice perché: confrontare le offerte dei terzi con il realizzo del credito
+  dell'ente sarebbe di nuovo mettere insieme due popolazioni. Non è zero, ed è la stessa regola
+  della capienza.
+- **Una classe senza offerte dell'ente rende lo scarto strutturale.** Se una classe ha un realizzo
+  attribuito dagli scenari e nessuna offerta dell'ente, quel realizzo entra nella cassa senza
+  nulla da confrontargli: la differenza non è un errore del riparto. La base diventa «non
+  verificabile» e nomina la classe, come fa già la capienza.
+- **Il perimetro allargato resta solo dove si confrontano percentuali.** L'ordine dei ranghi
+  continua a leggere tutte le righe: lì non si sommano importi ma si confrontano aliquote, e un
+  terzo con la stessa percentuale non sposta nulla.
+- **Dati esposti:** `totaleOffertoEnte` e `totaleDovutoEnte` accanto a `totaleOfferto` e
+  `totaleDovuto`, così il riquadro può dire di quale perimetro parla ogni cifra.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.7 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+LA CAPIENZA SI MISURA SULLO STESSO PERIMETRO.
+
+- **Il realizzo degli scenari è del solo ente, le offerte erano di tutti.** «Capienza per classe»
+  sommava l'offerta di ogni creditore della proposta e la confrontava con il realizzo che
+  `ScenariPerClasse` attribuisce alla classe, che nasce dalla certificazione dei debiti dell'ente:
+  due popolazioni diverse, e una classe poteva risultare «non capiente» solo perché vi comparivano
+  creditori che nello scenario non hanno risorse. Ora le offerte si contano sulle sole righe
+  segnate come credito dell'ente (`rilevante_per_ente`, lo stesso predicato che circoscrive la
+  proposta all'ente destinatario).
+- **Se nessuna riga è segnata**, la verifica è «non verificabile» e lo dice: senza quel perimetro
+  non c'è nulla da confrontare, e uno zero non sarebbe una risposta.
+- **Una classe rimasta senza offerte dell'ente non passa per somma zero.** Con il filtro, una
+  classe può restare con il realizzo degli scenari e senza alcuna offerta dell'ente: zero è ciò
+  che l'ente offre, non ciò che può incassare, e dichiararla capiente sarebbe una verifica mai
+  fatta. La riga diventa «non verificabile» e nomina quelle classi; uno sforamento vero, se c'è,
+  resta comunque «non superata».
+- **Il resto resta com'era:** l'ordine dei ranghi parlava della proposta intera e non si confronta
+  con le risorse degli scenari; il totale del riparto è stato portato sullo stesso perimetro
+  nella `0.258.8`.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.6 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+QUATTRO RIGHE, E OGNI RIGA UNA COSA SUA.
+
+- **Due verifiche della quadratura del riparto erano di troppo.** «Somma delle offerte e cassa
+  disponibile» e «Totale del riparto e base distribuibile» confrontavano lo stesso numero con lo
+  stesso numero finché il soddisfacimento è parziale: la base è il minore fra cassa e debiti
+  ammessi, quindi con la cassa sotto il dovuto le due righe coincidevano. Resta la base
+  distribuibile, che dice anche di più: quando la cassa copre tutto, l'atteso è il dovuto e la
+  riga lo dichiara a parole.
+- **«Spese di procedura coperte» era quasi tautologica.** Le spese non sono un dato che arriva da
+  fuori: sono il lordo meno il netto delle quote, e il netto lo calcolano gli scenari dai parametri
+  dell'ente. La riga rifaceva quel conto e poteva fallire solo su un dato interno incoerente. Il
+  loro effetto resta nel documento: la cassa è già al netto delle spese, ed è quella che la base
+  distribuibile confronta.
+- **Quattro righe, quattro cose diverse:** capienza per classe, rispetto del rango, totale del
+  riparto contro la base distribuibile e, in fondo, la tolleranza dichiarata come sintesi. Test
+  aggiornati e tabella del DOCX dietro: il suo testo nasce dalle verifiche, quindi cambia in un
+  posto solo.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.5 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+IL RIPARTO SI CONTROLLA PRIMA DI FIRMARLO.
+
+- **Sei verifiche, tre esiti.** `src/lib/proposta/quadraturaRiparto.ts` (+ test) confronta la
+  somma delle offerte con la cassa disponibile, la capienza di ogni classe con il realizzo che le
+  è attribuito, le spese di procedura con il realizzo lordo, la percentuale delle classi inferiori
+  con quella delle superiori, il totale del riparto con la base distribuibile e, in fondo, la
+  tolleranza dichiarata. Ogni verifica è `SUPERATA`, `NON_SUPERATA` o `NON_VERIFICABILE`: un dato
+  che manca non è una verifica superata.
+- **La cassa non è un campo nuovo.** È il realizzo netto che gli scenari già calcolano per classe
+  (`ScenariPerClasse.liquidazione`): il lordo meno le spese. Se il realizzo non è calcolabile, la
+  verifica lo dichiara invece di usare zero.
+- **La base distribuibile, non il totale dei debiti.** Con un soddisfacimento parziale le offerte
+  non possono coincidere con i debiti ammessi: la base è il minore fra la cassa e il totale
+  ammesso, e il riparto deve pareggiare quello.
+- **Il riquadro** compare nella pagina del confronto scenari e in testa alla relazione, con la
+  riga che non torna e di quanto, e la legenda dei colori. Nel DOCX della relazione la tabella
+  delle sei verifiche viaggia in fondo al documento.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.1 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+SCARICARE UN DOCUMENTO È UNA LETTURA.
+
+- **La guardia di `scaricaCorredoDocx` chiedeva `SCRITTURA`.** Chi poteva leggere la pagina del
+  documento — e quindi il testo che il pulsante «Scarica DOCX» consegna — si vedeva rifiutare il
+  download di quello stesso testo: due permessi per un gesto solo, e vinceva il più stretto. Ora
+  la guardia è `richiediAccessoScenario(nomeSchema, scenarioId)`, la stessa di
+  `ottieniDocumentiCorredo`, che quel testo lo dà alla pagina: il livello implicito è `LETTURA`.
+- **Scrivere resta un'altra cosa.** `generaDocumentoCorredoAction` e `salvaDocumentoCorredoAction`
+  continuano a chiedere `SCRITTURA` sul modulo Proposta. `scaricaRelazioneDocx` era già in sola
+  lettura e non cambia.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.0 — 2026-12-04 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+- **La relazione e i documenti di corredo escono in DOCX.** Il motore della 0.257.20 era nel
+  repository ma scollegato: nessun pulsante produceva un Word. `src/lib/documenti/daTesto.ts`
+  porta un testo con titoli `#`/`##`, paragrafi, elenchi `-` e tabelle `|` a `ModelloDocumento`.
+  Le righe vuote consecutive restano un blocco solo; una riga che non è tabella resta un
+  paragrafo, e una tabella con una riga di celle diverse si chiude lì senza perdere la riga. Il
+  primo `#` diventa il titolo del documento, non un blocco: non compare due volte.
+- `src/app/actions/documentiDocx.ts`: `scaricaRelazioneDocx` e `scaricaCorredoDocx` leggono il
+  testo **già salvato** (`relazione_generazioni`, `documenti_corredo`) e restituiscono
+  `{ success, nomeFile, base64 }`. Nessuna chiamata all'AI: un download non costa e non cambia il
+  testo letto. La guardia è `richiediAccessoScenario` sul modulo Relazione o Proposta; i corredo
+  restano solo del percorso Redigente.
+- Pulsante «Scarica DOCX» nella relazione e in ogni documento di corredo. Il file porta in testa
+  azienda e data e, in fondo, le variabili rimaste senza valore come `[chiave]`: un buco resta
+  visibile anche nel documento.
+
+## 0.257.20 — 2026-12-04 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+- **Documenti: il modello e il DOCX.** Il documento non è più solo un testo da
+  stampare: `src/lib/documenti/modello.ts` lo definisce come sequenza di blocchi
+  tipizzati (titolo, sottotitolo, paragrafo, elenco, tabella, salto) con variabili
+  `{{chiave}}`. `risolviModello` sostituisce i valori e **restituisce le variabili
+  mancanti**, che restano visibili nel documento come `[chiave]`: un buco si vede, non
+  si riempie e non sparisce. Un valore vuoto o non finito è un buco. Una tabella con un
+  numero di celle diverso dalle intestazioni è un errore dichiarato, con l'indice della
+  riga.
+- `src/lib/documenti/zip.ts` scrive l'archivio ZIP con `node:zlib` (CRC32 e deflate
+  grezzo): nessuna dipendenza nuova. `src/lib/documenti/docx.ts` genera il DOCX —
+  documento, stili, A4 con margini di 2 cm, tabelle con intestazione ripetuta,
+  metadati — in modo **deterministico**: lo stesso modello dà gli stessi byte, così
+  l'impronta del file è verificabile.
+- Prove: 15 test nuovi (risoluzione, buchi dichiarati, tabelle, round-trip
+  dell'archivio, escape XML, determinismo, metadati). Non è ancora collegato
+  all'interfaccia: la consegna successiva porta il pulsante «Scarica DOCX» e i modelli
+  per spazio.
+
 ## 0.257.19 — 2026-12-04
 
 LA DOCUMENTAZIONE DICE LA VERSIONE VERA.

@@ -26,7 +26,9 @@ import { salvaSovrascrittureAction } from '@/app/actions/confrontoScenario';
 import type { ConfrontoProvvedimento, EsitoVoce } from '@/lib/giudice/confronto';
 import type { ScenariPerClasse } from '@/lib/debitiEnte/classificazioneCredito';
 import { LegendaColori } from '@/components/spazio/LegendaColori';
+import { QuadraturaRiparto } from '@/components/spazio/QuadraturaRiparto';
 import type { Tono } from '@/lib/colori/significato';
+import type { QuadraturaRiparto as QuadraturaDelRiparto } from '@/lib/proposta/quadraturaRiparto';
 
 const euro = (n: number | null) =>
   n === null
@@ -75,6 +77,8 @@ interface Props {
   } | null;
   base?: SimulazioneBaseDocumento | null;
   sovrascritture?: Sovrascrittura[];
+  /** Le verifiche del riparto: capienza per classe, rango, base distribuibile. */
+  quadratura?: QuadraturaDelRiparto | null;
 }
 
 export function ConfrontoScenario(props: Props) {
@@ -111,6 +115,7 @@ export function ConfrontoScenario(props: Props) {
           soglie={props.soglie ?? null}
           confronto={props.confrontoProvvedimento ?? null}
           lettura={props.letturaProvvedimento ?? null}
+          quadratura={props.quadratura ?? null}
         />
       ) : (
         <DocumentoSovrascritture
@@ -137,6 +142,7 @@ function DocumentoLiquidazione({
   soglie,
   confronto,
   lettura,
+  quadratura,
 }: {
   credito: number | null;
   parametri: ParametriScenari | undefined;
@@ -149,6 +155,7 @@ function DocumentoLiquidazione({
     tempiMesi: number | null;
     crediti: number;
   } | null;
+  quadratura: QuadraturaDelRiparto | null;
 }) {
   const [rango, setRango] = useState<RangoCredito>('CHIROGRAFARIO');
 
@@ -283,6 +290,8 @@ function DocumentoLiquidazione({
           )}
         </div>
       )}
+
+      <QuadraturaRiparto quadratura={quadratura} />
 
       <div className="grid gap-3 md:grid-cols-2">
         <IpotesiCard

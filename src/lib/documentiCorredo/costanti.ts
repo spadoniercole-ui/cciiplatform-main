@@ -5,7 +5,7 @@
 // separato (non 'use server') perché un file 'use server' può esportare
 // solo funzioni async.
 
-export type TipoDocumentoCorredo = 'ASSEVERAZIONE' | 'CONVOCAZIONE' | 'MEMORIA';
+export type TipoDocumentoCorredo = 'ASSEVERAZIONE' | 'CONVOCAZIONE' | 'VERBALE' | 'MEMORIA';
 
 export interface MetaDocumentoCorredo {
   tipo: TipoDocumentoCorredo;
@@ -29,6 +29,13 @@ export const DOCUMENTI_CORREDO: MetaDocumentoCorredo[] = [
     titolo: 'Lettera di convocazione dei creditori',
     sottotitolo:
       'Invito ai creditori ad avviare le trattative nell’ambito della composizione negoziata — eventuale.',
+    sempre: false,
+  },
+  {
+    tipo: 'VERBALE',
+    titolo: 'Verbale dell’incontro con i creditori',
+    sottotitolo:
+      'Resoconto di ciò che è stato detto e deciso nell’incontro: presenti, posizioni espresse, accordi raggiunti e punti aperti — eventuale.',
     sempre: false,
   },
   {

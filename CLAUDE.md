@@ -20,6 +20,27 @@ estrazione visure, screening aziende, debiti verso l'ente, simulazioni, backup/r
 - **Utenti di spazio**: Admin di spazio (`src/lib/ruoliAdminSpazio.ts`) e utenti con permessi
   per modulo `NESSUNO | LETTURA | SCRITTURA` (`src/lib/moduliPermesso.ts`).
 
+## Piano di sviluppo a punti (`docs/PIANO-SVILUPPO.md`)
+
+Il lavoro concordato è diviso in **21 punti numerati**, uno per consegna (una versione, un
+commit, un'anteprima). Quando il messaggio è soltanto «sviluppa il punto N» (o «N»), la
+specifica è `docs/PIANO-SVILUPPO.md`: leggila per intero, esegui **quel** punto e basta, senza
+chiedere di nuovo cosa va fatto né anticipare i punti successivi. Il file contiene, per ogni
+punto, cosa esiste, cosa si fa, i confini, l'accettazione e i prerequisiti; all'inizio le
+regole comuni (ramo, quattro controlli, versione, database); in fondo la tabella di stato.
+
+Regole del piano che non si ripetono ogni volta:
+
+- Si lavora su `sviluppo/sessione-1`. **`main` è la produzione** e resta ferma: il merge lo
+  decide il committente, non è parte della consegna.
+- Ogni punto con «schema: sì» richiede il Postgres di anteprima dedicato (prerequisito A):
+  senza, lo schema si applicherebbe al database delle demo. Prima il dump, poi la prova su
+  copia. Mai `reset_database.sql`.
+- A fine punto si aggiornano tabella di stato e registro nello stesso file: se il file non è
+  aggiornato, il punto non è chiuso.
+- Un punto bloccato da un prerequisito si dichiara e si salta; non si aggira con un dato
+  inventato.
+
 ## Comandi
 
 ```bash

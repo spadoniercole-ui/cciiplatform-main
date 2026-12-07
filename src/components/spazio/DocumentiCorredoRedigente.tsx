@@ -6,13 +6,23 @@
 // PDF. Sono bozze da rivedere: il disclaimer in cima lo dice chiaro.
 
 import React, { useEffect, useState } from 'react';
-import { FileSignature, Sparkles, RefreshCw, Save, Printer, AlertTriangle } from 'lucide-react';
+import {
+  FileSignature,
+  Sparkles,
+  RefreshCw,
+  Save,
+  Printer,
+  AlertTriangle,
+  FileDown,
+} from 'lucide-react';
 import {
   ottieniDocumentiCorredo,
   generaDocumentoCorredoAction,
   salvaDocumentoCorredoAction,
   type DocumentoCorredo,
 } from '@/app/actions/documentiCorredo';
+import { scaricaCorredoDocx } from '@/app/actions/documentiDocx';
+import { scaricaBase64 } from '@/lib/documenti/scarica';
 import { DOCUMENTI_CORREDO, type TipoDocumentoCorredo } from '@/lib/documentiCorredo/costanti';
 import { stampaTesto } from '@/lib/stampaTesto';
 import { RevisioneTesto, stampaSeConsegnabile } from '@/components/spazio/RevisioneTesto';
@@ -68,6 +78,20 @@ export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }:
       }
     } else {
       setErrore(risultato.error || 'Impossibile generare il documento.');
+    }
+    setAzione(null);
+  };
+
+  // Il DOCX si crea dalla versione salvata, non dalla bozza in memoria: chi ha
+  // ritoccato il testo deve salvare prima di scaricare.
+  const handleScaricaDocx = async (tipo: TipoDocumentoCorredo) => {
+    setAzione(`docx-${tipo}`);
+    setErrore(null);
+    const risultato = await scaricaCorredoDocx(nomeSchema, scenarioId, tipo);
+    if (!risultato.success || !risultato.base64 || !risultato.nomeFile) {
+      setErrore(risultato.error || 'Impossibile creare il DOCX.');
+    } else {
+      scaricaBase64(risultato.base64, risultato.nomeFile);
     }
     setAzione(null);
   };
@@ -176,6 +200,17 @@ export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }:
                     title="Apre una finestra di stampa — da lì puoi salvare come PDF"
                   >
                     <Printer className="w-3 h-3" /> Stampa / PDF
+                  </button>
+                )}
+                {bozza && (
+                  <button
+                    type="button"
+                    onClick={() => handleScaricaDocx(meta.tipo)}
+                    disabled={azione === `docx-${meta.tipo}`}
+                    className="flex items-center gap-1 px-2 py-1.5 bg-white hover:bg-slate-100 disabled:bg-slate-100 border border-slate-200 text-slate-700 disabled:text-slate-400 font-bold text-[9px] uppercase rounded transition-colors"
+                    title="Scarica il DOCX della versione salvata — salva le modifiche prima di scaricare"
+                  >
+                    <FileDown className="w-3 h-3" /> DOCX
                   </button>
                 )}
                 <button

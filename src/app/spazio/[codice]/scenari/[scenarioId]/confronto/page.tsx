@@ -11,6 +11,8 @@ import { ottieniIstruttoriaGiudiceAction } from '@/app/actions/istruttoriaGiudic
 import { ottieniDebitiVera } from '@/app/actions/posizioneVera';
 import { denunceDuplicateVera, insiemeEsclusi } from '@/lib/debitiEnte/duplicatiVera';
 import { scenariPerClasse } from '@/lib/debitiEnte/classificazioneCredito';
+import { ottieniPropostaScenario } from '@/app/actions/propostaScenario';
+import { quadraturaRiparto } from '@/lib/proposta/quadraturaRiparto';
 import { ConfrontoScenario } from '@/components/spazio/ConfrontoScenario';
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +64,7 @@ export default async function ConfrontoScenarioPage({
   }
 
   if (scenario.baseVerifica === 'AMMINISTRATIVA') {
-    const [debito, parametri, soglie, istruttoria, vera] = await Promise.all([
+    const [debito, parametri, soglie, istruttoria, vera, proposta] = await Promise.all([
       leggiDebitoEnteMemorizzato(contesto.nomeSchema, scenario.aziendaId).catch(() => null),
       ottieniParametriScenariAction(contesto.nomeSchema).catch(() => null),
       valutaSoglieAziendaAction(contesto.nomeSchema, scenario.aziendaId, contesto.tipoSpazio).catch(
@@ -75,6 +77,8 @@ export default async function ConfrontoScenarioPage({
       // Le righe della certificazione: da qui si ricava il credito per classe
       // e rango. Senza righe (o senza parametri) il riquadro non compare.
       ottieniDebitiVera(contesto.nomeSchema, scenario.aziendaId).catch(() => null),
+      // Le righe della proposta: le offerte e i debiti ammessi del riparto.
+      ottieniPropostaScenario(contesto.nomeSchema, scenario.id).catch(() => null),
     ]);
 
     // La stessa cifra una volta sola: le righe riconosciute come doppia
@@ -98,6 +102,13 @@ export default async function ConfrontoScenarioPage({
           )
         : null;
 
+    // La quadratura vive accanto al confronto, non in un'altra pagina: la cassa
+    // è il realizzo netto degli scenari, le offerte sono quelle della proposta.
+    const quadratura = quadraturaRiparto({
+      righe: proposta?.success ? proposta.righe : [],
+      classi,
+    });
+
     return (
       <div className="space-y-4">
         <ConfrontoScenario
@@ -110,6 +121,7 @@ export default async function ConfrontoScenarioPage({
           memorizzatoIl={debito?.memorizzatoIl ?? null}
           parametri={parametri?.success ? parametri.parametri : undefined}
           classi={classi}
+          quadratura={quadratura}
           confrontoProvvedimento={istruttoria?.success ? (istruttoria.confronto ?? null) : null}
           letturaProvvedimento={
             istruttoria?.success && istruttoria.lettura
