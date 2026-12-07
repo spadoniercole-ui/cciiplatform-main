@@ -26,6 +26,33 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.8 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+ANCHE LA BASE DISTRIBUIBILE STA SULLO STESSO PERIMETRO.
+
+- **La base distribuibile confrontava il totale di tutti con la cassa del solo ente.** «Totale del
+  riparto e base distribuibile» sommava le offerte di ogni creditore della proposta e le metteva
+  accanto a `min(cassa, debiti ammessi)`, dove la cassa è il realizzo netto del solo credito
+  dell'ente: lo stesso perimetro misto corretto nella capienza alla `0.258.7`, un livello più su.
+  Un creditore terzo che offre molto faceva «non quadrare» un riparto che l'ente paga dentro le
+  proprie possibilità. Ora il totale del riparto e i debiti ammessi della base si contano sulle
+  righe segnate come credito dell'ente (`rilevante_per_ente`).
+- **Senza righe dell'ente la base non si calcola.** Se nessuna riga è segnata, la verifica è «non
+  verificabile» e dice perché: confrontare le offerte dei terzi con il realizzo del credito
+  dell'ente sarebbe di nuovo mettere insieme due popolazioni. Non è zero, ed è la stessa regola
+  della capienza.
+- **Una classe senza offerte dell'ente rende lo scarto strutturale.** Se una classe ha un realizzo
+  attribuito dagli scenari e nessuna offerta dell'ente, quel realizzo entra nella cassa senza
+  nulla da confrontargli: la differenza non è un errore del riparto. La base diventa «non
+  verificabile» e nomina la classe, come fa già la capienza.
+- **Il perimetro allargato resta solo dove si confrontano percentuali.** L'ordine dei ranghi
+  continua a leggere tutte le righe: lì non si sommano importi ma si confrontano aliquote, e un
+  terzo con la stessa percentuale non sposta nulla.
+- **Dati esposti:** `totaleOffertoEnte` e `totaleDovutoEnte` accanto a `totaleOfferto` e
+  `totaleDovuto`, così il riquadro può dire di quale perimetro parla ogni cifra.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.7 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 LA CAPIENZA SI MISURA SULLO STESSO PERIMETRO.
@@ -44,8 +71,9 @@ LA CAPIENZA SI MISURA SULLO STESSO PERIMETRO.
   che l'ente offre, non ciò che può incassare, e dichiararla capiente sarebbe una verifica mai
   fatta. La riga diventa «non verificabile» e nomina quelle classi; uno sforamento vero, se c'è,
   resta comunque «non superata».
-- **Il resto resta com'era:** l'ordine dei ranghi e il totale del riparto parlano della proposta
-  intera e non si confrontano con le risorse degli scenari.
+- **Il resto resta com'era:** l'ordine dei ranghi parlava della proposta intera e non si confronta
+  con le risorse degli scenari; il totale del riparto è stato portato sullo stesso perimetro
+  nella `0.258.8`.
 
 Verificato: type-check, lint, test, build.
 

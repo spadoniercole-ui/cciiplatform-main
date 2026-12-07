@@ -205,6 +205,52 @@ describe('quadratura del riparto', () => {
     expect(privilegiata.offertoEnte).toBe(9_000);
     expect(privilegiata.offerto).toBe(54_000);
     expect(q.totaleOfferto).toBe(63_000);
+    // Il credito del terzo non entra nemmeno nella base: le offerte dell'ente
+    // sono 18.000 e la cassa è 18.000, quindi il riparto quadra.
+    expect(q.totaleOffertoEnte).toBe(18_000);
+    expect(verifica(q, 'BASE_DISTRIBUIBILE').esito).toBe('SUPERATA');
+    expect(q.esito).toBe('SUPERATA');
+  });
+
+  it('un creditore terzo non sposta la base distribuibile', () => {
+    // Con il totale di tutte le righe (63.000) contro una cassa di 18.000 la
+    // base risultava sforata di 45.000: era il credito di un terzo, pagato con
+    // risorse che non sono il realizzo del credito dell'ente. Lo stesso
+    // perimetro della capienza vale qui, un livello più su.
+    const q = quadraturaRiparto({
+      righe: [
+        ...righe,
+        {
+          categoriaCreditore: 'Fornitore privilegiato',
+          importoDovuto: 50_000,
+          percentualeOfferta: 90,
+          rangoLegale: 'PRIVILEGIATO_GENERALE',
+        },
+      ],
+      classi,
+    });
+    const v = verifica(q, 'BASE_DISTRIBUIBILE');
+    expect(v.esito).toBe('SUPERATA');
+    expect(v.trovato).toBe('18.000 €');
+    expect(q.baseDistribuibile).toBe(18_000);
+    expect(q.totaleOffertoEnte).toBe(18_000);
+    expect(q.totaleDovutoEnte).toBe(30_000);
+    expect(q.totaleOfferto).toBe(63_000);
+  });
+
+  it('senza righe dell’ente la base non si calcola: non è zero, è non verificabile', () => {
+    const q = quadraturaRiparto({
+      righe: righe.map((r) => ({ ...r, rilevantePerEnte: false })),
+      classi,
+    });
+    const v = verifica(q, 'BASE_DISTRIBUIBILE');
+    expect(v.esito).toBe('NON_VERIFICABILE');
+    expect(v.esito).not.toBe('SUPERATA');
+    expect(v.dettaglio).toContain('realizzo del solo credito dell’ente');
+    expect(q.baseDistribuibile).toBeNull();
+    expect(q.totaleOffertoEnte).toBeNull();
+    expect(q.totaleOfferto).toBe(18_000);
+    expect(q.esito).toBe('NON_VERIFICABILE');
   });
 
   it('una classe rimasta senza offerte dell’ente non passa per somma zero', () => {
@@ -220,6 +266,13 @@ describe('quadratura del riparto', () => {
     expect(v.esito).not.toBe('SUPERATA');
     expect(v.dettaglio).toContain('Chirografario');
     expect(v.dettaglio).toContain('nessuna offerta dell’ente');
+    // La cassa comprende il realizzo di quella classe: senza un'offerta
+    // dell'ente da confrontargli, la differenza sarebbe strutturale, non un
+    // errore del riparto. Anche la base resta «non verificabile».
+    const b = verifica(q, 'BASE_DISTRIBUIBILE');
+    expect(b.esito).toBe('NON_VERIFICABILE');
+    expect(b.dettaglio).toContain('Chirografario');
+    expect(q.baseDistribuibile).toBeNull();
     expect(q.esito).toBe('NON_VERIFICABILE');
   });
 

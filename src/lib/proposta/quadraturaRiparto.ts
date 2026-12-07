@@ -15,8 +15,9 @@
 // LA BASE DISTRIBUIBILE, NON IL TOTALE DEI DEBITI. Con un soddisfacimento
 // parziale le offerte non possono coincidere con il totale dei debiti ammessi,
 // e chiederlo segnalerebbe come errore ogni accordo parziale. La base
-// distribuibile è il minore fra la cassa disponibile e i debiti ammessi: è
-// quello che si può davvero distribuire, e il riparto deve pareggiare quello.
+// distribuibile è il minore fra la cassa disponibile e i debiti ammessi
+// dell'ente: è quello che si può davvero distribuire, e il riparto deve
+// pareggiare quello.
 //
 // SEI VERIFICHE, TRE ESITI. `SUPERATA | NON_SUPERATA | NON_VERIFICABILE`: un
 // dato che manca non è una verifica superata, è una verifica che non si è
@@ -33,9 +34,21 @@
 // creditore terzo in una classe perché la classe risulti «non capiente» senza
 // che l'ente abbia offerto più di quanto può incassare. La capienza si calcola
 // quindi sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`,
-// lo stesso predicato che circoscrive la proposta all'ente destinatario). Il
-// perimetro allargato resta dove si parla della proposta intera e non delle
-// risorse dello scenario: l'ordine dei ranghi e il totale del riparto.
+// lo stesso predicato che circoscrive la proposta all'ente destinatario).
+//
+// LO STESSO PERIMETRO VALE PER LA BASE (0.258.8). La base distribuibile è un
+// confronto fra due cifre omogenee: quanto l'ente offre e quanto può
+// distribuire. Prendere il totale delle offerte di tutti i creditori e
+// metterlo accanto a una cassa che è il realizzo del solo credito dell'ente
+// avrebbe lo stesso difetto corretto nella capienza, un livello più su: un
+// creditore terzo che offre molto farebbe «non quadrare» un riparto che l'ente
+// paga dentro le proprie possibilità. Il totale del riparto si conta quindi
+// sulle righe dell'ente, e i debiti ammessi della base sono i loro. Se una
+// classe ha un realizzo ma nessuna offerta dell'ente, quel realizzo entra nella
+// cassa senza un'offerta da confrontargli: la base è «non verificabile» e nomina
+// la classe, la stessa regola della capienza — uno scarto strutturale non è un
+// numero che non torna. Il perimetro allargato resta dove si confrontano
+// percentuali e non importi: l'ordine dei ranghi.
 //
 // OGNI RIGA DEVE DIRE UNA COSA DIVERSA. La prima versione ne aveva sei, e due
 // erano di troppo:
@@ -100,8 +113,14 @@ export interface QuadraturaRiparto {
   tolleranzaEuro: number;
   dettaglio: string;
   cassaDisponibile: number | null;
+  /** Le offerte di tutte le righe: parla della proposta intera. */
   totaleOfferto: number | null;
+  /** I debiti ammessi di tutte le righe: parla della proposta intera. */
   totaleDovuto: number | null;
+  /** Le offerte delle sole righe dell'ente: è il perimetro della base. */
+  totaleOffertoEnte: number | null;
+  /** I debiti ammessi delle sole righe dell'ente: è l'altro lato della base. */
+  totaleDovutoEnte: number | null;
   baseDistribuibile: number | null;
   classi: ClasseRiparto[];
 }
@@ -364,19 +383,33 @@ function verificaRango(classi: ClasseRiparto[]): VerificaRiparto {
   };
 }
 
+/**
+ * Il totale del riparto contro la base distribuibile. Anche qui il perimetro è
+ * quello delle righe dell'ente (0.258.8): la cassa è il realizzo del solo
+ * credito dell'ente, e sommare le offerte dei creditori terzi a quella cassa
+ * avrebbe lo stesso difetto corretto nella capienza un livello più su. Se
+ * nessuna riga è dell'ente non c'è un totale da confrontare: la verifica è
+ * «non verificabile» e lo dice, invece di confrontare due popolazioni diverse e
+ * chiamare errore la differenza. Lo stesso vale quando nella cassa entra il
+ * realizzo di una classe dove l'ente non offre nulla: la verifica è «non
+ * verificabile» e nomina la classe.
+ */
 function verificaBase(
-  totaleOfferto: number | null,
-  totaleDovuto: number | null,
-  cassa: number | null
+  totaleOffertoEnte: number | null,
+  totaleDovutoEnte: number | null,
+  cassa: number | null,
+  propostaSenzaRighe: boolean,
+  classiScoperte: ClasseRiparto[]
 ): { verifica: VerificaRiparto; base: number | null } {
   const etichetta = 'Totale del riparto e base distribuibile';
-  if (totaleOfferto === null || totaleDovuto === null || cassa === null) {
-    const mancante =
-      totaleOfferto === null
-        ? 'la proposta non ha righe'
+  if (totaleOffertoEnte === null || totaleDovutoEnte === null || cassa === null) {
+    const mancante = propostaSenzaRighe
+      ? 'la proposta non ha righe'
+      : totaleOffertoEnte === null
+        ? 'nessuna riga della proposta è segnata come credito dell’ente, e la cassa è il realizzo del solo credito dell’ente: le offerte dei creditori terzi non si confrontano con quel realizzo'
         : cassa === null
           ? 'il realizzo netto non è calcolabile'
-          : 'il totale dei debiti ammessi non è calcolabile';
+          : 'il totale dei debiti ammessi dell’ente non è calcolabile';
     return {
       base: null,
       verifica: {
@@ -384,23 +417,46 @@ function verificaBase(
         etichetta,
         esito: 'NON_VERIFICABILE',
         atteso: '—',
-        trovato: euro(totaleOfferto),
+        trovato: euro(totaleOffertoEnte),
         scostamento: null,
         dettaglio: `La base distribuibile non si calcola: ${mancante}.`,
       },
     };
   }
 
-  const base = arrotonda(Math.min(cassa, totaleDovuto));
-  const delta = arrotonda(totaleOfferto - base);
+  // Una classe con realizzo e senza offerte dell'ente mette nella cassa una
+  // cifra a cui non corrisponde nulla da confrontare: lo scarto con il totale
+  // delle offerte sarebbe strutturale, non un errore del riparto. Stessa regola
+  // della capienza: «non verificabile», con le classi nominate.
+  if (classiScoperte.length > 0) {
+    const elenco = classiScoperte.map((c) => `«${c.etichetta}»`).join(', ');
+    const una = classiScoperte.length === 1;
+    return {
+      base: null,
+      verifica: {
+        codice: 'BASE_DISTRIBUIBILE',
+        etichetta,
+        esito: 'NON_VERIFICABILE',
+        atteso: '—',
+        trovato: euro(totaleOffertoEnte),
+        scostamento: null,
+        dettaglio: `La base distribuibile non si calcola: ${elenco} ${
+          una ? 'ha' : 'hanno'
+        } un realizzo attribuito dagli scenari ma nessuna offerta dell’ente, e quel realizzo entra nella cassa. Il totale delle offerte dell’ente non si confronta con una cassa che comprende classi dove l’ente non offre nulla.`,
+      },
+    };
+  }
+
+  const base = arrotonda(Math.min(cassa, totaleDovutoEnte));
+  const delta = arrotonda(totaleOffertoEnte - base);
   // Una riga, due casi: la cifra da sola non direbbe quale dei due sta parlando.
   const percheBase =
-    cassa < totaleDovuto
-      ? `la cassa disponibile (${euro(cassa)}) non copre i debiti ammessi (${euro(
-          totaleDovuto
+    cassa < totaleDovutoEnte
+      ? `la cassa disponibile (${euro(cassa)}) non copre i debiti ammessi dell’ente (${euro(
+          totaleDovutoEnte
         )}): con un soddisfacimento parziale la base è la cassa`
-      : `la cassa disponibile (${euro(cassa)}) copre i debiti ammessi (${euro(
-          totaleDovuto
+      : `la cassa disponibile (${euro(cassa)}) copre i debiti ammessi dell’ente (${euro(
+          totaleDovutoEnte
         )}): la base è il dovuto, perché non si distribuisce più di quanto si deve`;
 
   if (Math.abs(delta) <= TOLLERANZA_RIPARTO_EURO) {
@@ -411,11 +467,11 @@ function verificaBase(
         etichetta,
         esito: 'SUPERATA',
         atteso: euro(base),
-        trovato: euro(totaleOfferto),
+        trovato: euro(totaleOffertoEnte),
         scostamento: delta,
         dettaglio: `Il riparto distribuisce ${euro(
-          totaleOfferto
-        )} e pareggia la base distribuibile (${euro(base)}) entro la tolleranza di ${
+          totaleOffertoEnte
+        )} (offerte dell’ente) e pareggia la base distribuibile (${euro(base)}) entro la tolleranza di ${
           TOLLERANZA_RIPARTO_EURO
         } €: ${percheBase}.`,
       },
@@ -429,9 +485,11 @@ function verificaBase(
       etichetta,
       esito: 'NON_SUPERATA',
       atteso: euro(base),
-      trovato: euro(totaleOfferto),
+      trovato: euro(totaleOffertoEnte),
       scostamento: delta,
-      dettaglio: `Il riparto distribuisce ${euro(totaleOfferto)} a fronte di una base distribuibile di ${euro(
+      dettaglio: `Il riparto distribuisce ${euro(
+        totaleOffertoEnte
+      )} (offerte dell’ente) a fronte di una base distribuibile di ${euro(
         base
       )}: ${delta > 0 ? 'si distribuisce' : 'resta non distribuito'} ${euro(
         Math.abs(delta)
@@ -519,8 +577,37 @@ export function quadraturaRiparto(input: InputQuadraturaRiparto): QuadraturaRipa
         )
       : null;
 
+  // Lo stesso totale, sulle sole righe dell'ente: è il perimetro della base,
+  // perché la cassa è il realizzo del suo credito e non quello della proposta.
+  const righeEnte = righe.filter((r) => r.rilevantePerEnte);
+  const totaleDovutoEnte =
+    righeEnte.length > 0
+      ? arrotonda(
+          righeEnte.reduce((a, r) => a + (valido(r.importoDovuto) ? r.importoDovuto : 0), 0)
+        )
+      : null;
+  const totaleOffertoEnte =
+    righeEnte.length > 0
+      ? arrotonda(
+          righeEnte.reduce(
+            (a, r) =>
+              a +
+              ((valido(r.importoDovuto) ? r.importoDovuto : 0) *
+                (valido(r.percentualeOfferta) ? r.percentualeOfferta : 0)) /
+                100,
+            0
+          )
+        )
+      : null;
+
   const classiRiparto = classiDelRiparto(righe, classi);
-  const { verifica: baseVerifica, base } = verificaBase(totaleOfferto, totaleDovuto, cassa);
+  const { verifica: baseVerifica, base } = verificaBase(
+    totaleOffertoEnte,
+    totaleDovutoEnte,
+    cassa,
+    righe.length === 0,
+    classiRiparto.filter((c) => c.risorse !== null && c.offertoEnte === null)
+  );
 
   // Ognuna dice una cosa diversa: la capienza è un vincolo per classe, il rango
   // è l'ordine delle percentuali, la base è il vincolo sul totale.
@@ -559,6 +646,8 @@ export function quadraturaRiparto(input: InputQuadraturaRiparto): QuadraturaRipa
     cassaDisponibile: cassa,
     totaleOfferto,
     totaleDovuto,
+    totaleOffertoEnte,
+    totaleDovutoEnte,
     baseDistribuibile: base,
     classi: classiRiparto,
   };
