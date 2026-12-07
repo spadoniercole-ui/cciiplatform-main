@@ -26,6 +26,32 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.9 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+IL VERBALE DELL'INCONTRO.
+
+- **Nuovo documento di corredo: `VERBALE`.** L'incontro con i creditori non aveva un atto che
+  lo registrasse (c'erano asseverazione, convocazione e memoria). È un documento **eventuale**
+  (`sempre: false`), con titolo e sottotitolo che dicono cosa contiene: presenti, posizioni
+  espresse, accordi raggiunti, punti aperti. Nessuno schema nuovo: `documenti_corredo.tipo` è
+  già `TEXT`, quindi la card, il salvataggio manuale, la stampa/PDF e il DOCX funzionano come per
+  gli altri documenti di corredo.
+- **La voce del prompt** chiede i punti dell'incontro: data e luogo, presenti con la loro
+  qualità, creditori rappresentati, punti trattati, posizioni espresse, accordi raggiunti, punti
+  aperti, rinvio. Con una regola esplicita: ciò che non è stato detto non si inventa — si scrive
+  «non risulta», e dove manca un dato puntuale resta un segnaposto fra parentesi quadre. Il
+  verbale registra, non argomenta sulla convenienza della proposta.
+- **I prompt escono dall'azione server.** Stavano dentro `src/app/actions/documentiCorredo.ts`,
+  che è un file `'use server'` e può esportare solo funzioni async: il testo del prompt, che è
+  comportamento, non si poteva leggere da un test. Ora stanno in
+  `src/lib/documentiCorredo/prompt.ts` e l'azione li importa; il testo dei tre documenti
+  esistenti è rimasto identico.
+- **Test nuovi:** i metadati (verbale eventuale, ordine della procedura, un tipo per volta) e i
+  prompt (una voce propria per ogni tipo, gli otto punti del verbale, il divieto di riempire i
+  vuoti).
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.8 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 ANCHE LA BASE DISTRIBUIBILE STA SULLO STESSO PERIMETRO.
