@@ -10,7 +10,7 @@ situazioni):
 
 - **Cloud** — la piattaforma SaaS servita da Vercel. Numerazione `0.x`
   (allineata a `version` in `package.json` e a `APP_VERSION`). Ultima
-  release cloud: **0.257.19**. (I numeri 0.102–0.104 non sono stati riusati
+  release cloud: **0.258.9**. (I numeri 0.102–0.104 non sono stati riusati
   per il cloud: erano già comparsi su build portable consegnate, così
   nessun numero è mai condiviso tra le due linee.)
 - **Portable** — l'edizione stand-alone da chiavetta USB. Contatore
@@ -26,7 +26,7 @@ il terzo per correzioni.
 
 ---
 
-## 0.258.9 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.
 
