@@ -80,7 +80,7 @@ successivo non bloccato. Non aggira il blocco con un dato finto.
 
 | Sessione | Punti | Versioni            | Ore stimate | Cosa cambia per chi usa l'app                                                                                                                                                                                                                                    |
 | -------- | ----- | ------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | 1–9   | `0.258.0`–`0.258.11` | 47         | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
+| 1        | 1–9   | `0.258.0`–`0.258.12` | 47         | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
 | 2        | 10–15 | `0.259.0`–`0.259.5` | 50          | **M1** fascicolo generico con OCR e conferma riga per riga; **M2** meritevolezza, minimo vitale, redditi e sostenibilità                                                                                                                                         |
 | 3        | 16–21 | `0.260.0`–`0.260.5` | 52          | **M3** corpus delle omologate e misura (esiti, accuratezza, falso negativo); **M4** atti e procedure (concordato minore, liquidazione controllata, esdebitazione, ricorso, riparto, modelli CNDCEC)                                                              |
 
@@ -278,10 +278,12 @@ mano.
    `SUPERATA | NON_SUPERATA | NON_VERIFICABILE` (mai «superata» per assenza di dati): capienza
    per classe ≤ risorse attribuite alla classe, offerta delle sole righe dell'ente; rispetto del
    rango (nessuna classe di rango inferiore pagata più della superiore); totale del riparto =
-   base distribuibile, cioè il minore fra cassa e debiti ammessi; tolleranza dichiarata (1 €, come `quadraturaCredito`) come
+   base distribuibile, cioè il minore fra cassa e debiti ammessi **dell'ente**; tolleranza dichiarata (1 €, come `quadraturaCredito`) come
    riga di sintesi. Nella `0.258.6` sono uscite due righe che non dicevano nulla di proprio:
    «offerte = cassa» era la stessa verifica della base finché il soddisfacimento è parziale, e
-   «spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto.
+   «spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto. La `0.258.7`
+   e la `0.258.8` hanno portato capienza e base sullo stesso perimetro delle righe dell'ente
+   (`rilevante_per_ente`), perché la cassa è il realizzo del solo credito dell'ente.
 2. Serve una funzione di composizione input→esiti che legga scenari, classi e cassa già
    esistenti, senza nuovo schema.
 3. Nella pagina del confronto scenari e nella relazione: riquadro «Quadratura del riparto»
@@ -301,7 +303,7 @@ quale e di quanto.
 
 ### Punto 6 — Il verbale dell'incontro
 
-`0.258.8` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
+`0.258.9` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
 
 **Obiettivo.** Degli atti che compongono la procedura manca il verbale dell'incontro con i
 creditori: oggi ci sono asseverazione, convocazione e memoria.
@@ -333,7 +335,7 @@ fanno gli altri corredo).
 
 ### Punto 7 — OMI e ipoteche nel quadro patrimoniale
 
-`0.258.9` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
+`0.258.10` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
 
 **Obiettivo.** Il patrimoniale oggi viene solo dal bilancio: attivo e passivo. Per dire quanto
 vale un immobile servono le quotazioni OMI; per dire quanto è già impegnato servono le
@@ -373,7 +375,7 @@ la fonte e il semestre di ogni valore.
 
 ### Punto 8 — L'esito della procedura diventa un dato
 
-`0.258.10` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
+`0.258.11` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
 
 **Obiettivo.** Leggiamo i decreti (`giudice/lettura`) ma non registriamo l'esito: non esiste
 un campo `esito_procedura` né un aggregato. Senza questo, «quante omologhe» non è una domanda
@@ -406,7 +408,7 @@ vero, modificarlo, vedere la storia; la query di aggregazione conta 1.
 
 ### Punto 9 — La misura che oggi non abbiamo
 
-`0.258.11` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
+`0.258.12` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
 esistente · focus: debolezze condivise (accuratezza, esiti, falso negativo)
 
 **Obiettivo.** Non abbiamo nessuna metrica: i test misurano il codice, non l'estrazione. Questo
@@ -880,10 +882,10 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
-| 6   | 0.258.8  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
-| 7   | 0.258.9  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
-| 8   | 0.258.10 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
-| 9   | 0.258.11 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 7   | 0.258.10 | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
+| 8   | 0.258.11 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 9   | 0.258.12 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
 | 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
 | 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
 | 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
@@ -907,16 +909,20 @@ correzione fuori piano dello stesso punto: le verifiche sono scese da sei a **qu
 «offerte = cassa» e la base distribuibile erano la stessa riga con un soddisfacimento parziale, e
 «spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto. La `0.258.7`
 chiude il perimetro della capienza: le offerte si contano sulle sole righe dell'ente, perché il
-realizzo degli scenari è del suo credito.
+realizzo degli scenari è del suo credito. La `0.258.8` porta sullo stesso perimetro anche la base
+distribuibile: il totale del riparto e i debiti ammessi della base si contano sulle righe
+dell'ente, e senza righe dell'ente la verifica è «non verificabile», non zero.
 
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
 guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` e la `0.258.7` sono altre due
 correzioni fuori piano (punto 5: quattro verifiche invece di sei, e il perimetro della capienza):
-i punti dal 6 al 9 slittano di due e la sessione 1 arriva a `0.258.11`; il punto 10 resta
-`0.259.0`, perché il numero segue l'ordine di consegna, non la posizione nella tabella.
+i punti dal 6 al 9 slittano di due e la sessione 1 arriva a `0.258.11`; la `0.258.8` è la terza
+correzione fuori piano (base distribuibile sullo stesso perimetro della capienza), i punti dal 6 al
+9 slittano di tre e la sessione 1 arriva a `0.258.12`; il punto 10 resta `0.259.0`, perché il
+numero segue l'ordine di consegna, non la posizione nella tabella.
 
-**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, la `0.258.6` e la `0.258.7`, che sono
-correzioni fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
+**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, la `0.258.6`, la `0.258.7` e la
+`0.258.8`, che sono correzioni fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
 
 ---
@@ -933,6 +939,7 @@ visto davvero (e cosa no).
 | 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `b7e87c6` | non eseguita       | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia. Quattro controlli verdi (261 file di test); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 | 2026-12-06 | 5 — Quadratura del riparto     | 0.258.5  | `433ae44` | non eseguita       | sei verifiche con tre esiti e i test dei sei casi (più tolleranza, base distribuibile e assenza di dati); riquadro nel confronto e in testa alla relazione, tabella nel DOCX. Quattro controlli verdi (2.459 test passati, 10 saltati); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo, quindi lo scenario con la classe che sfora non è stato visto in pagina |
 | 2026-12-07 | 0.258.6 fuori piano: punto 5 | 0.258.6  | `281e234` | non eseguita       | quattro verifiche invece di sei: via «offerte e cassa» (con un soddisfacimento parziale era la stessa verifica della base distribuibile) e via «spese coperte» (il lordo − netto che gli scenari hanno già fatto). Test aggiornati e tabella del DOCX dietro; quattro controlli verdi (2.460 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
+| 2026-12-07 | 0.258.8 fuori piano: punto 5 | 0.258.8  | `d6d24e7` | non eseguita       | anche il totale del riparto e la base distribuibile si contano sulle righe dell'ente (`rilevante_per_ente`): la cassa è il realizzo del solo credito dell'ente, e sommare le offerte dei terzi produceva lo stesso falso allarme corretto nella capienza. Senza righe dell'ente la base è «non verificabile», non zero; l'ordine dei ranghi resta sull'intera proposta, perché confronta percentuali e non importi. Due test aggiunti e uno esteso. Quattro controlli verdi: type-check, lint e build exit 0; `npm test` 2.463 passati, 10 saltati, 17 todo, con due timeout della prova di backup `azzeramento.test.ts` sotto carico (da sola passa in 6,9 s + 4,7 s, oltre i 5 s del timeout: il flake noto). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo
 | 2026-12-07 | 0.258.7 fuori piano: punto 5 | 0.258.7  | `cdf2383` | non eseguita       | la capienza per classe si misura sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`), perché il realizzo degli scenari è del suo credito: un creditore terzo non produce più falsi allarmi, senza righe dell'ente la verifica è «non verificabile», e una classe rimasta senza offerte dell'ente non passa per somma zero (resta «non verificabile», con la classe nominata). Tre test aggiunti; quattro controlli verdi (2.463 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
