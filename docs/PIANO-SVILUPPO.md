@@ -882,7 +882,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
-| 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | 🟨    | `5b9e8bd` |
 | 7   | 0.258.10 | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
 | 8   | 0.258.11 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
 | 9   | 0.258.12 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
@@ -913,6 +913,13 @@ realizzo degli scenari è del suo credito. La `0.258.8` porta sullo stesso perim
 distribuibile: il totale del riparto e i debiti ammessi della base si contano sulle righe
 dell'ente, e senza righe dell'ente la verifica è «non verificabile», non zero.
 
+**Punto 6**: il verbale c'è come documento di corredo eventuale, con la card, il salvataggio
+manuale, la stampa/PDF e il DOCX come gli altri (il file prende titolo e nome dai metadati:
+nessun ramo per tipo) e senza schema nuovo, perché `documenti_corredo.tipo` è già `TEXT`. I testi
+dei prompt sono usciti dall'azione in `src/lib/documentiCorredo/prompt.ts`, che è un modulo puro:
+in un file `'use server'` si esportano solo funzioni async, e il prompt è comportamento da provare.
+Resta 🟨: l'anteprima è bloccata dal Postgres dedicato (**A**) e il DOCX non è stato aperto in Word.
+
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
 guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` e la `0.258.7` sono altre due
 correzioni fuori piano (punto 5: quattro verifiche invece di sei, e il perimetro della capienza):
@@ -939,6 +946,7 @@ visto davvero (e cosa no).
 | 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `b7e87c6` | non eseguita       | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia. Quattro controlli verdi (261 file di test); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 | 2026-12-06 | 5 — Quadratura del riparto     | 0.258.5  | `433ae44` | non eseguita       | sei verifiche con tre esiti e i test dei sei casi (più tolleranza, base distribuibile e assenza di dati); riquadro nel confronto e in testa alla relazione, tabella nel DOCX. Quattro controlli verdi (2.459 test passati, 10 saltati); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo, quindi lo scenario con la classe che sfora non è stato visto in pagina |
 | 2026-12-07 | 0.258.6 fuori piano: punto 5 | 0.258.6  | `281e234` | non eseguita       | quattro verifiche invece di sei: via «offerte e cassa» (con un soddisfacimento parziale era la stessa verifica della base distribuibile) e via «spese coperte» (il lordo − netto che gli scenari hanno già fatto). Test aggiornati e tabella del DOCX dietro; quattro controlli verdi (2.460 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
+| 2026-12-07 | 6 — Verbale dell'incontro     | 0.258.9  | `5b9e8bd` | non eseguita       | nuovo tipo `VERBALE`, eventuale, card in elenco e DOCX come gli altri (nessuno schema nuovo: `tipo` è già testo). Prompt con gli otto punti dell'incontro (data e luogo, presenti, creditori rappresentati, punti trattati, posizioni espresse, accordi raggiunti, punti aperti, rinvio) e con la regola «non risulta» per ciò che il quadro non dice. Prompt estratti in `src/lib/documentiCorredo/prompt.ts` per poter essere provati; 8 test nuovi sui metadati e sui testi. Quattro controlli verdi (2.473 test passati, 10 saltati, 17 todo). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo; il DOCX non è stato aperto in Word |
 | 2026-12-07 | 0.258.8 fuori piano: punto 5 | 0.258.8  | `d6d24e7` | non eseguita       | anche il totale del riparto e la base distribuibile si contano sulle righe dell'ente (`rilevante_per_ente`): la cassa è il realizzo del solo credito dell'ente, e sommare le offerte dei terzi produceva lo stesso falso allarme corretto nella capienza. Senza righe dell'ente la base è «non verificabile», non zero; l'ordine dei ranghi resta sull'intera proposta, perché confronta percentuali e non importi. Due test aggiunti e uno esteso. Quattro controlli verdi: type-check, lint e build exit 0; `npm test` 2.463 passati, 10 saltati, 17 todo, con due timeout della prova di backup `azzeramento.test.ts` sotto carico (da sola passa in 6,9 s + 4,7 s, oltre i 5 s del timeout: il flake noto). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo
 | 2026-12-07 | 0.258.7 fuori piano: punto 5 | 0.258.7  | `cdf2383` | non eseguita       | la capienza per classe si misura sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`), perché il realizzo degli scenari è del suo credito: un creditore terzo non produce più falsi allarmi, senza righe dell'ente la verifica è «non verificabile», e una classe rimasta senza offerte dell'ente non passa per somma zero (resta «non verificabile», con la classe nominata). Tre test aggiunti; quattro controlli verdi (2.463 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 
