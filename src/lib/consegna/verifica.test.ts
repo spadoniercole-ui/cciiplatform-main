@@ -143,8 +143,17 @@ describe('statoCi', () => {
     expect(statoCi([run(1, 'success')]).esito).toBe('PRONTO');
   });
 
-  it('una run annullata non è verde', () => {
-    expect(statoCi([run(1, 'cancelled')]).esito).toBe('FALLITO');
+  it('una run annullata non è un verdetto: non è né verde né rossa', () => {
+    // Da sola: non c'è niente da leggere, e non si dice «provato».
+    const sola = statoCi([run(1, 'cancelled')]);
+    expect(sola.esito).toBe('ASSENTE');
+    expect(sola.dettaglio).toContain('annullata');
+
+    // Accanto alla run viva dello stesso commit (push + pull request): conta quella.
+    expect(statoCi([run(1, 'cancelled'), run(2, 'success')]).esito).toBe('PRONTO');
+
+    // Un guasto vero resta rosso: l'annullata non lo copre.
+    expect(statoCi([run(1, 'cancelled'), run(2, 'failure')]).esito).toBe('FALLITO');
   });
 });
 

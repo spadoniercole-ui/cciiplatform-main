@@ -154,15 +154,31 @@ export function statoCi(run: RunCi[]): Valutazione {
   if (run.length === 0) {
     return { esito: 'ASSENTE', dettaglio: 'nessuna run per questo commit', url: null };
   }
-  const inCorso = run.filter((r) => r.status !== 'completed');
+  // UNA RUN ANNULLATA NON È UN VERDETTO. Dalla 0.259.0 il workflow raggruppa la
+  // concorrenza per commit: un push su un ramo con PR aperta fa nascere due run
+  // (evento `push` ed evento `pull_request`), la seconda annulla la prima, e la
+  // prima stava provando lo STESSO albero. Contarla rossa farebbe sembrare
+  // fallita ogni consegna su un ramo con PR; contarla verde sarebbe peggio,
+  // perché direbbe «provato» di un lavoro che nessuno ha finito. Si ignorano le
+  // annullate e si giudicano le altre; se sono annullate tutte, non c'è nessun
+  // esito da leggere e il verdetto è «assente», non «verde».
+  const valutabili = run.filter((r) => (r.conclusion || '').toLowerCase() !== 'cancelled');
+  if (valutabili.length === 0) {
+    return {
+      esito: 'ASSENTE',
+      dettaglio: 'run annullata: nessun esito da leggere',
+      url: run[0].url,
+    };
+  }
+  const inCorso = valutabili.filter((r) => r.status !== 'completed');
   if (inCorso.length > 0) {
     return {
       esito: 'IN_CORSO',
-      dettaglio: `${inCorso.length} su ${run.length} in corso`,
+      dettaglio: `${inCorso.length} su ${valutabili.length} in corso`,
       url: inCorso[0].url,
     };
   }
-  const rosse = run.filter((r) => (r.conclusion || '').toLowerCase() !== 'success');
+  const rosse = valutabili.filter((r) => (r.conclusion || '').toLowerCase() !== 'success');
   if (rosse.length > 0) {
     return {
       esito: 'FALLITO',
@@ -170,7 +186,7 @@ export function statoCi(run: RunCi[]): Valutazione {
       url: rosse[0].url,
     };
   }
-  return { esito: 'PRONTO', dettaglio: `${run.length} run verdi`, url: run[0].url };
+  return { esito: 'PRONTO', dettaglio: `${valutabili.length} run verdi`, url: valutabili[0].url };
 }
 
 export interface IngressoVerifica {

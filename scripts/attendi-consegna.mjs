@@ -460,21 +460,6 @@ async function spiegaCiRossa(repo, run) {
   }
 }
 
-/** Su un ramo di lavoro la CI parte solo con una pull request aperta. */
-async function pullRequestAperta(repo, proprietario, ramo) {
-  if (ramo === RAMO_PRODUZIONE) return true;
-  try {
-    const elenco = await api(
-      `/repos/${repo}/pulls?state=open&head=${encodeURIComponent(`${proprietario}:${ramo}`)}`
-    );
-    return Array.isArray(elenco) && elenco.length > 0;
-  } catch {
-    // Senza questa informazione si preferisce non aspettare una CI che non
-    // arriverà: la si dichiara «non prevista» invece di bloccare 20 minuti.
-    return false;
-  }
-}
-
 /** Uno stato definitivo non cambia più: interrogarlo di nuovo è solo spesa. */
 const STATI_DEFINITIVI = new Set(['success', 'ready', 'failure', 'error', 'inactive']);
 
@@ -666,7 +651,6 @@ async function main() {
   const opzioni = argomenti(process.argv.slice(2));
   const contesto = leggiContesto(opzioni);
   const inizio = Date.now();
-  const proprietario = contesto.repo.split('/')[0];
 
   // Il commit deve essere sul repository: se non c'è, il push non è arrivato.
   try {
@@ -703,7 +687,9 @@ async function main() {
     }
   }
 
-  const ciAttesa = await pullRequestAperta(contesto.repo, proprietario, contesto.ramo);
+  // Dalla 0.259.0 il workflow «CI» parte su ogni push di ogni ramo: la CI è
+  // sempre attesa, non serve più sapere se una pull request è aperta.
+  const ciAttesa = true;
   const dominio = contesto.produzione ? dominioProduzione(opzioni) : '';
   const versioneAttesa = versioneApp(contesto.sha);
   console.info(
@@ -716,10 +702,7 @@ async function main() {
         (dominio ? `, poi la versione su ${dominio}` : '')
     );
   } else {
-    console.info(
-      `  attendo le anteprime${ciAttesa ? ' e la CI' : ' (CI: non prevista senza pull request aperta)'};` +
-        ' la produzione seguirà col commit su main'
-    );
+    console.info('  attendo le anteprime e la CI; la produzione seguirà col commit su main');
   }
 
   const attesi = ambientiAttesi(opzioni.progetti, contesto.produzione);

@@ -44,10 +44,10 @@ dipendenze.
    sempre insieme, con la versione del punto. La portable ha il suo contatore e non si tocca.
 4. **Commit** in italiano, che dice il perché (non il cosa), e push sul ramo.
 5. **PR in bozza dal primo commit.** Ogni ramo apre la pull request **in bozza subito**, col primo
-   commit, e non alla fine del lavoro. La CI parte solo su `pull_request` e su push verso `main`:
-   senza PR i push di un ramo non hanno nessun run, e i commit si accumulano non provati fino
-   all'apertura (è successo: 22 commit della sessione 1 prima della PR #32). La bozza dà la CI
-   dall'inizio e il merge non può partire per sbaglio.
+   commit, e non alla fine del lavoro: la bozza rende visibile cosa si sta facendo, dà alla PR i
+   suoi controlli e impedisce che un merge parta per sbaglio. La CI ora segue ogni push di ogni
+   ramo, anche senza PR; la regola resta perché la sessione 1 ha accumulato 22 commit senza nessun
+   run prima della PR #32.
 6. **Anteprima**: dopo il push, `npm run consegna -- --ramo=sviluppo/sessione-1`. Deve finire
    `CONSEGNA_EXIT=0`. La produzione non si controlla da un ramo: non esiste ancora.
 7. **Database.** Lo schema si auto-applica all'avvio (`src/db/ensureTables.ts`): un'anteprima
@@ -79,12 +79,13 @@ dipendenze.
 Se un punto è bloccato da un prerequisito, l'agente lo dice subito e propone il punto
 successivo non bloccato. Non aggira il blocco con un dato finto.
 
-**La CI e i rami senza PR.** Il workflow parte su `pull_request` e su push verso `main`, non sui
-push di un ramo qualunque: un ramo che non apre la PR non ha **nessun run**, e i suoi commit restano
-non provati finché la PR non esiste (§1.5). I 22 commit della sessione 1 prima della PR #32 sono la
-prova. Attivare `push` su tutti i rami è una modifica al workflow **non ancora fatta**: misurata,
-costa 6–8 minuti macchina per push e 0 € (repository pubblico), ma raddoppia le esecuzioni se non
-si unifica la chiave di `concurrency` fra `push` e `pull_request`.
+**La CI segue ogni push.** Fino alla `0.258.9` il workflow partiva solo su `pull_request` e su push
+verso `main`: un ramo senza PR non aveva **nessun run**, e i 22 commit della sessione 1 prima della
+PR #32 sono la prova. Dalla PR #33 parte su `push` di **ogni** ramo, con la concorrenza raggruppata
+per **commit** (`ci-${{ github.event.pull_request.head.sha || github.sha }}`): push e pull request
+dello stesso sha non fanno due run, la seconda annulla la prima. Costo misurato: 6–8 minuti macchina
+per push, 0 € perché il repository è pubblico. Una run annullata non è un verdetto — né verde né
+rossa: `statoCi` la ignora, e se sono annullate tutte il verdetto è «assente» (`src/lib/consegna/`).
 
 ---
 
