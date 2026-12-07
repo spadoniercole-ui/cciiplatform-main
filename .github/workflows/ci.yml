@@ -1,12 +1,24 @@
 name: CI
 
+# LA CI SEGUE OGNI PUSH, E UNA SOLA VOLTA PER COMMIT.
+#
+# Fino alla 0.258.9 il workflow partiva solo sulle pull request e sui push verso
+# `main`: un ramo senza PR non aveva nessun run, ed è quello che è successo ai 22
+# commit della sessione 1 prima della PR #32. Ora parte su ogni ramo.
+#
+# Il gruppo di concorrenza è il COMMIT, non il ref: le due run che un push a un
+# ramo con PR aperta fa nascere (evento `push` ed evento `pull_request`) hanno la
+# stessa chiave, la seconda annulla la prima, e provano lo stesso identico
+# albero. `pull_request` resta perché è l'evento che dà alla PR i suoi controlli;
+# su quell'evento `github.sha` è il commit di merge, quindi si preferisce la testa
+# della PR quando c'è.
 on:
   push:
-    branches: [main]
+    branches: ['**']
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:

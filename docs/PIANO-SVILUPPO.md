@@ -43,20 +43,25 @@ dipendenze.
 3. **Versione**: `package.json` + `src/lib/appVersion.ts` + voce nuova in `CHANGELOG.md`,
    sempre insieme, con la versione del punto. La portable ha il suo contatore e non si tocca.
 4. **Commit** in italiano, che dice il perché (non il cosa), e push sul ramo.
-5. **Anteprima**: dopo il push, `npm run consegna -- --ramo=sviluppo/sessione-1`. Deve finire
+5. **PR in bozza dal primo commit.** Ogni ramo apre la pull request **in bozza subito**, col primo
+   commit, e non alla fine del lavoro: la bozza rende visibile cosa si sta facendo, dà alla PR i
+   suoi controlli e impedisce che un merge parta per sbaglio. La CI ora segue ogni push di ogni
+   ramo, anche senza PR; la regola resta perché la sessione 1 ha accumulato 22 commit senza nessun
+   run prima della PR #32.
+6. **Anteprima**: dopo il push, `npm run consegna -- --ramo=sviluppo/sessione-1`. Deve finire
    `CONSEGNA_EXIT=0`. La produzione non si controlla da un ramo: non esiste ancora.
-6. **Database.** Lo schema si auto-applica all'avvio (`src/db/ensureTables.ts`): un'anteprima
+7. **Database.** Lo schema si auto-applica all'avvio (`src/db/ensureTables.ts`): un'anteprima
    che punta al `DATABASE_URL` delle demo **cambia il database delle demo**. Perciò, per ogni
    punto con «schema: sì»: dump prima (`pg_dump -Fc`, come `server/backup.sh`), prova su copia,
    e solo dopo il deploy. Mai `reset_database.sql`. Mai dati di produzione.
-7. **Autorizzazione**: ogni `export async function` di un file `'use server'` inizia con la
+8. **Autorizzazione**: ogni `export async function` di un file `'use server'` inizia con la
    guardia (`richiediAccessoSchema` / `richiediAccessoScenario` / `richiediSuperadmin`), come
    spiega `CLAUDE.md`. `scripts/check-autorizzazione.mjs` è dentro il type-check.
-8. **Test**: la logica nuova sta in `src/lib/…` con il suo `*.test.ts` accanto. Le soglie e gli
+9. **Test**: la logica nuova sta in `src/lib/…` con il suo `*.test.ts` accanto. Le soglie e gli
    importi non si inventano: se il dato non è nel codice o in un documento, si chiede.
-9. **Portable, cloud, server**: una modifica al codice condiviso deve funzionare in tutte e tre
+10. **Portable, cloud, server**: una modifica al codice condiviso deve funzionare in tutte e tre
    le edizioni. Niente API o dipendenze che esistono solo in cloud.
-10. **Fine punto**: aggiornare §8 (stato ⬛, versione, commit) e aggiungere la riga al registro
+11. **Fine punto**: aggiornare §8 (stato ⬛, versione, commit) e aggiungere la riga al registro
     §9. Il file resta la memoria del lavoro: se non è aggiornato, il punto non è chiuso.
 
 ---
@@ -73,6 +78,14 @@ dipendenze.
 
 Se un punto è bloccato da un prerequisito, l'agente lo dice subito e propone il punto
 successivo non bloccato. Non aggira il blocco con un dato finto.
+
+**La CI segue ogni push.** Fino alla `0.258.9` il workflow partiva solo su `pull_request` e su push
+verso `main`: un ramo senza PR non aveva **nessun run**, e i 22 commit della sessione 1 prima della
+PR #32 sono la prova. Dalla PR #33 parte su `push` di **ogni** ramo, con la concorrenza raggruppata
+per **commit** (`ci-${{ github.event.pull_request.head.sha || github.sha }}`): push e pull request
+dello stesso sha non fanno due run, la seconda annulla la prima. Costo misurato: 6–8 minuti macchina
+per push, 0 € perché il repository è pubblico. Una run annullata non è un verdetto — né verde né
+rossa: `statoCi` la ignora, e se sono annullate tutte il verdetto è «assente» (`src/lib/consegna/`).
 
 ---
 
