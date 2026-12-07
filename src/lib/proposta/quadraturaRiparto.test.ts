@@ -207,6 +207,22 @@ describe('quadratura del riparto', () => {
     expect(q.totaleOfferto).toBe(63_000);
   });
 
+  it('una classe rimasta senza offerte dell’ente non passa per somma zero', () => {
+    // Il chirografo non è più segnato come credito dell'ente: dopo il filtro la
+    // classe resta con il solo realizzo degli scenari. Il confronto 0 ≤ 9.000
+    // sarebbe una capienza che nessuno ha verificato.
+    const q = quadraturaRiparto({
+      righe: [righe[0], { ...righe[1], rilevantePerEnte: false }],
+      classi,
+    });
+    const v = verifica(q, 'CAPENZA_CLASSE');
+    expect(v.esito).toBe('NON_VERIFICABILE');
+    expect(v.esito).not.toBe('SUPERATA');
+    expect(v.dettaglio).toContain('Chirografario');
+    expect(v.dettaglio).toContain('nessuna offerta dell’ente');
+    expect(q.esito).toBe('NON_VERIFICABILE');
+  });
+
   it('senza una riga segnata come credito dell’ente la capienza non si inventa', () => {
     const q = quadraturaRiparto({
       righe: righe.map((r) => ({ ...r, rilevantePerEnte: false })),

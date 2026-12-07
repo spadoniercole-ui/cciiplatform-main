@@ -39,6 +39,11 @@ LA CAPIENZA SI MISURA SULLO STESSO PERIMETRO.
   proposta all'ente destinatario).
 - **Se nessuna riga è segnata**, la verifica è «non verificabile» e lo dice: senza quel perimetro
   non c'è nulla da confrontare, e uno zero non sarebbe una risposta.
+- **Una classe rimasta senza offerte dell'ente non passa per somma zero.** Con il filtro, una
+  classe può restare con il realizzo degli scenari e senza alcuna offerta dell'ente: zero è ciò
+  che l'ente offre, non ciò che può incassare, e dichiararla capiente sarebbe una verifica mai
+  fatta. La riga diventa «non verificabile» e nomina quelle classi; uno sforamento vero, se c'è,
+  resta comunque «non superata».
 - **Il resto resta com'era:** l'ordine dei ranghi e il totale del riparto parlano della proposta
   intera e non si confrontano con le risorse degli scenari.
 

@@ -231,6 +231,12 @@ function classiDelRiparto(righe: RigaConRango[], classi: ScenariPerClasse | null
  * proprie possibilità. Se nessuna riga è segnata come credito dell'ente, la
  * verifica è «non verificabile»: senza quel perimetro non c'è nulla da
  * confrontare, e uno zero non sarebbe una risposta.
+ *
+ * Una classe che dopo il filtro resta senza offerte dell'ente non si conta come
+ * zero. Zero è ciò che l'ente offre, non ciò che può incassare: la classe non è
+ * stata confrontata, e dichiararla capiente sarebbe una capienza per somma zero.
+ * Se nessuna classe sfora e una è rimasta così, la riga è «non verificabile» e
+ * le nomina; uno sforamento vero, se c'è, resta comunque «non superata».
  */
 function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
   const etichetta = 'Capienza per classe';
@@ -258,6 +264,25 @@ function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
     }))
     .filter((s) => s.eccesso > TOLLERANZA_RIPARTO_EURO)
     .sort((a, b) => b.eccesso - a.eccesso);
+
+  const senzaOfferteEnte = classi.filter((c) => c.risorse !== null && c.offertoEnte === null);
+  if (sforamenti.length === 0 && senzaOfferteEnte.length > 0) {
+    const elenco = senzaOfferteEnte.map((c) => `«${c.etichetta}»`).join(', ');
+    const una = senzaOfferteEnte.length === 1;
+    return {
+      codice: 'CAPENZA_CLASSE',
+      etichetta,
+      esito: 'NON_VERIFICABILE',
+      atteso: 'offerta dell’ente ≤ realizzo della classe',
+      trovato: `${senzaOfferteEnte.length} classi senza offerte dell’ente`,
+      scostamento: null,
+      dettaglio: `La capienza non si verifica del tutto: ${elenco} ${
+        una ? 'ha' : 'hanno'
+      } un realizzo attribuito dagli scenari ma nessuna offerta dell’ente, quindi non si può dire se ${
+        una ? 'sia capiente' : 'siano capienti'
+      }. Le altre ${comparabili.length} classi non sforano — ma un’offerta che non c’è non è zero, e non è una capienza.`,
+    };
+  }
 
   if (sforamenti.length === 0) {
     return {
