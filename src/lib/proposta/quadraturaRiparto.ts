@@ -25,6 +25,18 @@
 // Per i ranghi la tolleranza è in punti percentuali, perché il confronto è fra
 // percentuali di soddisfacimento e non fra importi.
 //
+// DUE PERIMETRI, LO STESSO UNIVERSO. Il realizzo per classe degli scenari
+// (`ScenariPerClasse.liquidazione` e le sue quote) nasce dalla certificazione
+// dei debiti dell'ente: riguarda il solo credito dell'ente. La proposta, invece,
+// elenca le offerte di tutti i creditori. Sommare tutte le righe e confrontarle
+// con quel realizzo mette a confronto due popolazioni diverse: basta un
+// creditore terzo in una classe perché la classe risulti «non capiente» senza
+// che l'ente abbia offerto più di quanto può incassare. La capienza si calcola
+// quindi sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`,
+// lo stesso predicato che circoscrive la proposta all'ente destinatario). Il
+// perimetro allargato resta dove si parla della proposta intera e non delle
+// risorse dello scenario: l'ordine dei ranghi e il totale del riparto.
+//
 // OGNI RIGA DEVE DIRE UNA COSA DIVERSA. La prima versione ne aveva sei, e due
 // erano di troppo:
 //   - «offerte e cassa» e «base distribuibile» erano la stessa riga finché il
@@ -73,7 +85,10 @@ export interface ClasseRiparto {
   rango: RangoCredito;
   etichetta: string;
   dovuto: number;
+  /** L'offerta di tutte le righe della proposta: parla della proposta intera. */
   offerto: number | null;
+  /** L'offerta delle sole righe dell'ente: è il perimetro omogeneo al realizzo. */
+  offertoEnte: number | null;
   /** Realizzo netto attribuito alla classe dagli scenari. */
   risorse: number | null;
   percentuale: number | null;
@@ -165,6 +180,9 @@ export interface InputQuadraturaRiparto {
 /** Le classi del riparto, con l'offerta della proposta e il realizzo degli scenari. */
 function classiDelRiparto(righe: RigaConRango[], classi: ScenariPerClasse | null): ClasseRiparto[] {
   const proposta = new Map<RangoCredito, { dovuto: number; offerto: number }>();
+  // Lo stesso giro, ma solo sulle righe dell'ente: è il numeratore della
+  // capienza, l'unico confrontabile con il realizzo che riguarda il suo credito.
+  const propostaEnte = new Map<RangoCredito, number>();
   for (const riga of righe) {
     const dovuto = valido(riga.importoDovuto) ? riga.importoDovuto : 0;
     const percentuale = valido(riga.percentualeOfferta) ? riga.percentualeOfferta : 0;
@@ -174,6 +192,9 @@ function classiDelRiparto(righe: RigaConRango[], classi: ScenariPerClasse | null
     voce.dovuto += dovuto;
     voce.offerto += (dovuto * percentuale) / 100;
     proposta.set(rango, voce);
+    if (riga.rilevantePerEnte) {
+      propostaEnte.set(rango, (propostaEnte.get(rango) ?? 0) + (dovuto * percentuale) / 100);
+    }
   }
 
   const risorse = new Map<RangoCredito, number | null>();
@@ -195,16 +216,29 @@ function classiDelRiparto(righe: RigaConRango[], classi: ScenariPerClasse | null
       etichetta: etichettaRangoScenario(rango),
       dovuto,
       offerto,
+      offertoEnte: propostaEnte.has(rango) ? arrotonda(propostaEnte.get(rango)!) : null,
       risorse: risorse.has(rango) ? risorse.get(rango)! : null,
       percentuale: dovuto > 0 && offerto !== null ? arrotonda((offerto / dovuto) * 100) : null,
     };
   });
 }
 
+/**
+ * La capienza di ogni classe: l'offerta dell'ente contro il realizzo della
+ * classe. Due perimetri omogenei, perché il realizzo degli scenari è calcolato
+ * sul solo credito dell'ente: le offerte dei creditori terzi non c'entrano con
+ * quel realizzo e, sommate, farebbero sforare classi che l'ente paga dentro le
+ * proprie possibilità. Se nessuna riga è segnata come credito dell'ente, la
+ * verifica è «non verificabile»: senza quel perimetro non c'è nulla da
+ * confrontare, e uno zero non sarebbe una risposta.
+ */
 function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
   const etichetta = 'Capienza per classe';
-  const comparabili = classi.filter((c) => c.offerto !== null && c.risorse !== null);
+  const comparabili = classi.filter((c) => c.offertoEnte !== null && c.risorse !== null);
   if (comparabili.length === 0) {
+    const conRealizzo = classi.filter((c) => c.risorse !== null);
+    const nessunaRigaEnte =
+      conRealizzo.length > 0 && conRealizzo.every((c) => c.offertoEnte === null);
     return {
       codice: 'CAPENZA_CLASSE',
       etichetta,
@@ -212,14 +246,15 @@ function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
       atteso: '—',
       trovato: '—',
       scostamento: null,
-      dettaglio:
-        'La capienza non si verifica: nessuna classe ha insieme l’offerta della proposta e il realizzo netto attribuito dagli scenari.',
+      dettaglio: nessunaRigaEnte
+        ? 'La capienza non si verifica: nessuna riga della proposta è segnata come credito dell’ente, e le offerte dei soli creditori terzi non si confrontano con un realizzo che riguarda il credito dell’ente.'
+        : 'La capienza non si verifica: nessuna classe ha insieme l’offerta dell’ente e il realizzo netto attribuito dagli scenari.',
     };
   }
   const sforamenti = comparabili
     .map((c) => ({
       classe: c,
-      eccesso: arrotonda((c.offerto as number) - (c.risorse as number)),
+      eccesso: arrotonda((c.offertoEnte as number) - (c.risorse as number)),
     }))
     .filter((s) => s.eccesso > TOLLERANZA_RIPARTO_EURO)
     .sort((a, b) => b.eccesso - a.eccesso);
@@ -229,10 +264,10 @@ function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
       codice: 'CAPENZA_CLASSE',
       etichetta,
       esito: 'SUPERATA',
-      atteso: 'offerta ≤ realizzo della classe',
+      atteso: 'offerta dell’ente ≤ realizzo della classe',
       trovato: `${comparabili.length} classi a confronto`,
       scostamento: null,
-      dettaglio: `Nessuna offerta supera il realizzo netto della propria classe (${comparabili.length} classi a confronto, tolleranza ${TOLLERANZA_RIPARTO_EURO} €).`,
+      dettaglio: `Nessuna offerta dell’ente supera il realizzo netto della propria classe (${comparabili.length} classi a confronto, tolleranza ${TOLLERANZA_RIPARTO_EURO} €).`,
     };
   }
 
@@ -242,9 +277,9 @@ function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
     etichetta,
     esito: 'NON_SUPERATA',
     atteso: euro(peggiore.classe.risorse),
-    trovato: euro(peggiore.classe.offerto),
+    trovato: euro(peggiore.classe.offertoEnte),
     scostamento: peggiore.eccesso,
-    dettaglio: `La classe «${peggiore.classe.etichetta}» riceve ${euro(peggiore.classe.offerto)} a fronte di ${euro(peggiore.classe.risorse)} di realizzo attribuito: sfora di ${euro(peggiore.eccesso)}.${
+    dettaglio: `La classe «${peggiore.classe.etichetta}» riceve dall’ente ${euro(peggiore.classe.offertoEnte)} a fronte di ${euro(peggiore.classe.risorse)} di realizzo attribuito: sfora di ${euro(peggiore.eccesso)}.${
       sforamenti.length > 1 ? ` Altre ${sforamenti.length - 1} classi sforano.` : ''
     }`,
   };

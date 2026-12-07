@@ -26,6 +26,24 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.7 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+LA CAPIENZA SI MISURA SULLO STESSO PERIMETRO.
+
+- **Il realizzo degli scenari è del solo ente, le offerte erano di tutti.** «Capienza per classe»
+  sommava l'offerta di ogni creditore della proposta e la confrontava con il realizzo che
+  `ScenariPerClasse` attribuisce alla classe, che nasce dalla certificazione dei debiti dell'ente:
+  due popolazioni diverse, e una classe poteva risultare «non capiente» solo perché vi comparivano
+  creditori che nello scenario non hanno risorse. Ora le offerte si contano sulle sole righe
+  segnate come credito dell'ente (`rilevante_per_ente`, lo stesso predicato che circoscrive la
+  proposta all'ente destinatario).
+- **Se nessuna riga è segnata**, la verifica è «non verificabile» e lo dice: senza quel perimetro
+  non c'è nulla da confrontare, e uno zero non sarebbe una risposta.
+- **Il resto resta com'era:** l'ordine dei ranghi e il totale del riparto parlano della proposta
+  intera e non si confrontano con le risorse degli scenari.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.6 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 QUATTRO RIGHE, E OGNI RIGA UNA COSA SUA.

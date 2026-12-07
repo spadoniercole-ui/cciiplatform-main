@@ -80,7 +80,7 @@ successivo non bloccato. Non aggira il blocco con un dato finto.
 
 | Sessione | Punti | Versioni            | Ore stimate | Cosa cambia per chi usa l'app                                                                                                                                                                                                                                    |
 | -------- | ----- | ------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | 1–9   | `0.258.0`–`0.258.9` | 47          | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
+| 1        | 1–9   | `0.258.0`–`0.258.11` | 47         | la relazione esce in Word, il modello è personalizzabile, il redigente ha la sua checklist, i redditi del nucleo entrano nel fascicolo, il riparto si quadra, il verbale esiste, OMI e ipoteche entrano nel patrimoniale, l'esito si registra, la misura si vede |
 | 2        | 10–15 | `0.259.0`–`0.259.5` | 50          | **M1** fascicolo generico con OCR e conferma riga per riga; **M2** meritevolezza, minimo vitale, redditi e sostenibilità                                                                                                                                         |
 | 3        | 16–21 | `0.260.0`–`0.260.5` | 52          | **M3** corpus delle omologate e misura (esiti, accuratezza, falso negativo); **M4** atti e procedure (concordato minore, liquidazione controllata, esdebitazione, ricorso, riparto, modelli CNDCEC)                                                              |
 
@@ -276,9 +276,9 @@ mano.
 
 1. `src/lib/proposta/quadraturaRiparto.ts` (+ test): **quattro** verifiche, ognuna con esito
    `SUPERATA | NON_SUPERATA | NON_VERIFICABILE` (mai «superata» per assenza di dati): capienza
-   per classe ≤ risorse attribuite alla classe; rispetto del rango (nessuna classe di rango
-   inferiore pagata più della superiore); totale del riparto = base distribuibile, cioè il
-   minore fra cassa e debiti ammessi; tolleranza dichiarata (1 €, come `quadraturaCredito`) come
+   per classe ≤ risorse attribuite alla classe, offerta delle sole righe dell'ente; rispetto del
+   rango (nessuna classe di rango inferiore pagata più della superiore); totale del riparto =
+   base distribuibile, cioè il minore fra cassa e debiti ammessi; tolleranza dichiarata (1 €, come `quadraturaCredito`) come
    riga di sintesi. Nella `0.258.6` sono uscite due righe che non dicevano nulla di proprio:
    «offerte = cassa» era la stessa verifica della base finché il soddisfacimento è parziale, e
    «spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto.
@@ -301,7 +301,7 @@ quale e di quanto.
 
 ### Punto 6 — Il verbale dell'incontro
 
-`0.258.7` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
+`0.258.8` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
 
 **Obiettivo.** Degli atti che compongono la procedura manca il verbale dell'incontro con i
 creditori: oggi ci sono asseverazione, convocazione e memoria.
@@ -333,7 +333,7 @@ fanno gli altri corredo).
 
 ### Punto 7 — OMI e ipoteche nel quadro patrimoniale
 
-`0.258.8` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
+`0.258.9` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
 
 **Obiettivo.** Il patrimoniale oggi viene solo dal bilancio: attivo e passivo. Per dire quanto
 vale un immobile servono le quotazioni OMI; per dire quanto è già impegnato servono le
@@ -373,7 +373,7 @@ la fonte e il semestre di ogni valore.
 
 ### Punto 8 — L'esito della procedura diventa un dato
 
-`0.258.9` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
+`0.258.10` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
 
 **Obiettivo.** Leggiamo i decreti (`giudice/lettura`) ma non registriamo l'esito: non esiste
 un campo `esito_procedura` né un aggregato. Senza questo, «quante omologhe» non è una domanda
@@ -406,7 +406,7 @@ vero, modificarlo, vedere la storia; la query di aggregazione conta 1.
 
 ### Punto 9 — La misura che oggi non abbiamo
 
-`0.258.10` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
+`0.258.11` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
 esistente · focus: debolezze condivise (accuratezza, esiti, falso negativo)
 
 **Obiettivo.** Non abbiamo nessuna metrica: i test misurano il codice, non l'estrazione. Questo
@@ -880,10 +880,10 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
-| 6   | 0.258.7  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
-| 7   | 0.258.8  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
-| 8   | 0.258.9  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
-| 9   | 0.258.10 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 6   | 0.258.8  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 7   | 0.258.9  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
+| 8   | 0.258.10 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 9   | 0.258.11 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
 | 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
 | 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
 | 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
@@ -905,16 +905,18 @@ perché l'accettazione chiede, in anteprima, uno scenario con una classe che sfo
 Postgres dedicato (**A**) la consegna toccherebbe il database delle demo. La `0.258.6` è una
 correzione fuori piano dello stesso punto: le verifiche sono scese da sei a **quattro**, perché
 «offerte = cassa» e la base distribuibile erano la stessa riga con un soddisfacimento parziale, e
-«spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto.
+«spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto. La `0.258.7`
+chiude il perimetro della capienza: le offerte si contano sulle sole righe dell'ente, perché il
+realizzo degli scenari è del suo credito.
 
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
-guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` è la seconda
-correzione fuori piano (punto 5, quattro verifiche invece di sei): i punti dal 6 al 9 slittano di
-uno e la sessione 1 arriva a `0.258.10`; il punto 10 resta `0.259.0`, perché il numero segue
-l'ordine di consegna, non la posizione nella tabella.
+guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` e la `0.258.7` sono altre due
+correzioni fuori piano (punto 5: quattro verifiche invece di sei, e il perimetro della capienza):
+i punti dal 6 al 9 slittano di due e la sessione 1 arriva a `0.258.11`; il punto 10 resta
+`0.259.0`, perché il numero segue l'ordine di consegna, non la posizione nella tabella.
 
-**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1` e la `0.258.6`, che sono correzioni
-fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
+**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, la `0.258.6` e la `0.258.7`, che sono
+correzioni fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
 
 ---

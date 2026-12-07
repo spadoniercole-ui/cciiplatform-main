@@ -34,6 +34,13 @@ export interface RigaConRango {
   importoDovuto: number;
   percentualeOfferta: number;
   rangoLegale: RangoLegale | null;
+  /**
+   * La riga è il credito dell'ente destinatario della proposta (colonna
+   * `rilevante_per_ente`): è il perimetro che si confronta con il realizzo
+   * degli scenari, che riguarda il solo credito dell'ente. Assente o falso
+   * nelle proposte di un redigente, dove l'ente destinatario non c'è.
+   */
+  rilevantePerEnte?: boolean;
 }
 
 export interface RiepilogoRango {

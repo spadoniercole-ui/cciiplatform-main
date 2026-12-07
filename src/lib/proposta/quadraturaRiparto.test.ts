@@ -10,19 +10,23 @@ import {
 // Un riparto in quadratura: privilegiato 10.000 al 90% (9.000), chirografario
 // 20.000 al 45% (9.000). Gli scenari realizzano per classe 9.000 + 9.000: la
 // cassa è 18.000, sotto i 30.000 di debiti ammessi, quindi il soddisfacimento è
-// parziale e la base distribuibile coincide con la cassa.
+// parziale e la base distribuibile coincide con la cassa. Le due righe sono il
+// credito dell'ente (`rilevantePerEnte`): è il perimetro con cui la capienza si
+// confronta con il realizzo.
 const righe: RigaConRango[] = [
   {
     categoriaCreditore: 'INPS',
     importoDovuto: 10_000,
     percentualeOfferta: 90,
     rangoLegale: 'PRIVILEGIATO_GENERALE',
+    rilevantePerEnte: true,
   },
   {
     categoriaCreditore: 'Banca',
     importoDovuto: 20_000,
     percentualeOfferta: 45,
     rangoLegale: 'CHIROGRAFARIO',
+    rilevantePerEnte: true,
   },
 ];
 
@@ -142,6 +146,7 @@ describe('quadratura del riparto', () => {
           importoDovuto: 20_000,
           percentualeOfferta: 50,
           rangoLegale: 'CHIROGRAFARIO',
+          rilevantePerEnte: true,
         },
       ],
       classi,
@@ -174,6 +179,42 @@ describe('quadratura del riparto', () => {
     expect(q.verifiche.every((v) => v.esito === 'NON_VERIFICABILE')).toBe(true);
     expect(q.esito).toBe('NON_VERIFICABILE');
     expect(q.dettaglio).toContain('Un dato che manca non è una verifica superata');
+  });
+
+  it('un creditore terzo nella stessa classe non falsa la capienza dell’ente', () => {
+    // Il fornitore offre 45.000 nella classe privilegiata, dove l'ente ne offre
+    // 9.000 a fronte di 9.000 di realizzo. Sommando tutte le righe la classe
+    // sforava di 45.000 — un allarme su un credito che l'ente non ha — mentre
+    // il realizzo degli scenari riguarda il solo credito dell'ente.
+    const q = quadraturaRiparto({
+      righe: [
+        ...righe,
+        {
+          categoriaCreditore: 'Fornitore privilegiato',
+          importoDovuto: 50_000,
+          percentualeOfferta: 90,
+          rangoLegale: 'PRIVILEGIATO_GENERALE',
+        },
+      ],
+      classi,
+    });
+    const v = verifica(q, 'CAPENZA_CLASSE');
+    expect(v.esito).toBe('SUPERATA');
+    expect(v.dettaglio).toContain('offerta dell’ente');
+    const privilegiata = q.classi.find((c) => c.rango === 'PRIVILEGIATO')!;
+    expect(privilegiata.offertoEnte).toBe(9_000);
+    expect(privilegiata.offerto).toBe(54_000);
+    expect(q.totaleOfferto).toBe(63_000);
+  });
+
+  it('senza una riga segnata come credito dell’ente la capienza non si inventa', () => {
+    const q = quadraturaRiparto({
+      righe: righe.map((r) => ({ ...r, rilevantePerEnte: false })),
+      classi,
+    });
+    const v = verifica(q, 'CAPENZA_CLASSE');
+    expect(v.esito).toBe('NON_VERIFICABILE');
+    expect(v.dettaglio).toContain('credito dell’ente');
   });
 
   it('la tabella per il DOCX porta le quattro righe e l’esito complessivo', () => {
