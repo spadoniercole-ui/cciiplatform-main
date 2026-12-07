@@ -141,7 +141,7 @@ export async function scaricaRelazioneDocx(
     const azienda =
       aziendaRis.success && aziendaRis.azienda ? aziendaRis.azienda.ragioneSociale : '';
 
-    // La tabella delle sei verifiche entra nel DOCX, non nel testo salvato: la
+    // La tabella delle verifiche entra nel DOCX, non nel testo salvato: la
     // relazione resta quella che si è letta, e il controllo viaggia con il file.
     const quadraturaRis = await ottieniQuadraturaRipartoAction(nomeSchema, scenarioId).catch(
       () => null

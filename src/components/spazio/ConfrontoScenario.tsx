@@ -77,7 +77,7 @@ interface Props {
   } | null;
   base?: SimulazioneBaseDocumento | null;
   sovrascritture?: Sovrascrittura[];
-  /** Le sei verifiche del riparto: offerte, cassa, classi, spese, rango. */
+  /** Le verifiche del riparto: capienza per classe, rango, base distribuibile. */
   quadratura?: QuadraturaDelRiparto | null;
 }
 

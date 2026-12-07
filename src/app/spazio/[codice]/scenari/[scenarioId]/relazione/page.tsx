@@ -41,7 +41,7 @@ export default async function RelazioneScenarioPage({
 
   const [storicoSituazione, quadraturaRis] = await Promise.all([
     leggiStoricoSituazione(contesto.nomeSchema, Number(scenarioId), 50).catch(() => []),
-    // Le sei verifiche del riparto accompagnano la relazione: è il controllo che
+    // Le verifiche del riparto accompagnano la relazione: è il controllo che
     // si rifà a mano prima di firmarla, e deve stare accanto al testo.
     ottieniQuadraturaRipartoAction(contesto.nomeSchema, Number(scenarioId)).catch(() => null),
   ]);

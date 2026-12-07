@@ -1,4 +1,4 @@
-// LA QUADRATURA DEL RIPARTO (0.258.5).
+// LA QUADRATURA DEL RIPARTO (0.258.5). Quattro righe dalla 0.258.6.
 //
 // `quadraturaCredito` confronta la stessa cifra fra fonti diverse. Qui si
 // controlla un'altra cosa: il riparto — le offerte della proposta, la cassa che
@@ -25,6 +25,24 @@
 // Per i ranghi la tolleranza è in punti percentuali, perché il confronto è fra
 // percentuali di soddisfacimento e non fra importi.
 //
+// OGNI RIGA DEVE DIRE UNA COSA DIVERSA. La prima versione ne aveva sei, e due
+// erano di troppo:
+//   - «offerte e cassa» e «base distribuibile» erano la stessa riga finché il
+//     soddisfacimento è parziale: la base è il minore fra cassa e debiti
+//     ammessi, quindi con la cassa sotto il dovuto le due verifiche
+//     confrontavano lo stesso numero con lo stesso numero. Resta una riga sola,
+//     la base, che dice anche di più: quando la cassa copre tutto, l'atteso è il
+//     dovuto e non la cassa;
+//   - «spese di procedura coperte» era quasi tautologica: le spese non arrivano
+//     da fuori, sono il lordo meno il netto delle quote, e quel netto lo
+//     calcolano gli scenari dai parametri dell'ente. La riga rifaceva il conto
+//     già fatto e poteva fallire solo su un dato interno incoerente. Il loro
+//     effetto non sparisce dal documento: la cassa è già al netto delle spese,
+//     ed è quella che la base distribuibile confronta.
+//
+// La riga della tolleranza resta: non è una verifica in più, è la sintesi che
+// dice in un colpo d'occhio quanto pesano gli scostamenti delle altre.
+//
 // Logica pura, con i suoi test.
 
 import { RANGHI, type RangoCredito } from '@/lib/triage/scenari';
@@ -35,12 +53,7 @@ import type { RigaConRango, RangoLegale } from './rangoLegale';
 export type EsitoVerificaRiparto = 'SUPERATA' | 'NON_SUPERATA' | 'NON_VERIFICABILE';
 
 export type CodiceVerificaRiparto =
-  | 'OFFERTE_CASSA'
-  | 'CAPENZA_CLASSE'
-  | 'SPESE_COPERTE'
-  | 'RISPETTO_RANGO'
-  | 'BASE_DISTRIBUIBILE'
-  | 'TOLLERANZA';
+  'CAPENZA_CLASSE' | 'RISPETTO_RANGO' | 'BASE_DISTRIBUIBILE' | 'TOLLERANZA';
 
 export interface VerificaRiparto {
   codice: CodiceVerificaRiparto;
@@ -188,38 +201,6 @@ function classiDelRiparto(righe: RigaConRango[], classi: ScenariPerClasse | null
   });
 }
 
-function verificaOfferteCassa(totaleOfferto: number | null, cassa: number | null): VerificaRiparto {
-  const etichetta = 'Somma delle offerte e cassa disponibile';
-  if (totaleOfferto === null || cassa === null) {
-    const mancante =
-      totaleOfferto === null ? 'la proposta non ha righe' : 'il realizzo netto non è calcolabile';
-    return {
-      codice: 'OFFERTE_CASSA',
-      etichetta,
-      esito: 'NON_VERIFICABILE',
-      atteso: euro(cassa),
-      trovato: euro(totaleOfferto),
-      scostamento: null,
-      dettaglio: `La somma delle offerte non si confronta con la cassa: ${mancante}.`,
-    };
-  }
-  const delta = arrotonda(totaleOfferto - cassa);
-  return {
-    codice: 'OFFERTE_CASSA',
-    etichetta,
-    esito: Math.abs(delta) <= TOLLERANZA_RIPARTO_EURO ? 'SUPERATA' : 'NON_SUPERATA',
-    atteso: euro(cassa),
-    trovato: euro(totaleOfferto),
-    scostamento: delta,
-    dettaglio:
-      Math.abs(delta) <= TOLLERANZA_RIPARTO_EURO
-        ? `Le offerte (${euro(totaleOfferto)}) pareggiano la cassa disponibile (${euro(cassa)}) entro la tolleranza di ${TOLLERANZA_RIPARTO_EURO} €.`
-        : `Le offerte (${euro(totaleOfferto)}) non pareggiano la cassa disponibile (${euro(cassa)}): ${
-            delta > 0 ? 'si distribuisce' : 'resta non distribuito'
-          } ${euro(Math.abs(delta))}.`,
-  };
-}
-
 function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
   const etichetta = 'Capienza per classe';
   const comparabili = classi.filter((c) => c.offerto !== null && c.risorse !== null);
@@ -266,73 +247,6 @@ function verificaCapienzaClassi(classi: ClasseRiparto[]): VerificaRiparto {
     dettaglio: `La classe «${peggiore.classe.etichetta}» riceve ${euro(peggiore.classe.offerto)} a fronte di ${euro(peggiore.classe.risorse)} di realizzo attribuito: sfora di ${euro(peggiore.eccesso)}.${
       sforamenti.length > 1 ? ` Altre ${sforamenti.length - 1} classi sforano.` : ''
     }`,
-  };
-}
-
-function verificaSpese(classi: ScenariPerClasse | null, cassa: number | null): VerificaRiparto {
-  const etichetta = 'Spese di procedura coperte';
-  const quote = classi?.quote ?? [];
-  const completa =
-    quote.length > 0 &&
-    quote.every(
-      (q) => valido(q.importo) && valido(q.tassoLiquidazionePct) && valido(q.nettoLiquidazione)
-    );
-
-  if (!completa) {
-    return {
-      codice: 'SPESE_COPERTE',
-      etichetta,
-      esito: 'NON_VERIFICABILE',
-      atteso: '—',
-      trovato: '—',
-      scostamento: null,
-      dettaglio:
-        'Il realizzo lordo e le spese non si ricavano: mancano le quote per classe o il tasso di realizzo di una di esse.',
-    };
-  }
-
-  const lordo = arrotonda(
-    quote.reduce(
-      (a, q) => a + ((q.importo as number) * (q.tassoLiquidazionePct as number)) / 100,
-      0
-    )
-  );
-  const netto = arrotonda(quote.reduce((a, q) => a + (q.nettoLiquidazione as number), 0));
-  const spese = arrotonda(lordo - netto);
-
-  if (spese < -TOLLERANZA_RIPARTO_EURO) {
-    return {
-      codice: 'SPESE_COPERTE',
-      etichetta,
-      esito: 'NON_SUPERATA',
-      atteso: euro(lordo),
-      trovato: euro(spese),
-      scostamento: spese,
-      dettaglio: `Le spese risultano negative (${euro(spese)}): il realizzo netto supera quello lordo, quindi il dato non è coerente.`,
-    };
-  }
-
-  if (cassa !== null && Math.abs(arrotonda(cassa - netto)) > TOLLERANZA_RIPARTO_EURO) {
-    return {
-      codice: 'SPESE_COPERTE',
-      etichetta,
-      esito: 'NON_SUPERATA',
-      atteso: euro(netto),
-      trovato: euro(cassa),
-      scostamento: arrotonda(cassa - netto),
-      dettaglio: `La cassa disponibile (${euro(cassa)}) non è il realizzo netto delle classi (${euro(netto)}): la differenza di ${euro(Math.abs(arrotonda(cassa - netto)))} non è coperta da una spiegazione.`,
-    };
-  }
-
-  const incidenza = lordo > 0 ? arrotonda((spese / lordo) * 100) : 0;
-  return {
-    codice: 'SPESE_COPERTE',
-    etichetta,
-    esito: 'SUPERATA',
-    atteso: euro(lordo),
-    trovato: euro(spese),
-    scostamento: 0,
-    dettaglio: `Il realizzo lordo (${euro(lordo)}) copre le spese di procedura (${euro(spese)}, ${punti(incidenza)} del lordo): restano ${euro(netto)}, che sono la cassa disponibile.`,
   };
 }
 
@@ -397,6 +311,12 @@ function verificaBase(
 ): { verifica: VerificaRiparto; base: number | null } {
   const etichetta = 'Totale del riparto e base distribuibile';
   if (totaleOfferto === null || totaleDovuto === null || cassa === null) {
+    const mancante =
+      totaleOfferto === null
+        ? 'la proposta non ha righe'
+        : cassa === null
+          ? 'il realizzo netto non è calcolabile'
+          : 'il totale dei debiti ammessi non è calcolabile';
     return {
       base: null,
       verifica: {
@@ -406,28 +326,56 @@ function verificaBase(
         atteso: '—',
         trovato: euro(totaleOfferto),
         scostamento: null,
-        dettaglio:
-          'La base distribuibile non si calcola: servono la cassa disponibile e il totale dei debiti ammessi, e qui ne manca almeno uno.',
+        dettaglio: `La base distribuibile non si calcola: ${mancante}.`,
       },
     };
   }
 
   const base = arrotonda(Math.min(cassa, totaleDovuto));
   const delta = arrotonda(totaleOfferto - base);
+  // Una riga, due casi: la cifra da sola non direbbe quale dei due sta parlando.
+  const percheBase =
+    cassa < totaleDovuto
+      ? `la cassa disponibile (${euro(cassa)}) non copre i debiti ammessi (${euro(
+          totaleDovuto
+        )}): con un soddisfacimento parziale la base è la cassa`
+      : `la cassa disponibile (${euro(cassa)}) copre i debiti ammessi (${euro(
+          totaleDovuto
+        )}): la base è il dovuto, perché non si distribuisce più di quanto si deve`;
+
+  if (Math.abs(delta) <= TOLLERANZA_RIPARTO_EURO) {
+    return {
+      base,
+      verifica: {
+        codice: 'BASE_DISTRIBUIBILE',
+        etichetta,
+        esito: 'SUPERATA',
+        atteso: euro(base),
+        trovato: euro(totaleOfferto),
+        scostamento: delta,
+        dettaglio: `Il riparto distribuisce ${euro(
+          totaleOfferto
+        )} e pareggia la base distribuibile (${euro(base)}) entro la tolleranza di ${
+          TOLLERANZA_RIPARTO_EURO
+        } €: ${percheBase}.`,
+      },
+    };
+  }
+
   return {
     base,
     verifica: {
       codice: 'BASE_DISTRIBUIBILE',
       etichetta,
-      esito: Math.abs(delta) <= TOLLERANZA_RIPARTO_EURO ? 'SUPERATA' : 'NON_SUPERATA',
+      esito: 'NON_SUPERATA',
       atteso: euro(base),
       trovato: euro(totaleOfferto),
       scostamento: delta,
-      dettaglio: `Il riparto distribuisce ${euro(totaleOfferto)}; la base distribuibile è ${euro(
+      dettaglio: `Il riparto distribuisce ${euro(totaleOfferto)} a fronte di una base distribuibile di ${euro(
         base
-      )}, il minore fra la cassa disponibile (${euro(cassa)}) e i debiti ammessi (${euro(
-        totaleDovuto
-      )}). Con un soddisfacimento parziale il confronto è con la cassa, non con il totale dei debiti ammessi.`,
+      )}: ${delta > 0 ? 'si distribuisce' : 'resta non distribuito'} ${euro(
+        Math.abs(delta)
+      )}. Qui ${percheBase}.`,
     },
   };
 }
@@ -483,7 +431,7 @@ function verificaTolleranza(verifiche: VerificaRiparto[]): VerificaRiparto {
 }
 
 /**
- * Le sei verifiche del riparto, dalla proposta e dagli scenari già calcolati.
+ * Le verifiche del riparto, dalla proposta e dagli scenari già calcolati.
  * Non legge il database e non inventa una cassa: se un numero manca, la
  * verifica che lo usa è «non verificabile» e lo dice.
  */
@@ -514,14 +462,14 @@ export function quadraturaRiparto(input: InputQuadraturaRiparto): QuadraturaRipa
   const classiRiparto = classiDelRiparto(righe, classi);
   const { verifica: baseVerifica, base } = verificaBase(totaleOfferto, totaleDovuto, cassa);
 
-  const primeCinque: VerificaRiparto[] = [
-    verificaOfferteCassa(totaleOfferto, cassa),
+  // Ognuna dice una cosa diversa: la capienza è un vincolo per classe, il rango
+  // è l'ordine delle percentuali, la base è il vincolo sul totale.
+  const verificheDiMerito: VerificaRiparto[] = [
     verificaCapienzaClassi(classiRiparto),
-    verificaSpese(classi, cassa),
     verificaRango(classiRiparto),
     baseVerifica,
   ];
-  const verifiche = [...primeCinque, verificaTolleranza(primeCinque)];
+  const verifiche = [...verificheDiMerito, verificaTolleranza(verificheDiMerito)];
 
   const fallite = verifiche.filter((v) => v.esito === 'NON_SUPERATA');
   const nonVerificabili = verifiche.filter((v) => v.esito === 'NON_VERIFICABILE');
@@ -534,7 +482,7 @@ export function quadraturaRiparto(input: InputQuadraturaRiparto): QuadraturaRipa
 
   const dettaglio =
     esito === 'SUPERATA'
-      ? `Il riparto quadra: sei verifiche su sei superate, con la tolleranza dichiarata di ${TOLLERANZA_RIPARTO_EURO} €.`
+      ? `Il riparto quadra: tutte e ${verifiche.length} le verifiche sono superate, con la tolleranza dichiarata di ${TOLLERANZA_RIPARTO_EURO} €.`
       : esito === 'NON_SUPERATA'
         ? `Il riparto non quadra: ${fallite
             .map((v) => v.etichetta.toLowerCase())
@@ -557,7 +505,7 @@ export function quadraturaRiparto(input: InputQuadraturaRiparto): QuadraturaRipa
 }
 
 /**
- * La tabella delle sei verifiche in Markdown, per il DOCX. Sta qui e non nel
+ * La tabella delle verifiche in Markdown, per il DOCX. Sta qui e non nel
  * generatore del documento perché il testo della tabella è parte del controllo:
  * se cambia una verifica, cambia in un posto solo.
  */

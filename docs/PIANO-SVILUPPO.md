@@ -263,7 +263,8 @@ include nel documento; il calcolo è indipendente · focus: D4
 
 **Obiettivo.** La quadratura che abbiamo confronta la stessa cifra fra fonti diverse
 (`quadraturaCredito`, tolleranza 1 €). Manca quella del **riparto**: somma delle offerte
-contro cassa, capienza per classe, spese, rango. È il controllo che un revisore fa a mano.
+contro la base distribuibile, capienza per classe, rango. È il controllo che un revisore fa a
+mano.
 
 **Cosa esiste.** `src/lib/posizionePratica/quadratura.ts` (`quadraturaCredito`, tolleranza 1 €),
 `src/lib/posizionePratica/composizione.ts` (che la impiega con prontezza e break-even),
@@ -273,24 +274,26 @@ contro cassa, capienza per classe, spese, rango. È il controllo che un revisore
 
 **Cosa fare.**
 
-1. `src/lib/proposta/quadraturaRiparto.ts` (+ test): sei verifiche, ognuna con esito
-   `SUPERATA | NON_SUPERATA | NON_VERIFICABILE` (mai «superata» per assenza di dati):
-   somma offerte = cassa disponibile; capienza per classe ≤ risorse attribuite alla classe;
-   spese di procedura coperte; rispetto del rango (nessuna classe di rango inferiore pagata
-   più della superiore); totale riparto = totale debiti ammessi; tolleranza dichiarata (1 €,
-   come `quadraturaCredito`).
+1. `src/lib/proposta/quadraturaRiparto.ts` (+ test): **quattro** verifiche, ognuna con esito
+   `SUPERATA | NON_SUPERATA | NON_VERIFICABILE` (mai «superata» per assenza di dati): capienza
+   per classe ≤ risorse attribuite alla classe; rispetto del rango (nessuna classe di rango
+   inferiore pagata più della superiore); totale del riparto = base distribuibile, cioè il
+   minore fra cassa e debiti ammessi; tolleranza dichiarata (1 €, come `quadraturaCredito`) come
+   riga di sintesi. Nella `0.258.6` sono uscite due righe che non dicevano nulla di proprio:
+   «offerte = cassa» era la stessa verifica della base finché il soddisfacimento è parziale, e
+   «spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto.
 2. Serve una funzione di composizione input→esiti che legga scenari, classi e cassa già
    esistenti, senza nuovo schema.
 3. Nella pagina del confronto scenari e nella relazione: riquadro «Quadratura del riparto»
-   con le sei righe, l'esito e il numero che non torna. Legenda colori secondo
+   con le quattro righe, l'esito e il numero che non torna. Legenda colori secondo
    `src/lib/colori/significato.ts` (+ `<LegendaColori>`).
-4. Nel DOCX: una tabella con le sei verifiche.
+4. Nel DOCX: una tabella con le quattro verifiche.
 
 **Confini.** Non cambiare `quadraturaCredito` né le formule di ricevibilità: questo è un
 controllo in più, non un altro motore. Soglie e tolleranze si scrivono in un solo posto e con
 il loro test.
 
-**Accettazione.** Quattro controlli verdi; test che coprono ognuno dei sei casi, compreso
+**Accettazione.** Quattro controlli verdi; test che coprono ognuna delle quattro righe, compreso
 «non verificabile»; in anteprima: uno scenario con una classe che sfora e il riquadro che dice
 quale e di quanto.
 
@@ -298,7 +301,7 @@ quale e di quanto.
 
 ### Punto 6 — Il verbale dell'incontro
 
-`0.258.6` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
+`0.258.7` · **5 h** · schema: **no** · dipende da: punto 1 (per il DOCX) · focus: D5
 
 **Obiettivo.** Degli atti che compongono la procedura manca il verbale dell'incontro con i
 creditori: oggi ci sono asseverazione, convocazione e memoria.
@@ -330,7 +333,7 @@ fanno gli altri corredo).
 
 ### Punto 7 — OMI e ipoteche nel quadro patrimoniale
 
-`0.258.7` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
+`0.258.8` · **7 h** · schema: **sì** · dipende da: **A** e **D** · focus: P3, P7, P5
 
 **Obiettivo.** Il patrimoniale oggi viene solo dal bilancio: attivo e passivo. Per dire quanto
 vale un immobile servono le quotazioni OMI; per dire quanto è già impegnato servono le
@@ -370,7 +373,7 @@ la fonte e il semestre di ogni valore.
 
 ### Punto 8 — L'esito della procedura diventa un dato
 
-`0.258.8` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
+`0.258.9` · **4 h** · schema: **sì** · dipende da: **A** · focus: M3 (esiti), D3
 
 **Obiettivo.** Leggiamo i decreti (`giudice/lettura`) ma non registriamo l'esito: non esiste
 un campo `esito_procedura` né un aggregato. Senza questo, «quante omologhe» non è una domanda
@@ -403,7 +406,7 @@ vero, modificarlo, vedere la storia; la query di aggregazione conta 1.
 
 ### Punto 9 — La misura che oggi non abbiamo
 
-`0.258.9` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
+`0.258.10` · **4 h** · schema: **no** · dipende da: punti 4, 8 e da `src/lib/fascicolo/evidenza.ts`
 esistente · focus: debolezze condivise (accuratezza, esiti, falso negativo)
 
 **Obiettivo.** Non abbiamo nessuna metrica: i test misurano il codice, non l'estrazione. Questo
@@ -877,10 +880,10 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
-| 6   | 0.258.6  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
-| 7   | 0.258.7  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
-| 8   | 0.258.8  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
-| 9   | 0.258.9  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 6   | 0.258.7  | Verbale dell'incontro                               | 5   | no     | D5                  | ⬜    | —         |
+| 7   | 0.258.8  | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
+| 8   | 0.258.9  | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 9   | 0.258.10 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
 | 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
 | 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
 | 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
@@ -899,13 +902,19 @@ file: resta 🟨 finché il committente non l'ha visto (§9).
 
 **Punto 5**: motore, riquadro e tabella DOCX sono fatti e i quattro controlli sono verdi; resta 🟨
 perché l'accettazione chiede, in anteprima, uno scenario con una classe che sfora — e senza il
-Postgres dedicato (**A**) la consegna toccherebbe il database delle demo.
+Postgres dedicato (**A**) la consegna toccherebbe il database delle demo. La `0.258.6` è una
+correzione fuori piano dello stesso punto: le verifiche sono scese da sei a **quattro**, perché
+«offerte = cassa» e la base distribuibile erano la stessa riga con un soddisfacimento parziale, e
+«spese coperte» rifaceva il conto lordo − netto che gli scenari hanno già fatto.
 
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
-guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2` e la sessione 1 arriva a `0.258.9`.
+guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` è la seconda
+correzione fuori piano (punto 5, quattro verifiche invece di sei): i punti dal 6 al 9 slittano di
+uno e la sessione 1 arriva a `0.258.10`; il punto 10 resta `0.259.0`, perché il numero segue
+l'ordine di consegna, non la posizione nella tabella.
 
-**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, che è una correzione fuori piano e
-non un punto). Le quattro macro: M1 = 10–12, M2 = 13–15,
+**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1` e la `0.258.6`, che sono correzioni
+fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
 
 ---

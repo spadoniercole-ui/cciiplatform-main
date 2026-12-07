@@ -1,6 +1,6 @@
 // IL RIQUADRO DELLA QUADRATURA DEL RIPARTO (0.258.5).
 //
-// Le sei verifiche in tabella, con l'esito scritto a parole e il colore che lo
+// Le verifiche in tabella, con l'esito scritto a parole e il colore che lo
 // ripete: verde superata, rosso non superata, grigio non verificabile. Il
 // numero che non torna sta nella riga, non in una nota a fondo pagina.
 

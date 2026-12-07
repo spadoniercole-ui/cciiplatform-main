@@ -26,6 +26,28 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.6 — 2026-12-07 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
+
+QUATTRO RIGHE, E OGNI RIGA UNA COSA SUA.
+
+- **Due verifiche della quadratura del riparto erano di troppo.** «Somma delle offerte e cassa
+  disponibile» e «Totale del riparto e base distribuibile» confrontavano lo stesso numero con lo
+  stesso numero finché il soddisfacimento è parziale: la base è il minore fra cassa e debiti
+  ammessi, quindi con la cassa sotto il dovuto le due righe coincidevano. Resta la base
+  distribuibile, che dice anche di più: quando la cassa copre tutto, l'atteso è il dovuto e la
+  riga lo dichiara a parole.
+- **«Spese di procedura coperte» era quasi tautologica.** Le spese non sono un dato che arriva da
+  fuori: sono il lordo meno il netto delle quote, e il netto lo calcolano gli scenari dai parametri
+  dell'ente. La riga rifaceva quel conto e poteva fallire solo su un dato interno incoerente. Il
+  loro effetto resta nel documento: la cassa è già al netto delle spese, ed è quella che la base
+  distribuibile confronta.
+- **Quattro righe, quattro cose diverse:** capienza per classe, rispetto del rango, totale del
+  riparto contro la base distribuibile e, in fondo, la tolleranza dichiarata come sintesi. Test
+  aggiornati e tabella del DOCX dietro: il suo testo nasce dalle verifiche, quindi cambia in un
+  posto solo.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.5 — 2026-12-06 _(ramo `sviluppo/sessione-1`, non ancora in produzione)_
 
 IL RIPARTO SI CONTROLLA PRIMA DI FIRMARLO.

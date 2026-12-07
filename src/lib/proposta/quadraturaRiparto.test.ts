@@ -8,8 +8,9 @@ import {
 } from './quadraturaRiparto';
 
 // Un riparto in quadratura: privilegiato 10.000 al 90% (9.000), chirografario
-// 20.000 al 45% (9.000). Gli scenari realizzano per classe 9.000 + 9.000, con
-// 2.000 di spese su 20.000 di lordo: la cassa è 18.000 e le offerte pure.
+// 20.000 al 45% (9.000). Gli scenari realizzano per classe 9.000 + 9.000: la
+// cassa è 18.000, sotto i 30.000 di debiti ammessi, quindi il soddisfacimento è
+// parziale e la base distribuibile coincide con la cassa.
 const righe: RigaConRango[] = [
   {
     categoriaCreditore: 'INPS',
@@ -57,12 +58,10 @@ const verifica = (q: ReturnType<typeof quadraturaRiparto>, codice: string) =>
   q.verifiche.find((v) => v.codice === codice)!;
 
 describe('quadratura del riparto', () => {
-  it('un riparto coerente supera tutte e sei le verifiche', () => {
+  it('un riparto coerente supera tutte le verifiche', () => {
     const q = quadraturaRiparto({ righe, classi });
-    expect(q.verifiche).toHaveLength(6);
+    expect(q.verifiche).toHaveLength(4);
     expect(q.verifiche.map((v) => v.esito)).toEqual([
-      'SUPERATA',
-      'SUPERATA',
       'SUPERATA',
       'SUPERATA',
       'SUPERATA',
@@ -71,16 +70,38 @@ describe('quadratura del riparto', () => {
     expect(q.esito).toBe('SUPERATA');
     expect(q.cassaDisponibile).toBe(18_000);
     expect(q.baseDistribuibile).toBe(18_000);
-    expect(q.dettaglio).toContain('sei verifiche su sei');
+    expect(q.dettaglio).toContain('tutte e 4 le verifiche');
   });
 
-  it('offerte e cassa che non pareggiano dicono di quanto', () => {
-    const q = quadraturaRiparto({
-      righe,
-      classi,
-      cassaDisponibile: 17_500,
-    });
-    const v = verifica(q, 'OFFERTE_CASSA');
+  it('quattro righe, e nessuna rifà il conto di un’altra', () => {
+    const q = quadraturaRiparto({ righe, classi });
+    expect(q.verifiche.map((v) => v.codice)).toEqual([
+      'CAPENZA_CLASSE',
+      'RISPETTO_RANGO',
+      'BASE_DISTRIBUIBILE',
+      'TOLLERANZA',
+    ]);
+    // Il totale delle offerte contro la cassa stava in due righe: era la stessa
+    // verifica della base, che con un soddisfacimento parziale vale la cassa.
+    expect(q.baseDistribuibile).toBe(q.cassaDisponibile);
+    // E le spese non hanno più una riga: sono lordo − netto delle quote degli
+    // scenari, cioè un conto già fatto, non un dato da controllare.
+    expect(q.verifiche.some((v) => /spes/i.test(v.etichetta))).toBe(false);
+  });
+
+  it('con un soddisfacimento parziale la base è la cassa, non il totale ammesso', () => {
+    const q = quadraturaRiparto({ righe, classi });
+    const v = verifica(q, 'BASE_DISTRIBUIBILE');
+    expect(v.esito).toBe('SUPERATA');
+    expect(q.baseDistribuibile).toBe(18_000);
+    expect(q.totaleDovuto).toBe(30_000);
+    expect(v.dettaglio).toContain('non copre i debiti ammessi');
+    expect(v.dettaglio).toContain('30.000 €');
+  });
+
+  it('offerte e base che non pareggiano dicono di quanto', () => {
+    const q = quadraturaRiparto({ righe, classi, cassaDisponibile: 17_500 });
+    const v = verifica(q, 'BASE_DISTRIBUIBILE');
     expect(v.esito).toBe('NON_SUPERATA');
     expect(v.scostamento).toBe(500);
     expect(v.dettaglio).toContain('500 €');
@@ -93,13 +114,23 @@ describe('quadratura del riparto', () => {
       classi,
       cassaDisponibile: 18_000 + TOLLERANZA_RIPARTO_EURO,
     });
-    expect(verifica(q, 'OFFERTE_CASSA').esito).toBe('SUPERATA');
+    expect(verifica(q, 'BASE_DISTRIBUIBILE').esito).toBe('SUPERATA');
     const q2 = quadraturaRiparto({
       righe,
       classi,
       cassaDisponibile: 18_000 + TOLLERANZA_RIPARTO_EURO + 1,
     });
-    expect(verifica(q2, 'OFFERTE_CASSA').esito).toBe('NON_SUPERATA');
+    expect(verifica(q2, 'BASE_DISTRIBUIBILE').esito).toBe('NON_SUPERATA');
+  });
+
+  it('quando la cassa copre il dovuto la base è il dovuto', () => {
+    const q = quadraturaRiparto({ righe, classi, cassaDisponibile: 30_000 });
+    const v = verifica(q, 'BASE_DISTRIBUIBILE');
+    expect(q.baseDistribuibile).toBe(30_000);
+    expect(v.esito).toBe('NON_SUPERATA');
+    expect(v.scostamento).toBe(-12_000);
+    expect(v.dettaglio).toContain('copre i debiti ammessi');
+    expect(v.dettaglio).toContain('resta non distribuito');
   });
 
   it('la classe che sfora è nominata, con l’importo che la supera', () => {
@@ -122,13 +153,6 @@ describe('quadratura del riparto', () => {
     expect(v.scostamento).toBe(1_000);
   });
 
-  it('le spese non coperte dalla cassa sono una verifica a sé', () => {
-    const q = quadraturaRiparto({ righe, classi, cassaDisponibile: 30_000 });
-    const v = verifica(q, 'SPESE_COPERTE');
-    expect(v.esito).toBe('NON_SUPERATA');
-    expect(v.dettaglio).toContain('realizzo netto delle classi');
-  });
-
   it('una classe inferiore pagata più della superiore viola il rango', () => {
     const q = quadraturaRiparto({
       righe: [
@@ -144,28 +168,18 @@ describe('quadratura del riparto', () => {
     expect(v.dettaglio).toContain('% in più');
   });
 
-  it('con un soddisfacimento parziale la base è la cassa, non il totale ammesso', () => {
-    const q = quadraturaRiparto({ righe, classi });
-    const v = verifica(q, 'BASE_DISTRIBUIBILE');
-    expect(v.esito).toBe('SUPERATA');
-    expect(q.baseDistribuibile).toBe(18_000);
-    expect(q.totaleDovuto).toBe(30_000);
-    expect(v.dettaglio).toContain('minore fra la cassa disponibile');
-    expect(v.dettaglio).toContain('30.000 €');
-  });
-
   it('senza dati nessuna verifica è superata: sono tutte non verificabili', () => {
     const q = quadraturaRiparto({ righe: [], classi: null });
-    expect(q.verifiche).toHaveLength(6);
+    expect(q.verifiche).toHaveLength(4);
     expect(q.verifiche.every((v) => v.esito === 'NON_VERIFICABILE')).toBe(true);
     expect(q.esito).toBe('NON_VERIFICABILE');
     expect(q.dettaglio).toContain('Un dato che manca non è una verifica superata');
   });
 
-  it('la tabella per il DOCX porta le sei righe e l’esito complessivo', () => {
+  it('la tabella per il DOCX porta le quattro righe e l’esito complessivo', () => {
     const testo = tabellaQuadraturaRiparto(quadraturaRiparto({ righe, classi }));
     expect(testo).toContain('## Quadratura del riparto');
-    expect(testo.match(/^\| (?!Verifica|---)/gm)).toHaveLength(6);
+    expect(testo.match(/^\| (?!Verifica|---)/gm)).toHaveLength(4);
     expect(testo).toContain('| Verifica | Esito | Atteso | Trovato |');
   });
 });
