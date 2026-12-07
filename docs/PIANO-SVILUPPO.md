@@ -327,9 +327,10 @@ creditori: oggi ci sono asseverazione, convocazione e memoria.
 **Confini.** Non è un verbale firmato né un atto depositabile: resta una bozza, e la pagina lo
 dice. Nessun invio, nessuna firma (perimetro D6).
 
-**Accettazione.** Quattro controlli verdi; in anteprima: generare il verbale su uno scenario
-redigente, modificarlo, scaricare il DOCX; su una proposta ricevuta l'azione rifiuta (come già
-fanno gli altri corredo).
+**Accettazione.** Quattro controlli verdi; in anteprima: la card del verbale fra i documenti di
+corredo, la generazione della bozza, il salvataggio e lo scarico del DOCX; su una proposta ricevuta
+l'azione rifiuta (come già fanno gli altri corredo). Il punto si chiude quando il file è stato aperto
+in Word.
 
 ---
 
@@ -920,6 +921,14 @@ dei prompt sono usciti dall'azione in `src/lib/documentiCorredo/prompt.ts`, che 
 in un file `'use server'` si esportano solo funzioni async, e il prompt è comportamento da provare.
 Resta 🟨: l'anteprima è bloccata dal Postgres dedicato (**A**) e il DOCX non è stato aperto in Word.
 
+**Consegna del ramo.** La PR **#32** (`sviluppo/sessione-1` → `main`) è aperta e la consegna sul
+commit `ce7f06d` è verificata: le anteprime `cciiplatform-main` e `cciiweb-40` sono pronte e la CI è
+1 su 1 verde (run `47809679425`); la versione del commit è `0.258.9` in `package.json`, in
+`APP_VERSION` e nel CHANGELOG. Anteprima pronta non vuol dire pagina guardata: lo scope Preview di
+`DATABASE_URL` è ancora quello delle demo (**A**), quindi i punti 5 e 6 restano 🟨. Il commit
+`ce7f06d` porta anche la correzione fuori piano della prova dell'azzeramento, che non sfora più i 5 s
+sotto carico.
+
 Le versioni dei punti 2–9 sono slittate di una posizione perché la `0.258.1` è la correzione della
 guardia del punto 1, fuori piano: il punto 2 parte da `0.258.2`. La `0.258.6` e la `0.258.7` sono altre due
 correzioni fuori piano (punto 5: quattro verifiche invece di sei, e il perimetro della capienza):
@@ -949,10 +958,16 @@ visto davvero (e cosa no).
 | 2026-12-07 | 6 — Verbale dell'incontro     | 0.258.9  | `5b9e8bd` | non eseguita       | nuovo tipo `VERBALE`, eventuale, card in elenco e DOCX come gli altri (nessuno schema nuovo: `tipo` è già testo). Prompt con gli otto punti dell'incontro (data e luogo, presenti, creditori rappresentati, punti trattati, posizioni espresse, accordi raggiunti, punti aperti, rinvio) e con la regola «non risulta» per ciò che il quadro non dice. Prompt estratti in `src/lib/documentiCorredo/prompt.ts` per poter essere provati; 8 test nuovi sui metadati e sui testi. Quattro controlli verdi (2.473 test passati, 10 saltati, 17 todo). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo; il DOCX non è stato aperto in Word |
 | 2026-12-07 | 0.258.8 fuori piano: punto 5 | 0.258.8  | `d6d24e7` | non eseguita       | anche il totale del riparto e la base distribuibile si contano sulle righe dell'ente (`rilevante_per_ente`): la cassa è il realizzo del solo credito dell'ente, e sommare le offerte dei terzi produceva lo stesso falso allarme corretto nella capienza. Senza righe dell'ente la base è «non verificabile», non zero; l'ordine dei ranghi resta sull'intera proposta, perché confronta percentuali e non importi. Due test aggiunti e uno esteso. Quattro controlli verdi: type-check, lint e build exit 0; `npm test` 2.463 passati, 10 saltati, 17 todo, con due timeout della prova di backup `azzeramento.test.ts` sotto carico (da sola passa in 6,9 s + 4,7 s, oltre i 5 s del timeout: il flake noto). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo
 | 2026-12-07 | 0.258.7 fuori piano: punto 5 | 0.258.7  | `cdf2383` | non eseguita       | la capienza per classe si misura sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`), perché il realizzo degli scenari è del suo credito: un creditore terzo non produce più falsi allarmi, senza righe dell'ente la verifica è «non verificabile», e una classe rimasta senza offerte dell'ente non passa per somma zero (resta «non verificabile», con la classe nominata). Tre test aggiunti; quattro controlli verdi (2.463 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
+| 2026-12-07 | PR #32: ramo `sviluppo/sessione-1` (punti 5 e 6) | 0.258.9  | `ce7f06d` | Ready (2 min 19 s), due progetti | `npm run consegna` verde: anteprime `cciiplatform-main` e `cciiweb-40` pronte e CI 1 su 1 verde (run `47809679425`); versione del commit `0.258.9` in `package.json`, `APP_VERSION` e CHANGELOG. Porta anche la stabilizzazione di `src/lib/backup/azzeramento.test.ts` (una sola istanza PGlite per file, pulizia fra i test, timeout dichiarati; nessun `expect` cambiato). Le pagine non sono state aperte: l'anteprima è pronta ma lo scope Preview di `DATABASE_URL` è ancora quello delle demo (**A**), quindi le accettazioni dei punti 5 e 6 restano da vedere |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
 punto a piano (stato e registro). Nel §8 la colonna Commit indica il commit di chiusura; nel registro
 quello della consegna verificata.
+
+La riga della PR #32 non chiude un punto: registra l'esito di `npm run consegna` sul ramo, dove
+anteprima e CI corrono per la prima volta insieme con tutto il lavoro della sessione 1. I punti 5 e
+6 si chiudono quando le loro accettazioni sono state viste in pagina e in Word, non quando la PR è
+verde.
 
 ---
 
