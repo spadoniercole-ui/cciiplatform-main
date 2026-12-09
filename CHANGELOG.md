@@ -44,7 +44,9 @@ I REDDITI DEL NUCLEO FAMILIARE.
   scrivono con i permessi dell'azienda (`report` o `scenari`).
 - **Relazione**: il quadro reddituale entra nel prompt della relazione e la tabella deterministica
   si aggiunge al testo salvato (e quindi al DOCX del punto 1), così i buchi e il totale incompleto
-  non dipendono dal modello.
+  non dipendono dal modello. L'aggiunta è `relazioneConQuadroRedditi` in `src/lib/redditi/quadro.ts`,
+  provata senza chiave AI: dato un nucleo con un buco, il testo salvato contiene `[mancante]`, il
+  totale `(incompleto)` e la nota che nomina l'anno, dopo il testo del modello.
 - Quattro controlli verdi: `type-check`, `lint`, `test`, `build`; `check:rotte` verde.
 
 ---

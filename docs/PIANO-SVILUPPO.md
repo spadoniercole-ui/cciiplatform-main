@@ -920,11 +920,14 @@ file: resta 🟨 finché il committente non l'ha visto (§9).
 totali per anno e per membro, media dei percettori e buchi dichiarati, pagina «Redditi del nucleo
 familiare» nel percorso Redigente e tabella deterministica aggiunta alla relazione (e quindi al
 DOCX). La voce «Redditi del nucleo» apre la sezione 5 della lavorazione. Quattro controlli verdi
-(2.481 test passati, 10 saltati, 17 todo) e `check:rotte` verde. La versione è `0.258.12` perché
+(2.483 test passati, 10 saltati, 17 todo) e `check:rotte` verde. La versione è `0.258.12` perché
 il numero segue l'ordine di consegna: la `0.258.10` e la `0.258.11` sono i punti 2 e 3, ancora
-sui loro rami. Resta 🟨 per due motivi: l'anteprima è bloccata dal Postgres dedicato (**A**), e la
-relazione non è stata generata perché il demo PGlite non ha la chiave AI — quindi la sezione nel
-documento non è stata vista. Vista a schermo, sul demo: due membri, due anni, il 2025 completo
+sui loro rami. La sezione della relazione non è stata generata (il demo PGlite non ha la chiave
+AI), ma il testo che si salva e finisce nel DOCX è provato senza modello: `relazioneConQuadroRedditi`
+in `src/lib/redditi/quadro.ts` aggiunge la tabella dopo il testo del modello, e una prova con un
+nucleo con un buco verifica che il testo salvato contenga `[mancante]`, il totale `(incompleto)` e
+la nota che nomina l'anno. Resta 🟨 per due motivi: l'anteprima è bloccata dal Postgres dedicato
+(**A**), e il DOCX con quella sezione non è stato aperto in Word. Vista a schermo, sul demo: due membri, due anni, il 2025 completo
 (€ 30.000, media € 15.000 su 2 percettori) e il 2026 con il coniuge mancante (€ 20.000 dichiarati
 incompleti, «manca un reddito», `[mancante]` nel testo); i dati restano dopo il ricaricamento.
 

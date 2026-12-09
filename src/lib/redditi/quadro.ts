@@ -192,3 +192,16 @@ export function testoQuadroRedditi(quadro: QuadroRedditi): string {
     ...(note.length ? ['', ...note] : []),
   ].join('\n');
 }
+
+export const INTESTAZIONE_QUADRO_REDDITI = '## Quadro reddituale del nucleo familiare';
+
+/**
+ * La relazione come viene salvata, e quindi come finisce nel DOCX: il testo
+ * del modello e, sotto, la tabella calcolata dalla piattaforma. I buchi non
+ * passano dal modello: `[mancante]` e «(incompleto)» restano quelli del dato.
+ * Senza tabella il testo salvato è quello del modello, senza modifiche.
+ */
+export function relazioneConQuadroRedditi(testoModello: string, tabella: string): string {
+  if (!tabella.trim()) return testoModello;
+  return `${testoModello}\n\n${INTESTAZIONE_QUADRO_REDDITI}\n\n${tabella}\n\nSezione aggiunta dalla piattaforma sul dato inserito nel fascicolo: non è un giudizio del modello.\n`;
+}

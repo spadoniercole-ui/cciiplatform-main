@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { componiQuadroRedditi, testoQuadroRedditi, type RedditoNucleo } from './quadro';
+import {
+  INTESTAZIONE_QUADRO_REDDITI,
+  componiQuadroRedditi,
+  relazioneConQuadroRedditi,
+  testoQuadroRedditi,
+  type RedditoNucleo,
+} from './quadro';
 
 const membri = [
   { etichetta: 'Debitore (M.R.)', ruolo: 'DEBITORE' },
@@ -109,5 +115,41 @@ describe('quadro reddituale del nucleo familiare', () => {
     expect(testoQuadroRedditi(componiQuadroRedditi([], []))).toBe(
       'Nessun reddito del nucleo familiare è stato ancora inserito.'
     );
+  });
+});
+
+describe('quadro reddituale nel testo salvato della relazione', () => {
+  it('un nucleo con un buco porta nel testo salvato la tabella con [mancante] e il totale incompleto', () => {
+    const quadro = componiQuadroRedditi(membri, [
+      reddito('Debitore (M.R.)', 2025, 20_000),
+      reddito('Coniuge (A.R.)', 2025, 10_000),
+      reddito('Debitore (M.R.)', 2026, 20_000),
+    ]);
+
+    const testoSalvato = relazioneConQuadroRedditi(
+      '## Premessa\n\nTesto del modello.',
+      testoQuadroRedditi(quadro)
+    );
+
+    // Il buco del coniuge nel 2026 e il totale parziale dello stesso anno.
+    expect(testoSalvato).toContain(
+      '| Coniuge (A.R.) | € 10.000 | [mancante] | € 10.000 (incompleto) |'
+    );
+    expect(testoSalvato).toContain('| **Totale** | € 30.000 | € 20.000 (incompleto) | € 50.000 |');
+    expect(testoSalvato).toContain('Il totale del 2026 è incompleto: manca un reddito.');
+
+    // La sezione è quella che il punto 1 legge come tabella, e arriva dopo il modello.
+    expect(testoSalvato).toContain(INTESTAZIONE_QUADRO_REDDITI);
+    expect(testoSalvato.indexOf(INTESTAZIONE_QUADRO_REDDITI)).toBeGreaterThan(
+      testoSalvato.indexOf('Testo del modello.')
+    );
+
+    // Il buco non diventa zero.
+    expect(testoSalvato).not.toContain('€ 0 ');
+  });
+
+  it('senza tabella il testo salvato resta quello del modello', () => {
+    expect(relazioneConQuadroRedditi('Solo il modello.', '')).toBe('Solo il modello.');
+    expect(relazioneConQuadroRedditi('Solo il modello.', '   ')).toBe('Solo il modello.');
   });
 });

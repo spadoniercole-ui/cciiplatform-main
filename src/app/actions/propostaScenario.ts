@@ -53,7 +53,7 @@ import {
   ISTRUZIONI_RELAZIONE_RICEVENTE,
 } from '@/lib/relazione/contestoRicevente';
 import { bloccoSituazioneRelazione } from '@/lib/relazione/situazione';
-import { testoQuadroRedditi } from '@/lib/redditi/quadro';
+import { relazioneConQuadroRedditi, testoQuadroRedditi } from '@/lib/redditi/quadro';
 import { leggiStoricoSituazione } from '@/lib/scenari/storicoSituazione';
 import { ottienePosizioneAggiornata } from '@/app/actions/posizioneAggiornata';
 import { ottieniDebitiVera } from '@/app/actions/posizioneVera';
@@ -1091,9 +1091,7 @@ Elabora la relazione di valutazione della proposta seguendo la struttura prescri
     const testoFinale = notaCorrezione(esitoCorr) + esitoCorr.testo;
     // La tabella dei redditi è un dato, non un testo del modello: si aggiunge
     // al documento così come è stata calcolata, con i buchi dichiarati.
-    const testoConRedditi = tabellaRedditi
-      ? `${testoFinale}\n\n## Quadro reddituale del nucleo familiare\n\n${tabellaRedditi}\n\nSezione aggiunta dalla piattaforma sul dato inserito nel fascicolo: non è un giudizio del modello.\n`
-      : testoFinale;
+    const testoConRedditi = relazioneConQuadroRedditi(testoFinale, tabellaRedditi);
     await salvaVersioneRelazioneAction(nomeSchema, scenarioId, testoConRedditi);
 
     // Solo Ricevente: la generazione riuscita della relazione è il
