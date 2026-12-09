@@ -71,7 +71,7 @@ function modelloVuoto(tipo: TipoModelloDocumento): string {
   );
 }
 
-export function ModelliDocumentoManager({ nomeSchema }: { nomeSchema: string; codice: string }) {
+export function ModelliDocumentoManager({ nomeSchema }: { nomeSchema: string }) {
   const [tipo, setTipo] = useState<TipoModelloDocumento>('ASSEVERAZIONE');
   const [modelli, setModelli] = useState<ModelloDocumentoSpazio[]>([]);
   const [idScelto, setIdScelto] = useState<number | null>(null);

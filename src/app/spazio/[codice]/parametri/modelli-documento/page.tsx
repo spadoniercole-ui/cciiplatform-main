@@ -19,7 +19,7 @@ export default async function ModelliDocumentoPage({
     <div className="max-w-5xl space-y-4">
       <LinkRitorno codice={codice} ritorno={ritorno} />
       <div className="bg-white border border-slate-200 rounded-xl p-6">
-        <ModelliDocumentoManager nomeSchema={contesto.nomeSchema} codice={codice} />
+        <ModelliDocumentoManager nomeSchema={contesto.nomeSchema} />
       </div>
     </div>
   );

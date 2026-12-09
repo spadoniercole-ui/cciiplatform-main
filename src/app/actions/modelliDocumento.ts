@@ -58,6 +58,8 @@ export interface EsitoModelliDocumento {
 export interface EsitoSalvataggioModello {
   success: boolean;
   id?: number;
+  /** Quante righe il ripristino ha tolto: `id` resta un id. */
+  eliminati?: number;
   error?: string;
 }
 
@@ -240,7 +242,7 @@ export async function ripristinaTipoModelloAction(
       `DELETE FROM "${nomeSchema}".modelli_documento WHERE tipo = $1`,
       [tipo]
     );
-    return { success: true, id: esito.rowCount ?? 0 };
+    return { success: true, eliminati: esito.rowCount ?? 0 };
   } catch (error: unknown) {
     return {
       success: false,
