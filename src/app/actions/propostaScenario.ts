@@ -53,6 +53,7 @@ import {
   ISTRUZIONI_RELAZIONE_RICEVENTE,
 } from '@/lib/relazione/contestoRicevente';
 import { bloccoSituazioneRelazione } from '@/lib/relazione/situazione';
+import { testoQuadroRedditi } from '@/lib/redditi/quadro';
 import { leggiStoricoSituazione } from '@/lib/scenari/storicoSituazione';
 import { ottienePosizioneAggiornata } from '@/app/actions/posizioneAggiornata';
 import { ottieniDebitiVera } from '@/app/actions/posizioneVera';
@@ -999,6 +1000,25 @@ ${righeProposta
       storico: await leggiStoricoSituazione(nomeSchema, scenarioId, 50).catch(() => []),
     });
 
+    // QUADRO REDDITUALE DEL NUCLEO (0.258.12): un dato dell'azienda, non del
+    // modello. La tabella si riproduce nel documento così com'è (dopo il testo
+    // del modello), e il modello la legge per commentarla — senza stimare i
+    // buchi: `[mancante]` resta un dato mancante, non zero.
+    let tabellaRedditi = '';
+    const bloccoRedditi = await (async () => {
+      try {
+        const { ottieniNucleoFamiliareAction } = await import('@/app/actions/nucleoFamiliare');
+        const redditiRis = await ottieniNucleoFamiliareAction(nomeSchema, scenario.aziendaId);
+        if (!redditiRis.success || !redditiRis.nucleo || redditiRis.nucleo.redditi.length === 0)
+          return '';
+        tabellaRedditi = testoQuadroRedditi(redditiRis.nucleo.quadro);
+        return `\nQUADRO REDDITUALE DEL NUCLEO FAMILIARE — dato inserito dalla piattaforma, da riportare fedelmente:\n${tabellaRedditi}\nLa tabella è già nel documento: commentala nella sezione quantitativa solo se aggiunge qualcosa, senza ripeterla e senza stimare i redditi mancanti.\n`;
+      } catch (errore) {
+        console.error('[generaRelazionePropostaAction] Redditi del nucleo non letti:', errore);
+        return '';
+      }
+    })();
+
     const userPrompt = `
 SCENARIO: ${scenario.nome} (${scenario.ragioneSocialeAzienda})
 CODICE ATECO DELL'AZIENDA: ${aziendaRisultato.success && aziendaRisultato.azienda?.codiceAteco ? aziendaRisultato.azienda.codiceAteco : 'non indicato — se manca, la ricerca settoriale nella sezione 2bis non può essere mirata, dichiaralo esplicitamente invece di generalizzare'}
@@ -1041,7 +1061,7 @@ ${
 
 ${isRicevuta ? contestoRicevente : costruisciBloccoQuantitativo(ultimoBilancio, codiciAbilitati, trend)}
 
-${bloccoSituazione}
+${bloccoSituazione}${bloccoRedditi}
 
 Elabora la relazione di valutazione della proposta seguendo la struttura prescritta.
 `;
@@ -1069,7 +1089,12 @@ Elabora la relazione di valutazione della proposta seguendo la struttura prescri
     // mai sovrascritta — utile per entrambi i percorsi.
     const esitoCorr = await correggiConRevisore(anthropic, bloccoTesto.text, 'RELAZIONE_SCENARIO');
     const testoFinale = notaCorrezione(esitoCorr) + esitoCorr.testo;
-    await salvaVersioneRelazioneAction(nomeSchema, scenarioId, testoFinale);
+    // La tabella dei redditi è un dato, non un testo del modello: si aggiunge
+    // al documento così come è stata calcolata, con i buchi dichiarati.
+    const testoConRedditi = tabellaRedditi
+      ? `${testoFinale}\n\n## Quadro reddituale del nucleo familiare\n\n${tabellaRedditi}\n\nSezione aggiunta dalla piattaforma sul dato inserito nel fascicolo: non è un giudizio del modello.\n`
+      : testoFinale;
+    await salvaVersioneRelazioneAction(nomeSchema, scenarioId, testoConRedditi);
 
     // Solo Ricevente: la generazione riuscita della relazione è il
     // momento in cui lo scenario si congela in sola lettura permanente
@@ -1083,7 +1108,7 @@ Elabora la relazione di valutazione della proposta seguendo la struttura prescri
 
     return {
       success: true,
-      relazione: bloccoTesto.text,
+      relazione: testoConRedditi,
       troncata: response.stop_reason === 'max_tokens',
     };
   } catch (error: any) {

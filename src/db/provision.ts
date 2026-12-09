@@ -1895,6 +1895,36 @@ export async function assicuraTabellaDocumentiOrigine(nomeSchema: string): Promi
   );
 }
 
+/**
+ * Il nucleo familiare e i suoi redditi (0.258.12): una riga per
+ * (azienda, membro, anno). Vive sull'azienda, come lo storico XBRL: il nucleo e
+ * i redditi non cambiano da uno scenario all'altro della stessa azienda.
+ *
+ * `reddito` è NULL quando il dato non c'è: non è zero, e la pagina lo scrive
+ * «mancante». `documentato` dice se il reddito ha un documento dietro;
+ * `documento_id` lo collega quando il file è passato dalla piattaforma.
+ */
+export async function assicuraTabellaNucleoFamiliare(nomeSchema: string): Promise<void> {
+  const s = sql.identifier(nomeSchema);
+  await assicuraTabellaDocumentiOrigine(nomeSchema); // serve per la FK
+  await eseguiDdlTenant(
+    sql`CREATE TABLE IF NOT EXISTS ${s}.nucleo_familiare (
+      id SERIAL PRIMARY KEY,
+      azienda_id INTEGER NOT NULL REFERENCES ${s}.aziende(id) ON DELETE CASCADE,
+      membro TEXT NOT NULL,
+      ruolo TEXT NOT NULL DEFAULT 'ALTRO',
+      anno INTEGER NOT NULL,
+      reddito NUMERIC,
+      documentato BOOLEAN NOT NULL DEFAULT false,
+      documento_id INTEGER REFERENCES ${s}.documenti_origine(id) ON DELETE SET NULL,
+      note TEXT,
+      creato_il TIMESTAMP NOT NULL DEFAULT now(),
+      aggiornato_il TIMESTAMP NOT NULL DEFAULT now(),
+      UNIQUE (azienda_id, membro, anno)
+    )`
+  );
+}
+
 export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<void> {
   const s = sql.identifier(nomeSchema);
   await assicuraTabelleScenari(nomeSchema); // serve scenari per la FK

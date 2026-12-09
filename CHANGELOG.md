@@ -26,6 +26,29 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.12 — 2026-12-09 _(ramo `sviluppo/punto-4`, non ancora in produzione)_
+
+I REDDITI DEL NUCLEO FAMILIARE.
+
+- **Tabella `nucleo_familiare`** (`assicuraTabellaNucleoFamiliare`): una riga per azienda, membro e
+  anno. `reddito` è `NUMERIC` e resta NULL quando il dato manca; `documentato` dice se c'è un
+  documento dietro, `documento_id` lo collega quando il file è passato dalla piattaforma. Vive
+  sull'azienda, non sullo scenario: vale per tutti i suoi scenari, come lo storico XBRL.
+- **`src/lib/redditi/quadro.ts`** (+ test): totali per anno e per membro, media dei percettori,
+  conteggio dei redditi da documentare. Un anno senza dati ha totale `null`, mai zero; un anno con
+  un buco ha un totale parziale dichiarato incompleto. `testoQuadroRedditi` produce la tabella
+  Markdown con `[mancante]` al posto del buco e con la nota «incompleto» accanto al totale.
+- **Pagina «Redditi del nucleo familiare»** nel percorso Redigente, con la card nella sezione
+  «Documenti e Relazione»: membri in riga, anni in colonna, celle modificabili, aggiunta di membri
+  e anni, totale per anno con media e percettori, copia del quadro in Markdown. Le azioni leggono e
+  scrivono con i permessi dell'azienda (`report` o `scenari`).
+- **Relazione**: il quadro reddituale entra nel prompt della relazione e la tabella deterministica
+  si aggiunge al testo salvato (e quindi al DOCX del punto 1), così i buchi e il totale incompleto
+  non dipendono dal modello.
+- Quattro controlli verdi: `type-check`, `lint`, `test`, `build`; `check:rotte` verde.
+
+---
+
 ## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.
