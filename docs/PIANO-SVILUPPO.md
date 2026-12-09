@@ -160,7 +160,12 @@ solo dopo averla vista.
 
 ### Punto 2 — Il modello del documento è dello spazio, non del codice
 
-`0.258.2` · **6 h** · schema: **sì** · dipende da: **A** · focus: L3, P7
+`0.258.2` · **6 h** · schema: **sì** · dipende da: nessun blocco esterno · focus: L3, P7
+
+Lo schema è nuovo e additivo: una tabella `IF NOT EXISTS` per tenant, creata al primo uso,
+senza `ALTER` e senza migrazione di dati. Codice e accettazione non toccano il database delle
+demo, quindi il Postgres dedicato all'anteprima (**A**) serve solo per la prova su Vercel, che
+resta da fare (vedi «Accettazione»).
 
 **Obiettivo.** Ogni tribunale e ogni studio ha il suo modello di asseverazione. Oggi il
 modello sta nel codice: questo punto lo rende modificabile dallo spazio, senza riscrivere
@@ -174,9 +179,10 @@ DOCX del punto 1, le pagine dei parametri di spazio (`src/app/actions/parametriS
 
 1. `assicuraTabellaModelliDocumento(nomeSchema)` in `src/db/provision.ts`, dove vivono le altre
    `assicura…` dei tenant (idempotente,
-   compatibile con i tenant esistenti) con `modelli_documento`: `id`, `tipo` (relazione,
-   asseverazione, convocazione, memoria, verbale), `nome`, `contenuto` jsonb (il
-   `ModelloDocumento`), `predefinito` boolean, `creato_il`, `aggiornato_il`.
+   compatibile con i tenant esistenti) con `modelli_documento`: `id`, `tipo` (asseverazione,
+   convocazione, verbale, memoria — i quattro di `DOCUMENTI_CORREDO`), `nome`, `contenuto` jsonb
+   (il `ModelloDocumento`), `predefinito` boolean, `creato_il`, `aggiornato_il`. La relazione non
+   è un documento di corredo (vive in `relazione_generazioni`) e resta fuori da questo punto.
 2. `src/lib/documenti/modelliSpazio.ts` (+ test): validazione del JSON in ingresso con
    `ErroreModello`, un solo predefinito per tipo, ritorno al predefinito di codice se lo spazio
    non ne ha. Il modello di codice resta la rete di sicurezza: uno spazio senza modelli
@@ -185,15 +191,19 @@ DOCX del punto 1, le pagine dei parametri di spazio (`src/app/actions/parametriS
    editor del contenuto (textarea JSON con anteprima dei blocchi e delle variabili mancanti) e
    pulsante «Ripristina il modello di codice». Guardie: `soloAdmin: true` per scrivere,
    lettura con il modulo della pagina.
-4. Il punto 1 usa il modello dello spazio se c'è, altrimenti quello di codice.
+4. Il punto 1 usa il modello dello spazio se c'è, altrimenti quello di codice. Qui «modello di
+   codice» è il percorso di oggi: il testo prodotto dall'AI, convertito da `daTesto`. Con un
+   modello dello spazio, il modello sostituisce il documento per quel tipo.
 
 **Confini.** Non introdurre un editor visuale drag-and-drop: il JSON con anteprima basta e
 regge il confronto con i modelli CNDCEC del punto 21. Non migrare i dati esistenti: non ce ne
 sono.
 
-**Accettazione.** Quattro controlli verdi; su copia del database, l'auto-inizializzazione applicata due
-volte non cambia niente (idempotenza); in anteprima: creare un modello con una variabile in
-più, scaricare il DOCX e vederla; cancellarlo e vedere che torna il modello di codice.
+**Accettazione.** Quattro controlli verdi; sul database del demo locale (`npm run demo`, PGlite,
+spazio `RICEVENTE-LOCALE-2026-001`) l'auto-inizializzazione applicata due volte non cambia niente
+(idempotenza); sempre sul demo locale: creare un modello con una variabile in più, scaricare il
+DOCX e vederla, cancellarlo e vedere che torna il percorso attuale. L'anteprima Vercel resta da
+fare quando **A** è sbloccato: finché non è fatta, il punto resta 🟨 e non si chiude.
 
 ---
 
