@@ -277,7 +277,13 @@ export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }:
             ) : (
               <p className="text-xs text-slate-400">
                 Non ancora generato — l&apos;assistente scriverà una bozza sulla base del quadro
-                raccolto per questo scenario.
+                raccolto per questo scenario.{' '}
+                {tipiConModello.includes(meta.tipo) && (
+                  <>
+                    Il DOCX esce comunque dal{' '}
+                    <strong className="text-slate-500">modello predefinito dello spazio</strong>.
+                  </>
+                )}
               </p>
             )}
           </div>
