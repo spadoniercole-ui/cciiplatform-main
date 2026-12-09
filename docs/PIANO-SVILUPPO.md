@@ -894,27 +894,39 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | 🟨    | `43e3725` |
 | 2   | 0.258.2  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
 | 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
-| 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
+| 4   | 0.258.12 | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | 🟨    | `e11acf5` |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
 | 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | 🟨    | `5b9e8bd` |
 | 7   | 0.258.10 | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
 | 8   | 0.258.11 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
-| 9   | 0.258.12 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
-| 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
-| 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
-| 12  | 0.259.2  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
-| 13  | 0.259.3  | Minimo vitale ISTAT (M2)                            | 8   | sì     | P9, P3              | ⬜    | —         |
-| 14  | 0.259.4  | Meritevolezza: atti, colpa grave, CRIF (M2)         | 8   | sì     | P9                  | ⬜    | —         |
-| 15  | 0.259.5  | Sostenibilità e merito (M2)                         | 8   | no     | P9, P3              | ⬜    | —         |
-| 16  | 0.260.0  | Corpus delle omologate (M3)                         | 10  | sì     | P10                 | ⬜    | —         |
-| 17  | 0.260.1  | Esiti e tasso di omologa (M3)                       | 8   | no     | M3                  | ⬜    | —         |
-| 18  | 0.260.2  | Accuratezza e falso negativo (M3)                   | 8   | no     | M3                  | ⬜    | —         |
-| 19  | 0.260.3  | Concordato minore, liquidazione, esdebitazione (M4) | 12  | sì     | D2, L6              | ⬜    | —         |
-| 20  | 0.260.4  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —         |
-| 21  | 0.260.5  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —         |
+| 9   | 0.259.0  | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
+| 10  | 0.259.1  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
+| 11  | 0.259.2  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
+| 12  | 0.259.3  | Provenienza riga per riga (M1)                      | 8   | no     | D1, P1, P4          | ⬜    | —         |
+| 13  | 0.259.4  | Minimo vitale ISTAT (M2)                            | 8   | sì     | P9, P3              | ⬜    | —         |
+| 14  | 0.259.5  | Meritevolezza: atti, colpa grave, CRIF (M2)         | 8   | sì     | P9                  | ⬜    | —         |
+| 15  | 0.259.6  | Sostenibilità e merito (M2)                         | 8   | no     | P9, P3              | ⬜    | —         |
+| 16  | 0.260.1  | Corpus delle omologate (M3)                         | 10  | sì     | P10                 | ⬜    | —         |
+| 17  | 0.260.2  | Esiti e tasso di omologa (M3)                       | 8   | no     | M3                  | ⬜    | —         |
+| 18  | 0.260.3  | Accuratezza e falso negativo (M3)                   | 8   | no     | M3                  | ⬜    | —         |
+| 19  | 0.260.4  | Concordato minore, liquidazione, esdebitazione (M4) | 12  | sì     | D2, L6              | ⬜    | —         |
+| 20  | 0.260.5  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —         |
+| 21  | 0.260.6  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —         |
 
 **Punto 1**: codice, controlli e anteprima sono fatti, ma l'accettazione chiede che un Word apra il
 file: resta 🟨 finché il committente non l'ha visto (§9).
+
+**Punto 4**: tabella `nucleo_familiare` (azienda, membro, anno), `src/lib/redditi/quadro.ts` con
+totali per anno e per membro, media dei percettori e buchi dichiarati, pagina «Redditi del nucleo
+familiare» nel percorso Redigente e tabella deterministica aggiunta alla relazione (e quindi al
+DOCX). La voce «Redditi del nucleo» apre la sezione 5 della lavorazione. Quattro controlli verdi
+(2.481 test passati, 10 saltati, 17 todo) e `check:rotte` verde. La versione è `0.258.12` perché
+il numero segue l'ordine di consegna: la `0.258.10` e la `0.258.11` sono i punti 2 e 3, ancora
+sui loro rami. Resta 🟨 per due motivi: l'anteprima è bloccata dal Postgres dedicato (**A**), e la
+relazione non è stata generata perché il demo PGlite non ha la chiave AI — quindi la sezione nel
+documento non è stata vista. Vista a schermo, sul demo: due membri, due anni, il 2025 completo
+(€ 30.000, media € 15.000 su 2 percettori) e il 2026 con il coniuge mancante (€ 20.000 dichiarati
+incompleti, «manca un reddito», `[mancante]` nel testo); i dati restano dopo il ricaricamento.
 
 **Punto 5**: motore, riquadro e tabella DOCX sono fatti e i quattro controlli sono verdi; resta 🟨
 perché l'accettazione chiede, in anteprima, uno scenario con una classe che sfora — e senza il
@@ -963,6 +975,12 @@ correzione fuori piano (base distribuibile sullo stesso perimetro della capienza
 9 slittano di tre e la sessione 1 arriva a `0.258.12`; il punto 10 resta `0.259.0`, perché il
 numero segue l'ordine di consegna, non la posizione nella tabella.
 
+La consegna del punto 4 prende la `0.258.12`, il numero che la tabella assegnava al punto 9:
+la numerazione segue l'ordine di consegna, e fra il punto 3 (`0.258.11`) e il punto 4 non c'è
+altro. Il punto 9 parte quindi dalla `0.259.0`, la sessione 2 va dalla `0.259.1` alla `0.259.6`
+e la sessione 3 dalla `0.260.1` alla `0.260.6` (la `0.260.0` non si usa, per non confonderla con
+la vecchia numerazione). La tabella sopra è già aggiornata.
+
 **Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, la `0.258.6`, la `0.258.7` e la
 `0.258.8`, che sono correzioni fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
@@ -986,6 +1004,7 @@ visto davvero (e cosa no).
 | 2026-12-07 | 0.258.7 fuori piano: punto 5 | 0.258.7  | `cdf2383` | non eseguita       | la capienza per classe si misura sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`), perché il realizzo degli scenari è del suo credito: un creditore terzo non produce più falsi allarmi, senza righe dell'ente la verifica è «non verificabile», e una classe rimasta senza offerte dell'ente non passa per somma zero (resta «non verificabile», con la classe nominata). Tre test aggiunti; quattro controlli verdi (2.463 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 | 2026-12-07 | PR #32: ramo `sviluppo/sessione-1` (punti 5 e 6) | 0.258.9  | `ce7f06d`, `efc7fff` | Ready (2 min 19 s e 3 min 49 s), due progetti | `npm run consegna` verde su `ce7f06d` (run `47809679425`) e sul commit del piano `efc7fff` (run `47823057379`): anteprime `cciiplatform-main` e `cciiweb-40` pronte per entrambi; versione del commit `0.258.9` in `package.json`, `APP_VERSION` e CHANGELOG. Porta anche la stabilizzazione di `src/lib/backup/azzeramento.test.ts` (una sola istanza PGlite per file, pulizia fra i test, timeout dichiarati; nessun `expect` cambiato). Le pagine non sono state aperte: l'anteprima è pronta ma lo scope Preview di `DATABASE_URL` è ancora quello delle demo (**A**), quindi le accettazioni dei punti 5 e 6 restano da vedere |
 | 2026-12-07 | PR #32: merge su `main` | 0.258.9 | `500c74a` | Production 0.258.9 | merge commit della PR #32, che porta in `main` i punti 5 e 6 con la `0.258.9`. La pagina di login di `cciiplatform-main` e di `cciiweb-40` dichiara `data-versione="0.258.9"`: è questa la release cloud, e la `0.257.19` era solo una riga vecchia del CHANGELOG. CI del commit verde (run `47832599922`). Le pagine dei punti 5 e 6 restano non guardate (**A**) |
+| 2026-12-09 | 4 — Redditi del nucleo familiare | 0.258.12 | `e11acf5` | non eseguita | tabella `nucleo_familiare` con reddito NULL quando il dato manca; `quadro.ts` con totali per anno e per membro, media dei percettori e buchi dichiarati; 8 test nuovi; pagina Redigente con membri in riga e anni in colonna, lettura e scrittura con i permessi dell'azienda; il quadro entra nel prompt e la tabella deterministica si aggiunge al testo salvato (e al DOCX). Quattro controlli verdi (2.481 test passati, 10 saltati, 17 todo) e `check:rotte` verde. Anteprima non eseguita (**A**); la relazione non è stata generata perché nel demo manca la chiave AI, quindi la sezione nel documento non è stata vista. Sul demo: due membri, due anni, 2025 completo e 2026 incompleto con `[mancante]`, dati conservati dopo il ricaricamento |
 | 2026-12-07 | PR #33: la CI segue ogni ramo | 0.258.9 (nessun bump: solo tooling) | `e938891` | Production 0.258.9 | workflow su `push: branches: ['**']` con concorrenza per commit, così il push e la PR dello stesso albero non fanno due run. Prova sul ramo prima del merge: run di push annullata in 0,2 min a favore di quella della PR (6,0 min, verde) e ramo senza PR con run propria verde (3,7 min). Una run annullata non è un verdetto (`statoCi`, tre casi in `verifica.test.ts`), un fallimento resta rosso. Sul merge commit i due controlli verdi |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
