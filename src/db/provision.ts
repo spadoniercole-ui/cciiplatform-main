@@ -198,6 +198,7 @@ export async function provisionaSchemaSpazio(codiceSpazio: string): Promise<stri
   await assicuraTabelleUtenti(nomeSchema);
   await assicuraTabelleScenari(nomeSchema);
   await assicuraTabelleParametriSpazio(nomeSchema);
+  await assicuraTabellaModelliDocumento(nomeSchema);
   await assicuraTabellaProposta(nomeSchema);
 
   return nomeSchema;
@@ -1593,6 +1594,34 @@ export async function assicuraTabellaDocumentiCorredo(nomeSchema: string): Promi
       aggiornato_il TIMESTAMP NOT NULL DEFAULT now(),
       PRIMARY KEY (scenario_id, tipo)
     )`
+  );
+}
+
+/**
+ * I modelli dei documenti di corredo dello spazio (0.258.10). La tabella è
+ * nuova e additiva: nessun `ALTER` alle tabelle che ci sono già e nessun dato
+ * da migrare (i modelli, prima, stavano nel codice). La creano i nuovi spazi
+ * da `provisionaSchemaSpazio` e gli esistenti al primo uso della pagina o del
+ * download, come `documenti_corredo`.
+ *
+ * L'indice parziale rende vero «un solo predefinito per tipo» anche con due
+ * richieste insieme: la seconda non può accenderne un altro.
+ */
+export async function assicuraTabellaModelliDocumento(nomeSchema: string): Promise<void> {
+  const s = sql.identifier(nomeSchema);
+  await eseguiDdlTenant(
+    sql`CREATE TABLE IF NOT EXISTS ${s}.modelli_documento (
+      id SERIAL PRIMARY KEY,
+      tipo TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      contenuto JSONB NOT NULL,
+      predefinito BOOLEAN NOT NULL DEFAULT false,
+      creato_il TIMESTAMP NOT NULL DEFAULT now(),
+      aggiornato_il TIMESTAMP NOT NULL DEFAULT now()
+    )`
+  );
+  await eseguiDdlTenant(
+    sql`CREATE UNIQUE INDEX IF NOT EXISTS modelli_documento_predefinito_tipo ON ${s}.modelli_documento (tipo) WHERE predefinito`
   );
 }
 

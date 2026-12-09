@@ -26,6 +26,33 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.10 — 2026-12-09 _(ramo `sviluppo/punto-2`, non ancora in produzione)_
+
+**Il modello dei documenti di corredo è dello spazio.** Asseverazione, convocazione, verbale e
+memoria possono avere la forma che lo studio o il tribunale ha scelto: titolo e blocchi con le
+variabili, salvati nel JSON della nuova tabella `modelli_documento` dello schema del tenant.
+La tabella è additiva e si crea al primo uso (`CREATE TABLE IF NOT EXISTS`, nessun `ALTER`,
+nessuna migrazione: i modelli prima non esistevano), con un solo predefinito per tipo.
+
+Se lo spazio ha un modello predefinito per un tipo, il DOCX ha quella forma e il testo dell'AI
+resta fuori; se non ce l'ha, il download è identico a prima (testo dell'AI convertito da
+`daTesto`), che è la rete di sicurezza. Il modello storto viene rifiutato con il motivo, e una
+riga illeggibile non ferma il download.
+
+Il blocco «documento non ancora generato» scatta ora solo quando il testo dell'AI serve davvero:
+con il modello dello spazio il DOCX si scarica anche se il documento non è mai stato generato,
+perché in quel caso il testo dell'AI non entra nel file. Per questo il pulsante DOCX del corredo
+compare anche senza bozza, ma solo per i tipi che hanno un modello predefinito nello spazio; e
+sotto la card, dopo «non ancora generato», la pagina dice che il DOCX esce comunque dal modello
+dello spazio, così i due messaggi non si contraddicono.
+
+La pagina è `/spazio/[codice]/parametri/modelli-documento`: elenco per tipo, editor JSON con
+l'anteprima dei blocchi e delle variabili senza valore automatico, «Rendi predefinito»,
+«Elimina» e «Ripristina il percorso di codice». Lettura e scrittura riservate all'Admin di
+spazio.
+
+---
+
 ## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.

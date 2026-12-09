@@ -21,6 +21,7 @@ import {
   Sparkles,
   History,
   Printer,
+  FileText,
   ClipboardList,
   CalendarRange,
   CalendarClock,
@@ -143,7 +144,17 @@ export function ParametriSpazioManager({ nomeSchema, codice, tipoSpazio }: Props
               'Margini, intestazione, piè di pagina e logo dell’ente su ogni documento stampato.',
           },
         ]
-      : []),
+      : [
+          // I documenti di corredo sono un istituto del percorso Redigente:
+          // lo spazio ENTE non ha questa card.
+          {
+            href: `/spazio/${codice}/parametri/modelli-documento`,
+            icon: FileText,
+            titolo: 'Modelli dei documenti di corredo',
+            descrizione:
+              'La forma che lo studio dà ad asseverazione, convocazione, verbale e memoria: un modello predefinito per tipo; senza, resta quella che scrive l’AI.',
+          },
+        ]),
     {
       href: `/spazio/${codice}/parametri/flusso-ente`,
       icon: CalendarClock,

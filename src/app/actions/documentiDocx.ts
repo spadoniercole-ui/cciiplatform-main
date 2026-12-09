@@ -15,7 +15,7 @@
 
 import { pool } from '@/lib/db';
 import { richiediAccessoScenario } from '@/lib/autorizzazione';
-import { assicuraTabellaDocumentiCorredo } from '@/db/provision';
+import { assicuraTabellaDocumentiCorredo, assicuraTabellaModelliDocumento } from '@/db/provision';
 import { ottieniScenarioPerId } from '@/app/actions/scenari';
 import { ottieniAziendaPerId } from '@/app/actions/aziende';
 import {
@@ -24,7 +24,12 @@ import {
   type TipoDocumentoCorredo,
 } from '@/lib/documentiCorredo/costanti';
 import { daTesto } from '@/lib/documenti/daTesto';
-import { risolviModello, type BloccoDocumento } from '@/lib/documenti/modello';
+import {
+  risolviModello,
+  type BloccoDocumento,
+  type ModelloDocumento,
+} from '@/lib/documenti/modello';
+import { validaModelloDocumento } from '@/lib/documenti/modelliSpazio';
 import { generaDocx } from '@/lib/documenti/docx';
 import { ottieniQuadraturaRipartoAction } from '@/app/actions/quadraturaRiparto';
 import { tabellaQuadraturaRiparto } from '@/lib/proposta/quadraturaRiparto';
@@ -39,6 +44,34 @@ export interface RisultatoDocumentoDocx {
 
 function validaSchema(nomeSchema: string): boolean {
   return /^[a-z0-9_]+$/.test(nomeSchema);
+}
+
+/**
+ * Il modello predefinito dello spazio per quel tipo, se c'è (0.258.10). Un
+ * modello illeggibile non ferma il download: si avvisa e resta il percorso di
+ * codice, che è la rete di sicurezza.
+ */
+async function modelloDiSpazio(
+  nomeSchema: string,
+  tipo: TipoDocumentoCorredo
+): Promise<ModelloDocumento | null> {
+  try {
+    await assicuraTabellaModelliDocumento(nomeSchema);
+    const esito = await pool.query(
+      `SELECT contenuto FROM "${nomeSchema}".modelli_documento
+        WHERE tipo = $1 AND predefinito
+        ORDER BY aggiornato_il DESC LIMIT 1`,
+      [tipo]
+    );
+    const contenuto = esito.rows[0]?.contenuto;
+    return contenuto ? validaModelloDocumento(contenuto) : null;
+  } catch (errore) {
+    console.warn(
+      '[documentiDocx] modello dello spazio non leggibile, resto sul percorso di codice:',
+      (errore as Error)?.message
+    );
+    return null;
+  }
 }
 
 function tipoValido(tipo: string): tipo is TipoDocumentoCorredo {
@@ -84,17 +117,8 @@ function nomeFileSicuro(base: string): string {
  * corpo convertito, e in fondo le variabili che `risolviModello` ha lasciato
  * scoperte — così il buco resta visibile anche nel file.
  */
-function componiModello(testo: string, titolo: string, azienda: string) {
-  const convertito = daTesto(testo, { titolo });
-  const blocchi: BloccoDocumento[] = [
-    { tipo: 'paragrafo', testo: '{{azienda}}', allineamento: 'destra' },
-    { tipo: 'paragrafo', testo: '{{data}}', allineamento: 'destra' },
-    ...convertito.blocchi,
-  ];
-  const esito = risolviModello(
-    { titolo: convertito.titolo || titolo, blocchi },
-    { azienda, data: dataItaliana() }
-  );
+/** In fondo al documento, le variabili rimaste scoperte: il buco si vede. */
+function conMancanti(esito: ReturnType<typeof risolviModello>): ModelloDocumento {
   if (esito.mancanti.length > 0) {
     const elenco = esito.mancanti.map((chiave) => `[${chiave}]`).join(', ');
     esito.modello.blocchi.push({
@@ -105,7 +129,41 @@ function componiModello(testo: string, titolo: string, azienda: string) {
   return esito.modello;
 }
 
-function costruisci(modello: ReturnType<typeof componiModello>) {
+function componiModello(testo: string, titolo: string, azienda: string): ModelloDocumento {
+  const convertito = daTesto(testo, { titolo });
+  const blocchi: BloccoDocumento[] = [
+    { tipo: 'paragrafo', testo: '{{azienda}}', allineamento: 'destra' },
+    { tipo: 'paragrafo', testo: '{{data}}', allineamento: 'destra' },
+    ...convertito.blocchi,
+  ];
+  return conMancanti(
+    risolviModello(
+      { titolo: convertito.titolo || titolo, blocchi },
+      { azienda, data: dataItaliana() }
+    )
+  );
+}
+
+/**
+ * Il DOCX dal modello dello spazio: la forma è quella salvata, e il testo
+ * dell'AI non entra (è la scelta del punto 2). Il generatore riempie solo
+ * azienda e data; le altre variabili restano `[chiave]`, come nel percorso di
+ * codice.
+ */
+function componiDaModelloSpazio(
+  modello: ModelloDocumento,
+  titolo: string,
+  azienda: string
+): ModelloDocumento {
+  return conMancanti(
+    risolviModello(
+      { titolo: modello.titolo.trim() || titolo, blocchi: modello.blocchi },
+      { azienda, data: dataItaliana() }
+    )
+  );
+}
+
+function costruisci(modello: ModelloDocumento) {
   return generaDocx(modello, { creatoIl: new Date(), autore: 'CCIIplatform' }).toString('base64');
 }
 
@@ -198,19 +256,26 @@ export async function scaricaCorredoDocx(
       [scenarioId, tipo]
     );
     const testo: string | null = documento.rows[0]?.testo ?? null;
-    if (!testo || testo.trim() === '') {
-      return {
-        success: false,
-        error: 'Il documento non è ancora stato generato: generalo prima di scaricare il DOCX.',
-      };
-    }
 
     const aziendaRis = await ottieniAziendaPerId(nomeSchema, scenarioRis.scenario.aziendaId);
     const azienda =
       aziendaRis.success && aziendaRis.azienda ? aziendaRis.azienda.ragioneSociale : '';
 
     const meta = metaDocumentoCorredo(tipo);
-    const modello = componiModello(testo, meta.titolo, azienda);
+    // Se lo spazio ha un modello predefinito per questo tipo, il DOCX ha
+    // quella forma; altrimenti resta il percorso di sempre (testo dell'AI).
+    const modelloSpazio = await modelloDiSpazio(nomeSchema, tipo);
+    // Il testo dell'AI serve solo al percorso di codice: con il modello dello
+    // spazio si scarica anche se il documento non è mai stato generato (0.258.10).
+    if (!modelloSpazio && (!testo || testo.trim() === '')) {
+      return {
+        success: false,
+        error: 'Il documento non è ancora stato generato: generalo prima di scaricare il DOCX.',
+      };
+    }
+    const modello = modelloSpazio
+      ? componiDaModelloSpazio(modelloSpazio, meta.titolo, azienda)
+      : componiModello(testo as string, meta.titolo, azienda);
     return {
       success: true,
       nomeFile: nomeFileSicuro(`${azienda || 'azienda'}-${tipo.toLowerCase()}-${oggi()}`) + '.docx',
