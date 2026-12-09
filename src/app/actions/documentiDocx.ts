@@ -256,12 +256,6 @@ export async function scaricaCorredoDocx(
       [scenarioId, tipo]
     );
     const testo: string | null = documento.rows[0]?.testo ?? null;
-    if (!testo || testo.trim() === '') {
-      return {
-        success: false,
-        error: 'Il documento non è ancora stato generato: generalo prima di scaricare il DOCX.',
-      };
-    }
 
     const aziendaRis = await ottieniAziendaPerId(nomeSchema, scenarioRis.scenario.aziendaId);
     const azienda =
@@ -271,9 +265,17 @@ export async function scaricaCorredoDocx(
     // Se lo spazio ha un modello predefinito per questo tipo, il DOCX ha
     // quella forma; altrimenti resta il percorso di sempre (testo dell'AI).
     const modelloSpazio = await modelloDiSpazio(nomeSchema, tipo);
+    // Il testo dell'AI serve solo al percorso di codice: con il modello dello
+    // spazio si scarica anche se il documento non è mai stato generato (0.258.10).
+    if (!modelloSpazio && (!testo || testo.trim() === '')) {
+      return {
+        success: false,
+        error: 'Il documento non è ancora stato generato: generalo prima di scaricare il DOCX.',
+      };
+    }
     const modello = modelloSpazio
       ? componiDaModelloSpazio(modelloSpazio, meta.titolo, azienda)
-      : componiModello(testo, meta.titolo, azienda);
+      : componiModello(testo as string, meta.titolo, azienda);
     return {
       success: true,
       nomeFile: nomeFileSicuro(`${azienda || 'azienda'}-${tipo.toLowerCase()}-${oggi()}`) + '.docx',

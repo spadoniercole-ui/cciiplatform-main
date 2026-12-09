@@ -118,6 +118,32 @@ describe('scaricaCorredoDocx e il modello dello spazio', () => {
     expect(xml).not.toContain('Testo scritto dall AI');
   });
 
+  it('con il solo modello il download riesce anche senza documento generato', async () => {
+    await pglite.exec(`DELETE FROM "${SCHEMA}".documenti_corredo`);
+    await pglite.query(
+      `INSERT INTO "${SCHEMA}".modelli_documento (tipo, nome, contenuto, predefinito)
+       VALUES ('ASSEVERAZIONE', 'Studio Rossi', $1, true)`,
+      [
+        JSON.stringify({
+          titolo: 'Asseverazione dello studio',
+          blocchi: [{ tipo: 'paragrafo', testo: 'SOLOMODELLO per {{azienda}}' }],
+        }),
+      ]
+    );
+
+    const esito = await scaricaCorredoDocx(SCHEMA, 1, 'ASSEVERAZIONE');
+    expect(esito.success).toBe(true);
+    expect(testoDelDocx(esito.base64 as string)).toContain('SOLOMODELLO per Rossi Srl');
+  });
+
+  it('senza modello e senza documento generato il download resta fermato', async () => {
+    await pglite.exec(`DELETE FROM "${SCHEMA}".documenti_corredo`);
+
+    const esito = await scaricaCorredoDocx(SCHEMA, 1, 'ASSEVERAZIONE');
+    expect(esito.success).toBe(false);
+    expect(esito.error).toContain('non è ancora stato generato');
+  });
+
   it('un modello illeggibile non ferma il download: si torna al testo dell’AI', async () => {
     await pglite.query(
       `INSERT INTO "${SCHEMA}".modelli_documento (tipo, nome, contenuto, predefinito)
