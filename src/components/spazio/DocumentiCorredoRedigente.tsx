@@ -22,6 +22,7 @@ import {
   type DocumentoCorredo,
 } from '@/app/actions/documentiCorredo';
 import { scaricaCorredoDocx } from '@/app/actions/documentiDocx';
+import { tipiConModelloAction } from '@/app/actions/modelliDocumento';
 import { scaricaBase64 } from '@/lib/documenti/scarica';
 import { DOCUMENTI_CORREDO, type TipoDocumentoCorredo } from '@/lib/documentiCorredo/costanti';
 import { stampaTesto } from '@/lib/stampaTesto';
@@ -38,6 +39,9 @@ interface Props {
 export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }: Props) {
   const [fascicolo, setFascicolo] = useState<Evidenza[] | null>(null);
   const [documenti, setDocumenti] = useState<DocumentoCorredo[]>([]);
+  // I tipi con un modello predefinito dello spazio: per loro il DOCX si scarica
+  // anche senza bozza, perché il testo dell'AI non entra nel file (0.258.10).
+  const [tipiConModello, setTipiConModello] = useState<TipoDocumentoCorredo[]>([]);
   const [bozze, setBozze] = useState<Record<string, string>>({});
   const [caricamento, setCaricamento] = useState(true);
   const [azione, setAzione] = useState<string | null>(null);
@@ -56,6 +60,8 @@ export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }:
       } else {
         setErrore(risultato.error || 'Impossibile caricare i documenti.');
       }
+      const modelli = await tipiConModelloAction(nomeSchema);
+      if (modelli.success) setTipiConModello(modelli.tipi);
       setCaricamento(false);
     })();
   }, [nomeSchema, scenarioId]);
@@ -202,13 +208,17 @@ export function DocumentiCorredoRedigente({ nomeSchema, scenarioId, aziendaId }:
                     <Printer className="w-3 h-3" /> Stampa / PDF
                   </button>
                 )}
-                {bozza && (
+                {(bozza || tipiConModello.includes(meta.tipo)) && (
                   <button
                     type="button"
                     onClick={() => handleScaricaDocx(meta.tipo)}
                     disabled={azione === `docx-${meta.tipo}`}
                     className="flex items-center gap-1 px-2 py-1.5 bg-white hover:bg-slate-100 disabled:bg-slate-100 border border-slate-200 text-slate-700 disabled:text-slate-400 font-bold text-[9px] uppercase rounded transition-colors"
-                    title="Scarica il DOCX della versione salvata — salva le modifiche prima di scaricare"
+                    title={
+                      bozza
+                        ? 'Scarica il DOCX della versione salvata — salva le modifiche prima di scaricare'
+                        : 'Scarica il DOCX dal modello dello spazio'
+                    }
                   >
                     <FileDown className="w-3 h-3" /> DOCX
                   </button>

@@ -41,7 +41,8 @@ riga illeggibile non ferma il download.
 
 Il blocco «documento non ancora generato» scatta ora solo quando il testo dell'AI serve davvero:
 con il modello dello spazio il DOCX si scarica anche se il documento non è mai stato generato,
-perché in quel caso il testo dell'AI non entra nel file.
+perché in quel caso il testo dell'AI non entra nel file. Per questo il pulsante DOCX del corredo
+compare anche senza bozza, ma solo per i tipi che hanno un modello predefinito nello spazio.
 
 La pagina è `/spazio/[codice]/parametri/modelli-documento`: elenco per tipo, editor JSON con
 l'anteprima dei blocchi e delle variabili senza valore automatico, «Rendi predefinito»,

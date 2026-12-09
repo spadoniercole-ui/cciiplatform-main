@@ -55,6 +55,12 @@ export interface EsitoModelliDocumento {
   error?: string;
 }
 
+export interface EsitoTipiModello {
+  success: boolean;
+  tipi: TipoModelloDocumento[];
+  error?: string;
+}
+
 export interface EsitoSalvataggioModello {
   success: boolean;
   id?: number;
@@ -219,6 +225,34 @@ export async function eliminaModelloDocumentoAction(
     return {
       success: false,
       error: `Eliminazione non riuscita: ${(error as Error).message || error}`,
+    };
+  }
+}
+
+/**
+ * I tipi che hanno un modello predefinito in questo spazio. La pagina dei
+ * corredo li usa per mostrare il DOCX anche senza bozza: il file nasce dal
+ * modello e il testo dell'AI non serve (0.258.10).
+ */
+export async function tipiConModelloAction(nomeSchema: string): Promise<EsitoTipiModello> {
+  try {
+    await richiediAccessoSchema(nomeSchema);
+    if (!validaSchema(nomeSchema)) {
+      return { success: false, tipi: [], error: 'Nome schema non valido.' };
+    }
+    await assicuraTabellaModelliDocumento(nomeSchema);
+    const esito = await pool.query(
+      `SELECT DISTINCT tipo FROM "${nomeSchema}".modelli_documento WHERE predefinito`
+    );
+    const tipi = esito.rows
+      .map((riga) => String((riga as { tipo: unknown }).tipo))
+      .filter((tipo): tipo is TipoModelloDocumento => tipoModelloValido(tipo));
+    return { success: true, tipi };
+  } catch (error: unknown) {
+    return {
+      success: false,
+      tipi: [],
+      error: `Lettura non riuscita: ${(error as Error).message || error}`,
     };
   }
 }
