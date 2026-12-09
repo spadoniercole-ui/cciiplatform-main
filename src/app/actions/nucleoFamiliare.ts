@@ -29,28 +29,24 @@ function schemaValido(nomeSchema: string): boolean {
   return /^[a-z0-9_]+$/.test(nomeSchema);
 }
 
-export interface RedditoLetto extends RedditoNucleo {
-  note: string | null;
-}
-
 export interface NucleoFamiliare {
   membri: MembroNucleo[];
-  redditi: RedditoLetto[];
-  anni: number[];
+  redditi: RedditoNucleo[];
+  /** Anni e totali stanno nel quadro: qui non si ripetono. */
   quadro: QuadroRedditi;
 }
 
 async function leggiNucleo(nomeSchema: string, aziendaId: number): Promise<NucleoFamiliare> {
   await assicuraTabellaNucleoFamiliare(nomeSchema);
   const esito = await pool.query(
-    `SELECT membro, ruolo, anno, reddito, documentato, note
+    `SELECT membro, ruolo, anno, reddito, documentato
        FROM "${nomeSchema}".nucleo_familiare
       WHERE azienda_id = $1
       ORDER BY membro, anno`,
     [aziendaId]
   );
   const membri: MembroNucleo[] = [];
-  const redditi: RedditoLetto[] = [];
+  const redditi: RedditoNucleo[] = [];
   for (const riga of esito.rows as Record<string, unknown>[]) {
     const membro = String(riga.membro);
     const ruolo = String(riga.ruolo ?? 'ALTRO');
@@ -60,7 +56,6 @@ async function leggiNucleo(nomeSchema: string, aziendaId: number): Promise<Nucle
       anno: Number(riga.anno),
       importo: riga.reddito === null || riga.reddito === undefined ? null : Number(riga.reddito),
       documentato: riga.documentato === true,
-      note: riga.note === null || riga.note === undefined ? null : String(riga.note),
     });
   }
   membri.sort(
@@ -68,8 +63,7 @@ async function leggiNucleo(nomeSchema: string, aziendaId: number): Promise<Nucle
       (ORDINE_RUOLO[a.ruolo] ?? 9) - (ORDINE_RUOLO[b.ruolo] ?? 9) ||
       a.etichetta.localeCompare(b.etichetta, 'it')
   );
-  const anni = [...new Set(redditi.map((r) => r.anno))].sort((a, b) => a - b);
-  return { membri, redditi, anni, quadro: componiQuadroRedditi(membri, redditi) };
+  return { membri, redditi, quadro: componiQuadroRedditi(membri, redditi) };
 }
 
 export interface EsitoNucleoFamiliare {
@@ -154,31 +148,6 @@ export async function salvaRedditoNucleoAction(
       success: false,
       nucleo: null,
       error: `Salvataggio non riuscito: ${(error as Error).message || error}`,
-    };
-  }
-}
-
-export async function eliminaRedditoNucleoAction(
-  nomeSchema: string,
-  aziendaId: number,
-  membro: string,
-  anno: number
-): Promise<EsitoNucleoFamiliare> {
-  try {
-    if (!schemaValido(nomeSchema))
-      return { success: false, nucleo: null, error: 'Nome schema non valido.' };
-    await richiediAccessoAzienda(nomeSchema, aziendaId, { modulo: MODULI, livello: 'SCRITTURA' });
-    await assicuraTabellaNucleoFamiliare(nomeSchema);
-    await pool.query(
-      `DELETE FROM "${nomeSchema}".nucleo_familiare WHERE azienda_id = $1 AND membro = $2 AND anno = $3`,
-      [aziendaId, membro.trim(), anno]
-    );
-    return { success: true, nucleo: await leggiNucleo(nomeSchema, aziendaId) };
-  } catch (error: unknown) {
-    return {
-      success: false,
-      nucleo: null,
-      error: `Eliminazione non riuscita: ${(error as Error).message || error}`,
     };
   }
 }

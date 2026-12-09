@@ -47,6 +47,16 @@ I REDDITI DEL NUCLEO FAMILIARE.
   non dipendono dal modello. L'aggiunta è `relazioneConQuadroRedditi` in `src/lib/redditi/quadro.ts`,
   provata senza chiave AI: dato un nucleo con un buco, il testo salvato contiene `[mancante]`, il
   totale `(incompleto)` e la nota che nomina l'anno, dopo il testo del modello.
+- **Rilettura del punto, con meno casi**: la graffetta accanto alla cella dice se il documento
+  del reddito è nel fascicolo, e ora si può mettere e togliere (prima il segno c'era ma la pagina
+  salvava sempre «da documentare», quindi era acceso su tutto e non si poteva spegnere).
+  `eliminaRedditoNucleoAction` è uscita: svuotare la cella è già il modo di togliere il dato, e
+  nessun pulsante la chiamava. La colonna `note` non si legge più: nessuno la scriveva. `anni` è
+  uscito dal nucleo, che ora tiene solo membri, redditi e quadro. «Aggiungi anno» scrive una riga
+  sola invece di una per membro, perché un anno esiste appena una riga lo nomina; «Aggiungi anno»
+  e «Aggiungi membro» rifiutano un anno o un membro già in tabella, invece di azzerarne i redditi.
+  Via il riquadro che ripeteva la tabella, il riepilogo doppio e le frasi che ridicevano la stessa
+  regola: in pagina resta la regola una volta, la graffetta e il pulsante per copiare il quadro.
 - Quattro controlli verdi: `type-check`, `lint`, `test`, `build`; `check:rotte` verde.
 
 ---

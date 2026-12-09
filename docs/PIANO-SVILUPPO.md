@@ -928,7 +928,11 @@ in `src/lib/redditi/quadro.ts` aggiunge la tabella dopo il testo del modello, e 
 nucleo con un buco verifica che il testo salvato contenga `[mancante]`, il totale `(incompleto)` e
 la nota che nomina l'anno. Resta 🟨 per due motivi: l'anteprima è bloccata dal Postgres dedicato
 (**A**), e il DOCX con quella sezione non è stato aperto in Word. La PR è la **#37**, in bozza,
-con titolo e descrizione in italiano. Vista a schermo, sul demo: due membri, due anni, il 2025 completo
+con titolo e descrizione in italiano. Riletto il punto con occhi nuovi: la graffetta che dice se il
+documento è nel fascicolo ora si può mettere e togliere (prima la pagina salvava sempre «da
+documentare»), l'azione di eliminazione della cella è uscita perché svuotare la cella basta,
+«Aggiungi anno» scrive una riga sola e non azzera un anno che c'è già, e la pagina dice la regola
+una volta invece di ripeterla in tre punti. Vista a schermo, sul demo: due membri, due anni, il 2025 completo
 (€ 30.000, media € 15.000 su 2 percettori) e il 2026 con il coniuge mancante (€ 20.000 dichiarati
 incompleti, «manca un reddito», `[mancante]` nel testo); i dati restano dopo il ricaricamento.
 
