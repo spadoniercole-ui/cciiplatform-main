@@ -9,6 +9,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Copy, Paperclip, Plus, Trash2, Users } from 'lucide-react';
+import { confermaApp } from '@/components/FinestreApp';
 import {
   eliminaMembroNucleoAction,
   ottieniNucleoFamiliareAction,
@@ -154,6 +155,12 @@ export function NucleoFamiliareRedigente({ nomeSchema, aziendaId, ragioneSociale
   };
 
   const eliminaMembro = async (membro: string) => {
+    // Il cestino porta via gli anni del membro tutti insieme: chiedere prima.
+    const conferma = await confermaApp(
+      `Eliminare «${membro}»? Con il membro spariscono tutti i suoi redditi, in ogni anno. Non si torna indietro.`,
+      { titolo: 'Eliminare il membro?', etichettaConferma: 'Elimina', distruttiva: true }
+    );
+    if (!conferma) return;
     setSalvataggio(`membro-${membro}`);
     const risultato = await eliminaMembroNucleoAction(nomeSchema, aziendaId, membro);
     if (risultato.success && risultato.nucleo) applica(risultato.nucleo);

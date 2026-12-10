@@ -57,6 +57,9 @@ I REDDITI DEL NUCLEO FAMILIARE.
   e «Aggiungi membro» rifiutano un anno o un membro già in tabella, invece di azzerarne i redditi.
   Via il riquadro che ripeteva la tabella, il riepilogo doppio e le frasi che ridicevano la stessa
   regola: in pagina resta la regola una volta, la graffetta e il pulsante per copiare il quadro.
+- **Il cestino chiede conferma**: il cestino su una riga cancella gli anni del membro tutti
+  insieme, e non si torna indietro. Ora apre la finestra dell'applicativo (non un `confirm()` del
+  browser) con il nome del membro e che cosa sparisce; «Annulla» non tocca nulla.
 - Quattro controlli verdi: `type-check`, `lint`, `test`, `build`; `check:rotte` verde.
 
 ---
