@@ -898,7 +898,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
 | 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | 🟨    | `5b9e8bd` |
 | 7   | 0.258.10 | OMI e ipoteche nel patrimoniale                     | 7   | sì     | P3, P7, P5          | ⬜    | —         |
-| 8   | 0.258.11 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | ⬜    | —         |
+| 8   | 0.258.13 | Esito della procedura come dato                     | 4   | sì     | M3, D3              | 🟨    | `1c8d08e` |
 | 9   | 0.258.12 | Misura: evidenza, esiti, non proposto               | 4   | no     | debolezze condivise | ⬜    | —         |
 | 10  | 0.259.0  | Fascicolo multiplo e classificazione (M1)           | 9   | sì     | P1, P2, D1          | ⬜    | —         |
 | 11  | 0.259.1  | OCR delle scansioni (M1)                            | 9   | sì     | P1                  | ⬜    | —         |
@@ -933,6 +933,21 @@ nessun ramo per tipo) e senza schema nuovo, perché `documenti_corredo.tipo` è 
 dei prompt sono usciti dall'azione in `src/lib/documentiCorredo/prompt.ts`, che è un modulo puro:
 in un file `'use server'` si esportano solo funzioni async, e il prompt è comportamento da provare.
 Resta 🟨: l'anteprima è bloccata dal Postgres dedicato (**A**) e il DOCX non è stato aperto in Word.
+
+**Punto 8**: tabelle `esito_procedura` (una riga per scenario) e `esito_procedura_storico` (chi,
+quando, da cosa a cosa), `src/lib/esiti/lettura.ts` che propone l'esito con il passo che lo
+afferma — senza passo, nessuna proposta — e `src/lib/esiti/conteggi.ts` con i casi per esito e per
+anno dello spazio, senza percentuali. Il riquadro «Esito della procedura» sta nella sezione
+«Documenti e Relazione» dello scenario, con la data, il tribunale, il documento, l'autore della
+registrazione, la storia e i conteggi; «Proponi dal decreto» legge i documenti del provvedimento
+con l'AI e arriva alla pagina come proposta da confermare. La versione è la `0.258.13`, il primo
+numero libero dopo la `0.258.12` del punto 4 (la numerazione segue l'ordine di consegna). Provato
+sul database: `esitoProcedura.test.ts` gira sul percorso vero di provisioning e sulle azioni vere,
+su PGlite — registrazione, modifica con la storia «da/a», conteggi che contano 1, data impossibile
+e esito fuori elenco rifiutati. La pagina non è stata guardata: in questa sessione il browser
+condiviso non era disponibile, quindi il riquadro è verificato solo come presente nel bundle
+della pagina `/proposta`. La proposta dal decreto non è stata provata: il demo PGlite non ha la
+chiave AI.
 
 **Consegna del ramo.** La PR **#32** (`sviluppo/sessione-1` → `main`) è stata **fusa** il 2026-12-07
 con il merge commit `500c74a`. La consegna sul commit `ce7f06d` era verificata: anteprime
@@ -981,6 +996,7 @@ visto davvero (e cosa no).
 | 2026-12-06 | 0.258.1 fuori piano: punto 1  | 0.258.1  | `b7e87c6` | non eseguita       | la guardia di `scaricaCorredoDocx` chiede la lettura, non la scrittura, come `ottieniDocumentiCorredo`; `scaricaRelazioneDocx` non cambia. Quattro controlli verdi (261 file di test); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
 | 2026-12-06 | 5 — Quadratura del riparto     | 0.258.5  | `433ae44` | non eseguita       | sei verifiche con tre esiti e i test dei sei casi (più tolleranza, base distribuibile e assenza di dati); riquadro nel confronto e in testa alla relazione, tabella nel DOCX. Quattro controlli verdi (2.459 test passati, 10 saltati); anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo, quindi lo scenario con la classe che sfora non è stato visto in pagina |
 | 2026-12-07 | 0.258.6 fuori piano: punto 5 | 0.258.6  | `281e234` | non eseguita       | quattro verifiche invece di sei: via «offerte e cassa» (con un soddisfacimento parziale era la stessa verifica della base distribuibile) e via «spese coperte» (il lordo − netto che gli scenari hanno già fatto). Test aggiornati e tabella del DOCX dietro; quattro controlli verdi (2.460 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
+| 2026-12-10 | 8 — Esito della procedura come dato | 0.258.13 | `1c8d08e` | non eseguita       | tabelle `esito_procedura` e `esito_procedura_storico`; `src/lib/esiti/lettura.ts` propone l'esito con il passo (senza passo, nulla), `conteggi.ts` conta i casi per esito e per anno; riquadro «Esito della procedura» nel fascicolo con data, tribunale, documento, autore, storia e conteggi. Provato su PGlite dal percorso vero (`esitoProcedura.test.ts`, 4 test): registrazione, modifica con storia «da/a», conteggi 1, data impossibile e esito fuori elenco rifiutati. Pagina non guardata (browser condiviso non disponibile) e proposta dal decreto non provata (nessuna chiave AI nel demo). Nove test nuovi nei moduli puri.
 | 2026-12-07 | 6 — Verbale dell'incontro     | 0.258.9  | `5b9e8bd` | non eseguita       | nuovo tipo `VERBALE`, eventuale, card in elenco e DOCX come gli altri (nessuno schema nuovo: `tipo` è già testo). Prompt con gli otto punti dell'incontro (data e luogo, presenti, creditori rappresentati, punti trattati, posizioni espresse, accordi raggiunti, punti aperti, rinvio) e con la regola «non risulta» per ciò che il quadro non dice. Prompt estratti in `src/lib/documentiCorredo/prompt.ts` per poter essere provati; 8 test nuovi sui metadati e sui testi. Quattro controlli verdi (2.473 test passati, 10 saltati, 17 todo). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo; il DOCX non è stato aperto in Word |
 | 2026-12-07 | 0.258.8 fuori piano: punto 5 | 0.258.8  | `d6d24e7` | non eseguita       | anche il totale del riparto e la base distribuibile si contano sulle righe dell'ente (`rilevante_per_ente`): la cassa è il realizzo del solo credito dell'ente, e sommare le offerte dei terzi produceva lo stesso falso allarme corretto nella capienza. Senza righe dell'ente la base è «non verificabile», non zero; l'ordine dei ranghi resta sull'intera proposta, perché confronta percentuali e non importi. Due test aggiunti e uno esteso. Quattro controlli verdi: type-check, lint e build exit 0; `npm test` 2.463 passati, 10 saltati, 17 todo, con due timeout della prova di backup `azzeramento.test.ts` sotto carico (da sola passa in 6,9 s + 4,7 s, oltre i 5 s del timeout: il flake noto). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo
 | 2026-12-07 | 0.258.7 fuori piano: punto 5 | 0.258.7  | `cdf2383` | non eseguita       | la capienza per classe si misura sulle sole righe segnate come credito dell'ente (`rilevante_per_ente`), perché il realizzo degli scenari è del suo credito: un creditore terzo non produce più falsi allarmi, senza righe dell'ente la verifica è «non verificabile», e una classe rimasta senza offerte dell'ente non passa per somma zero (resta «non verificabile», con la classe nominata). Tre test aggiunti; quattro controlli verdi (2.463 test passati, 10 saltati). Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo |
