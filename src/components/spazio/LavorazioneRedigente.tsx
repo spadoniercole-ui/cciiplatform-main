@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
   ClipboardEdit,
   ListChecks,
+  Users,
   Gauge,
   BarChart3,
 } from 'lucide-react';
@@ -286,6 +287,23 @@ export function LavorazioneRedigente({
           titolo="Documenti e Relazione"
           obiettivo="Chiudere lo scenario con i documenti formali: il corredo dell’azienda e la Relazione che racconta la proposta."
         />
+        <div className="flex items-start justify-between gap-3 flex-wrap bg-white border border-slate-200 rounded-lg p-3">
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-blue-600" /> Redditi del nucleo familiare
+            </p>
+            <p className="text-[11px] text-slate-600 mt-0.5">
+              Una tabella per membro e per anno, con i buchi dichiarati: è la base del minimo vitale
+              e della sostenibilità. Entra anche nella relazione.
+            </p>
+          </div>
+          <Link
+            href={`/spazio/${codice}/scenari/${scenarioId}/redditi-nucleo`}
+            className="shrink-0 px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
+          >
+            Apri
+          </Link>
+        </div>
         <DocumentiCorredoRedigente
           nomeSchema={nomeSchema}
           scenarioId={scenarioId}

@@ -26,6 +26,44 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.12 — 2026-12-09 _(ramo `sviluppo/punto-4`, non ancora in produzione)_
+
+I REDDITI DEL NUCLEO FAMILIARE.
+
+- **Tabella `nucleo_familiare`** (`assicuraTabellaNucleoFamiliare`): una riga per azienda, membro e
+  anno. `reddito` è `NUMERIC` e resta NULL quando il dato manca; `documentato` dice se c'è un
+  documento dietro, `documento_id` lo collega quando il file è passato dalla piattaforma. Vive
+  sull'azienda, non sullo scenario: vale per tutti i suoi scenari, come lo storico XBRL.
+- **`src/lib/redditi/quadro.ts`** (+ test): totali per anno e per membro, media dei percettori,
+  conteggio dei redditi da documentare. Un anno senza dati ha totale `null`, mai zero; un anno con
+  un buco ha un totale parziale dichiarato incompleto. `testoQuadroRedditi` produce la tabella
+  Markdown con `[mancante]` al posto del buco e con la nota «incompleto» accanto al totale.
+- **Pagina «Redditi del nucleo familiare»** nel percorso Redigente, con la card nella sezione
+  «Documenti e Relazione»: membri in riga, anni in colonna, celle modificabili, aggiunta di membri
+  e anni, totale per anno con media e percettori, copia del quadro in Markdown. Le azioni leggono e
+  scrivono con i permessi dell'azienda (`report` o `scenari`).
+- **Relazione**: il quadro reddituale entra nel prompt della relazione e la tabella deterministica
+  si aggiunge al testo salvato (e quindi al DOCX del punto 1), così i buchi e il totale incompleto
+  non dipendono dal modello. L'aggiunta è `relazioneConQuadroRedditi` in `src/lib/redditi/quadro.ts`,
+  provata senza chiave AI: dato un nucleo con un buco, il testo salvato contiene `[mancante]`, il
+  totale `(incompleto)` e la nota che nomina l'anno, dopo il testo del modello.
+- **Rilettura del punto, con meno casi**: la graffetta accanto alla cella dice se il documento
+  del reddito è nel fascicolo, e ora si può mettere e togliere (prima il segno c'era ma la pagina
+  salvava sempre «da documentare», quindi era acceso su tutto e non si poteva spegnere).
+  `eliminaRedditoNucleoAction` è uscita: svuotare la cella è già il modo di togliere il dato, e
+  nessun pulsante la chiamava. La colonna `note` non si legge più: nessuno la scriveva. `anni` è
+  uscito dal nucleo, che ora tiene solo membri, redditi e quadro. «Aggiungi anno» scrive una riga
+  sola invece di una per membro, perché un anno esiste appena una riga lo nomina; «Aggiungi anno»
+  e «Aggiungi membro» rifiutano un anno o un membro già in tabella, invece di azzerarne i redditi.
+  Via il riquadro che ripeteva la tabella, il riepilogo doppio e le frasi che ridicevano la stessa
+  regola: in pagina resta la regola una volta, la graffetta e il pulsante per copiare il quadro.
+- **Il cestino chiede conferma**: il cestino su una riga cancella gli anni del membro tutti
+  insieme, e non si torna indietro. Ora apre la finestra dell'applicativo (non un `confirm()` del
+  browser) con il nome del membro e che cosa sparisce; «Annulla» non tocca nulla.
+- Quattro controlli verdi: `type-check`, `lint`, `test`, `build`; `check:rotte` verde.
+
+---
+
 ## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.
