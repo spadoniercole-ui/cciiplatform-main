@@ -1895,6 +1895,52 @@ export async function assicuraTabellaDocumentiOrigine(nomeSchema: string): Promi
   );
 }
 
+/**
+ * L'esito della procedura (0.258.13): una riga per scenario, con la data del
+ * provvedimento, il tribunale, il documento e chi l'ha registrato. `esito` vale
+ * OMOLOGATA | RIGETTATA | IN_CORSO | ALTRO, e la regola la controlla l'azione:
+ * qui il testo resta testo, come per i tipi dei documenti di corredo.
+ *
+ * `esito_procedura_storico` conserva ogni modifica: chi, quando, da cosa a cosa.
+ * La prima registrazione non entra nello storico: lì la storia comincia dalla
+ * seconda scrittura, perché non c'è un «da».
+ */
+export async function assicuraTabellaEsitoProcedura(nomeSchema: string): Promise<void> {
+  const s = sql.identifier(nomeSchema);
+  await assicuraTabelleScenari(nomeSchema); // serve scenari per la FK
+  await eseguiDdlTenant(
+    sql`CREATE TABLE IF NOT EXISTS ${s}.esito_procedura (
+      scenario_id INTEGER PRIMARY KEY REFERENCES ${s}.scenari(id) ON DELETE CASCADE,
+      esito TEXT NOT NULL,
+      data_provvedimento DATE,
+      tribunale TEXT,
+      documento TEXT,
+      documento_id INTEGER,
+      passo TEXT,
+      note TEXT,
+      registrato_da TEXT NOT NULL,
+      registrato_il TIMESTAMP NOT NULL DEFAULT now()
+    )`
+  );
+  await eseguiDdlTenant(
+    sql`CREATE TABLE IF NOT EXISTS ${s}.esito_procedura_storico (
+      id SERIAL PRIMARY KEY,
+      scenario_id INTEGER NOT NULL REFERENCES ${s}.scenari(id) ON DELETE CASCADE,
+      esito_precedente TEXT,
+      esito_nuovo TEXT NOT NULL,
+      data_precedente DATE,
+      data_nuova DATE,
+      tribunale_precedente TEXT,
+      tribunale_nuovo TEXT,
+      registrato_da TEXT NOT NULL,
+      registrato_il TIMESTAMP NOT NULL DEFAULT now()
+    )`
+  );
+  await eseguiDdlTenant(
+    sql`CREATE INDEX IF NOT EXISTS idx_esito_storico_scenario ON ${s}.esito_procedura_storico (scenario_id)`
+  );
+}
+
 export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<void> {
   const s = sql.identifier(nomeSchema);
   await assicuraTabelleScenari(nomeSchema); // serve scenari per la FK

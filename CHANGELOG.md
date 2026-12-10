@@ -26,6 +26,28 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.13 — 2026-12-10 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
+
+L'ESITO DELLA PROCEDURA DIVENTA UN DATO.
+
+- **Tabelle `esito_procedura` e `esito_procedura_storico`** (`assicuraTabellaEsitoProcedura`):
+  una riga per scenario con `esito` (`OMOLOGATA | RIGETTATA | IN_CORSO | ALTRO`), data del
+  provvedimento, tribunale, documento, il passo da cui l'esito si legge, le note, chi ha
+  registrato e quando. Ogni modifica scrive una riga nello storico: chi, quando, da cosa a cosa.
+  La prima registrazione non entra nella storia, perché non ha un «da».
+- **`src/lib/esiti/lettura.ts`** (+ test): legge il testo del decreto e propone l'esito con il
+  passo che lo afferma. Senza una frase che lo dice, non propone nulla: non si deduce l'esito dal
+  nome del file né da una somiglianza. «Omologa il piano e rigetta le opposizioni» resta
+  un'omologazione; «rigetta il ricorso» è un rigetto. Il salvataggio è sempre una conferma umana.
+- **`src/lib/esiti/conteggi.ts`** (+ test): casi per esito e per anno nello spazio, con i casi
+  senza data contati e dichiarati. Nessuna percentuale: il tasso di omologa è del punto 17.
+- **Riquadro «Esito della procedura»** nel fascicolo dello scenario (sezione «Documenti e
+  Relazione»): esito, data, tribunale e documento modificabili, il passo citato, l'autore e la
+  data della registrazione, la storia delle modifiche e i conteggi dello spazio. Con i documenti
+  del provvedimento ancora nel fascicolo c'è «Proponi dal decreto»: la proposta arriva alla
+  pagina e diventa un dato solo con la conferma.
+- Quattro controlli verdi: `type-check`, `lint`, `test`, `build`.
+
 ## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.

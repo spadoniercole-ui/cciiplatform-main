@@ -28,6 +28,7 @@ import { PropostaScenario } from '@/components/spazio/PropostaScenario';
 import { TabellaIndiciPeriodi } from '@/components/spazio/TabellaIndiciPeriodi';
 import { PianoSviluppoScenario } from '@/components/spazio/PianoSviluppoScenario';
 import { DocumentiCorredoRedigente } from '@/components/spazio/DocumentiCorredoRedigente';
+import { EsitoProceduraScenario } from '@/components/spazio/EsitoProceduraScenario';
 import { RelazioneAiScenario } from '@/components/spazio/RelazioneAiScenario';
 import { PassoProcedura } from './PassoProcedura';
 
@@ -285,6 +286,11 @@ export function LavorazioneRedigente({
           id="chiusura"
           titolo="Documenti e Relazione"
           obiettivo="Chiudere lo scenario con i documenti formali: il corredo dell’azienda e la Relazione che racconta la proposta."
+        />
+        <EsitoProceduraScenario
+          nomeSchema={nomeSchema}
+          scenarioId={scenarioId}
+          bloccatoIl={chiusura.bloccatoIl}
         />
         <DocumentiCorredoRedigente
           nomeSchema={nomeSchema}
