@@ -14,6 +14,8 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { clientAi } from '@/lib/ai/cliente';
+import { jsonDaTesto, testoRisposta } from '@/lib/ai/risposta';
+import { NUMERO_MASSIMO_FILE, scaricaDocumentiPdf } from '@/lib/file/documentiPdf';
 import { pool } from '@/lib/db';
 import { assicuraTabellaEsitoProcedura } from '@/db/provision';
 import { richiediAccessoScenario } from '@/lib/autorizzazione';
@@ -32,9 +34,6 @@ import type { Modulo } from '@/lib/moduliPermesso';
 
 const MODULI: readonly Modulo[] = ['report', 'scenari'];
 const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
-const DIMENSIONE_MASSIMA_FILE = 20 * 1024 * 1024;
-const NUMERO_MASSIMO_FILE = 8;
-
 const schemaValido = (nome: string) => /^[a-z0-9_]+$/.test(nome);
 
 export interface EsitoRegistrato {
@@ -124,9 +123,15 @@ async function leggiStato(
          FROM "${nomeSchema}".esito_procedura`
     ),
     pool
-      .query(`SELECT documenti FROM "${nomeSchema}".istruttoria_giudice WHERE scenario_id = $1`, [
-        scenarioId,
-      ])
+      .query(
+        `SELECT EXISTS (
+           SELECT 1 FROM "${nomeSchema}".istruttoria_giudice
+            WHERE scenario_id = $1
+              AND jsonb_typeof(documenti) = 'array'
+              AND documenti <> '[]'::jsonb
+         ) AS presenti`,
+        [scenarioId]
+      )
       .catch(() => ({ rows: [] as Record<string, unknown>[] })),
   ]);
 
@@ -159,10 +164,6 @@ async function leggiStato(
       aTribunale: (v.tribunale_nuovo as string | null) ?? null,
     }));
 
-  const documenti = Array.isArray(istruttoria.rows[0]?.documenti)
-    ? (istruttoria.rows[0].documenti as unknown[])
-    : [];
-
   return {
     esito,
     storico: voci,
@@ -174,7 +175,7 @@ async function leggiStato(
           dataProvvedimento: (v.data_provvedimento as string | null) ?? null,
         }))
     ),
-    proponibile: documenti.length > 0,
+    proponibile: istruttoria.rows[0]?.presenti === true,
   };
 }
 
@@ -337,41 +338,6 @@ export async function salvaEsitoProceduraAction(
   }
 }
 
-async function scaricaPdf(
-  nome: string,
-  url: string
-): Promise<{ nome: string; base64: string } | null> {
-  const { get } = await import('@/lib/blobStore');
-  const blob = await get(url, { access: 'private' }).catch(() => null);
-  if (!blob || blob.statusCode !== 200) return null;
-  const buffer = Buffer.from(await new Response(blob.stream).arrayBuffer());
-  if (buffer.length === 0 || buffer.length > DIMENSIONE_MASSIMA_FILE) return null;
-  const base64 = buffer.toString('base64');
-  if (!Buffer.from(base64.slice(0, 20), 'base64').toString('latin1').startsWith('%PDF-')) {
-    return null;
-  }
-  return { nome, base64 };
-}
-
-function testoRisposta(blocchi: Anthropic.Messages.ContentBlock[]): string {
-  return blocchi
-    .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim();
-}
-
-function jsonDaTesto(testo: string): unknown {
-  const pulito = testo
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/```\s*$/, '')
-    .trim();
-  const inizio = pulito.indexOf('{');
-  const fine = pulito.lastIndexOf('}');
-  if (inizio < 0 || fine <= inizio) throw new Error('La risposta non contiene un oggetto JSON.');
-  return JSON.parse(pulito.slice(inizio, fine + 1));
-}
-
 /**
  * Legge i documenti del provvedimento e propone l'esito. Non salva nulla: la
  * proposta arriva alla pagina e diventa un dato solo con la conferma.
@@ -408,9 +374,7 @@ export async function proponiEsitoProceduraAction(
       };
     }
 
-    const scaricati = (await Promise.all(documenti.map((d) => scaricaPdf(d.nome, d.url)))).filter(
-      (d): d is { nome: string; base64: string } => d !== null
-    );
+    const { letti: scaricati } = await scaricaDocumentiPdf(documenti);
     if (scaricati.length === 0) {
       return {
         success: false,

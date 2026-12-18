@@ -1915,13 +1915,13 @@ export async function assicuraTabellaEsitoProcedura(nomeSchema: string): Promise
       data_provvedimento DATE,
       tribunale TEXT,
       documento TEXT,
-      documento_id INTEGER,
       passo TEXT,
       note TEXT,
       registrato_da TEXT NOT NULL,
       registrato_il TIMESTAMP NOT NULL DEFAULT now()
     )`
   );
+  await eseguiDdlTenant(sql`ALTER TABLE ${s}.esito_procedura DROP COLUMN IF EXISTS documento_id`);
   await eseguiDdlTenant(
     sql`CREATE TABLE IF NOT EXISTS ${s}.esito_procedura_storico (
       id SERIAL PRIMARY KEY,

@@ -26,6 +26,23 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.14 — 2026-12-18 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
+
+UNA SOLA LETTURA DEI PDF, E VIA LA COLONNA CHE NON SERVE.
+
+- **Lo scaricamento dei PDF era scritto due volte.** La lettura del decreto e «Proponi dal
+  decreto» avevano due copie degli stessi controlli (20MB, PDF valido, otto file). Ora c'è un
+  modulo solo, `src/lib/file/documentiPdf.ts`: `scaricaDocumentiPdf` restituisce i file letti e
+  gli errori. La lettura si ferma al primo errore; la proposta usa i file letti.
+- **`testoRisposta` e `jsonDaTesto` passano in `src/lib/ai/risposta.ts`**, accanto al client AI.
+- **La colonna `documento_id` di `esito_procedura` non era usata.** Tolta dalla `CREATE TABLE`;
+  un `DROP COLUMN IF EXISTS` la toglie anche dalle tabelle già create.
+- **La presenza dei documenti si chiede al database.** «Proponi dal decreto» leggeva il JSON dei
+  documenti solo per sapere se ce n'era almeno uno: ora è una `EXISTS`. Il comportamento non
+  cambia.
+
+Verificato: type-check, lint, test, build.
+
 ## 0.258.13 — 2026-12-10 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
 
 L'ESITO DELLA PROCEDURA DIVENTA UN DATO.
