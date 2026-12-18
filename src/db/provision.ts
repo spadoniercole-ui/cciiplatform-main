@@ -1895,10 +1895,38 @@ export async function assicuraTabellaDocumentiOrigine(nomeSchema: string): Promi
   );
 }
 
+/**
+ * La checklist documentale del redigente (0.258.11): una riga per
+ * (azienda, documento). Vive sull'azienda e non sullo scenario perché i
+ * documenti da farsi dare dal debitore sono gli stessi per ogni scenario
+ * della stessa azienda — come le richieste dell'ente.
+ *
+ * `documento_id` collega il file caricato in `documenti_origine` quando c'è:
+ * è facoltativo, perché una voce si può segnare ricevuta anche se il file non
+ * è passato dalla piattaforma. `NON_PERTINENTE` richiede la nota (la controlla
+ * `src/lib/checklistDocumentale/stato.ts`).
+ */
+export async function assicuraTabellaChecklistDocumentale(nomeSchema: string): Promise<void> {
+  const s = sql.identifier(nomeSchema);
+  await assicuraTabellaDocumentiOrigine(nomeSchema); // serve per la FK
+  await eseguiDdlTenant(
+    sql`CREATE TABLE IF NOT EXISTS ${s}.checklist_documentale (
+      id SERIAL PRIMARY KEY,
+      azienda_id INTEGER NOT NULL REFERENCES ${s}.aziende(id) ON DELETE CASCADE,
+      codice_documento TEXT NOT NULL,
+      stato TEXT NOT NULL DEFAULT 'MANCANTE',
+      documento_id INTEGER REFERENCES ${s}.documenti_origine(id) ON DELETE SET NULL,
+      note TEXT,
+      creato_il TIMESTAMP NOT NULL DEFAULT now(),
+      aggiornato_il TIMESTAMP NOT NULL DEFAULT now(),
+      UNIQUE (azienda_id, codice_documento)
+    )`
+  );
+}
+
 export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<void> {
   const s = sql.identifier(nomeSchema);
   await assicuraTabelleScenari(nomeSchema); // serve scenari per la FK
-
   // Stessa migrazione di anagrafica_ente — la posizione debitoria che
   // l'ente dichiara per un'azienda non cambia da uno scenario
   // all'altro della stessa azienda. Rinomina la vecchia (per scenario)

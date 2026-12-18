@@ -893,7 +893,7 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | --- | -------- | --------------------------------------------------- | --- | ------ | ------------------- | ----- | --------- |
 | 1   | 0.258.0  | Relazione e corredo in DOCX                         | 5   | no     | P7, L3, D5          | 🟨    | `43e3725` |
 | 2   | 0.258.2  | Modello del documento per spazio                    | 6   | sì     | L3, P7              | ⬜    | —         |
-| 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | ⬜    | —         |
+| 3   | 0.258.3  | Checklist documentale del redigente                 | 5   | sì     | L2, P9              | 🟨    | `863358e` |
 | 4   | 0.258.4  | Redditi del nucleo familiare                        | 6   | sì     | P3, P7              | ⬜    | —         |
 | 5   | 0.258.5  | Quadratura del riparto                              | 5   | no     | D4                  | 🟨    | —         |
 | 6   | 0.258.9  | Verbale dell'incontro                               | 5   | no     | D5                  | 🟨    | `5b9e8bd` |
@@ -915,6 +915,14 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 
 **Punto 1**: codice, controlli e anteprima sono fatti, ma l'accettazione chiede che un Word apra il
 file: resta 🟨 finché il committente non l'ha visto (§9).
+
+**Punto 3**: la checklist c'è — 29 voci in 7 sezioni, stato per azienda, richiesta al debitore — e
+i quattro controlli sono verdi (2.480 test passati, 10 saltati, 17 todo). Le voci sono una
+**bozza**: i titoli e le frasi «serve a» sono scritti per dare al committente qualcosa da
+correggere, e i riferimenti normativi non sono inventati (il campo `riferimento` resta vuoto
+finché non arrivano dal dossier). Resta 🟨 per due motivi: l'anteprima è bloccata dal Postgres
+dedicato (**A**), e l'accettazione chiede di ricaricare la pagina e ritrovare gli stati, cosa
+che senza quel database non si può fare in una consegna.
 
 **Punto 5**: motore, riquadro e tabella DOCX sono fatti e i quattro controlli sono verdi; resta 🟨
 perché l'accettazione chiede, in anteprima, uno scenario con una classe che sfora — e senza il
@@ -987,6 +995,7 @@ visto davvero (e cosa no).
 | 2026-12-07 | PR #32: ramo `sviluppo/sessione-1` (punti 5 e 6) | 0.258.9  | `ce7f06d`, `efc7fff` | Ready (2 min 19 s e 3 min 49 s), due progetti | `npm run consegna` verde su `ce7f06d` (run `47809679425`) e sul commit del piano `efc7fff` (run `47823057379`): anteprime `cciiplatform-main` e `cciiweb-40` pronte per entrambi; versione del commit `0.258.9` in `package.json`, `APP_VERSION` e CHANGELOG. Porta anche la stabilizzazione di `src/lib/backup/azzeramento.test.ts` (una sola istanza PGlite per file, pulizia fra i test, timeout dichiarati; nessun `expect` cambiato). Le pagine non sono state aperte: l'anteprima è pronta ma lo scope Preview di `DATABASE_URL` è ancora quello delle demo (**A**), quindi le accettazioni dei punti 5 e 6 restano da vedere |
 | 2026-12-07 | PR #32: merge su `main` | 0.258.9 | `500c74a` | Production 0.258.9 | merge commit della PR #32, che porta in `main` i punti 5 e 6 con la `0.258.9`. La pagina di login di `cciiplatform-main` e di `cciiweb-40` dichiara `data-versione="0.258.9"`: è questa la release cloud, e la `0.257.19` era solo una riga vecchia del CHANGELOG. CI del commit verde (run `47832599922`). Le pagine dei punti 5 e 6 restano non guardate (**A**) |
 | 2026-12-07 | PR #33: la CI segue ogni ramo | 0.258.9 (nessun bump: solo tooling) | `e938891` | Production 0.258.9 | workflow su `push: branches: ['**']` con concorrenza per commit, così il push e la PR dello stesso albero non fanno due run. Prova sul ramo prima del merge: run di push annullata in 0,2 min a favore di quella della PR (6,0 min, verde) e ramo senza PR con run propria verde (3,7 min). Una run annullata non è un verdetto (`statoCi`, tre casi in `verifica.test.ts`), un fallimento resta rosso. Sul merge commit i due controlli verdi |
+| 2026-12-09 | 3 — Checklist documentale del redigente | 0.258.11 | `863358e` | non eseguita | 29 voci in 7 sezioni con codici, «serve a» e obbligatorietà; stato per azienda (`MANCANTE | RICEVUTO | NON_PERTINENTE`) su `checklist_documentale`, con la nota obbligatoria per «non pertinente» e la percentuale calcolata sulle voci attese; pagina nel percorso Redigente con la richiesta al debitore (solo obbligatori mancanti, testo da copiare, nessun invio). 7 test nuovi sul catalogo e sullo stato. Quattro controlli verdi (2.480 test passati, 10 saltati, 17 todo) e `check:rotte` verde. Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo. Le 29 voci sono una bozza da correggere col committente; i riferimenti normativi restano vuoti |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
 punto a piano (stato e registro). Nel §8 la colonna Commit indica il commit di chiusura; nel registro

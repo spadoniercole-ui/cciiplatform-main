@@ -26,6 +26,26 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.11 — 2026-12-09 _(ramo sviluppo/punto-3, non ancora in produzione)_
+
+LA CHECKLIST DOCUMENTALE DEL REDIGENTE.
+
+- **29 documenti in 7 sezioni.** Anagrafica e soci, situazione contabile, indebitamento,
+  patrimonio e garanzie, contenzioso e protesti, personale e fisco, proposta e piano: ogni voce
+  ha un codice, dice a che cosa serve e se è obbligatoria o eventuale. Il percorso ente aveva già
+  le sue richieste (`posizionePratica/richieste.ts`, ente → azienda): questa è l'altra lista, i
+  documenti che chi redige la proposta si fa dare dal debitore.
+- **Le voci sono una bozza da correggere.** I 29 titoli e le frasi «serve a» sono scritti per dare
+  al committente qualcosa di concreto; i riferimenti normativi non sono inventati e il campo
+  `riferimento` resta vuoto finché non arrivano dal dossier o dal committente.
+- **Lo stato è dell'azienda, non dello scenario**: `checklist_documentale` ha una riga per
+  (azienda, documento) con `MANCANTE | RICEVUTO | NON_PERTINENTE`, la nota e il collegamento
+  facoltativo al file di origine. «Non pertinente» chiede il motivo: la voce esce dal conto delle
+  attese ma resta visibile con la sua spiegazione.
+- **La pagina** sta nel percorso Redigente, accanto ai documenti di corredo. Mostra la percentuale
+  (ricevuti sulle voci attese), le 7 sezioni e il pulsante che compone la richiesta al debitore:
+  solo i documenti obbligatori mancanti, divisi per sezione. Il testo si copia, non si invia.
+
 ## 0.258.9 — 2026-12-07 _(in produzione dal 2026-12-07, merge `500c74a`)_
 
 IL VERBALE DELL'INCONTRO.
