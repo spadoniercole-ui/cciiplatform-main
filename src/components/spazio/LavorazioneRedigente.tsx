@@ -288,11 +288,6 @@ export function LavorazioneRedigente({
           titolo="Documenti e Relazione"
           obiettivo="Chiudere lo scenario con i documenti formali: il corredo dell’azienda e la Relazione che racconta la proposta."
         />
-        <EsitoProceduraScenario
-          nomeSchema={nomeSchema}
-          scenarioId={scenarioId}
-          bloccatoIl={chiusura.bloccatoIl}
-        />
         <div className="flex items-start justify-between gap-3 flex-wrap bg-white border border-slate-200 rounded-lg p-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -311,6 +306,11 @@ export function LavorazioneRedigente({
             Apri
           </Link>
         </div>
+        <EsitoProceduraScenario
+          nomeSchema={nomeSchema}
+          scenarioId={scenarioId}
+          bloccatoIl={chiusura.bloccatoIl}
+        />
         <DocumentiCorredoRedigente
           nomeSchema={nomeSchema}
           scenarioId={scenarioId}

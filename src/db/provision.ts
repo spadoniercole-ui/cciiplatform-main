@@ -1939,6 +1939,9 @@ export async function assicuraTabellaEsitoProcedura(nomeSchema: string): Promise
   await eseguiDdlTenant(
     sql`CREATE INDEX IF NOT EXISTS idx_esito_storico_scenario ON ${s}.esito_procedura_storico (scenario_id)`
   );
+}
+
+/**
  * La checklist documentale del redigente (0.258.11): una riga per
  * (azienda, documento). Vive sull'azienda e non sullo scenario perché i
  * documenti da farsi dare dal debitore sono gli stessi per ogni scenario
@@ -1970,6 +1973,7 @@ export async function assicuraTabellaChecklistDocumentale(nomeSchema: string): P
 export async function assicuraTabellaDebitiEnte(nomeSchema: string): Promise<void> {
   const s = sql.identifier(nomeSchema);
   await assicuraTabelleScenari(nomeSchema); // serve scenari per la FK
+
   // Stessa migrazione di anagrafica_ente — la posizione debitoria che
   // l'ente dichiara per un'azienda non cambia da uno scenario
   // all'altro della stessa azienda. Rinomina la vecchia (per scenario)
