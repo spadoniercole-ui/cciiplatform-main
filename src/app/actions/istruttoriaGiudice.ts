@@ -23,7 +23,9 @@ import Anthropic from '@anthropic-ai/sdk';
 import { clientAi } from '@/lib/ai/cliente';
 import { pool } from '@/lib/db';
 import { richiediAccessoScenario, verificaFileDelloSpazio } from '@/lib/autorizzazione';
-import { del, get } from '@/lib/blobStore';
+import { del } from '@/lib/blobStore';
+import { jsonDaTesto, testoRisposta } from '@/lib/ai/risposta';
+import { NUMERO_MASSIMO_FILE, scaricaDocumentiPdf } from '@/lib/file/documentiPdf';
 import { assicuraTabellaDebitiEnte, assicuraTabelleScenari } from '@/db/provision';
 import { verificaScenarioNonBloccato, ottieniScenarioPerId } from '@/app/actions/scenari';
 import { PERCORSO_DEMO } from '@/lib/demo/percorsoEnte';
@@ -81,60 +83,6 @@ export interface StatoIstruttoriaGiudice {
 const OPZIONI_AI = { timeout: 150 * 1000, maxRetries: 1 } as const;
 
 const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
-const DIMENSIONE_MASSIMA_FILE = 20 * 1024 * 1024;
-const NUMERO_MASSIMO_FILE = 8;
-
-type DocumentoScaricato = { nome: string; base64: string };
-
-function isPdfValido(base64: string): boolean {
-  try {
-    return Buffer.from(base64.slice(0, 20), 'base64').toString('latin1').startsWith('%PDF-');
-  } catch {
-    return false;
-  }
-}
-
-async function scaricaDocumenti(
-  documenti: DocumentoProvvedimento[]
-): Promise<{ documenti: DocumentoScaricato[] } | { error: string }> {
-  const out: DocumentoScaricato[] = [];
-  for (const doc of documenti) {
-    const risultato = await get(doc.url, { access: 'private' });
-    if (!risultato || risultato.statusCode !== 200) {
-      return { error: `Impossibile scaricare «${doc.nome}» dallo storage.` };
-    }
-    const buffer = Buffer.from(await new Response(risultato.stream).arrayBuffer());
-    if (buffer.length > DIMENSIONE_MASSIMA_FILE) {
-      return { error: `«${doc.nome}» supera i 20MB consentiti per file.` };
-    }
-    const base64 = buffer.toString('base64');
-    if (!isPdfValido(base64)) {
-      return { error: `«${doc.nome}» non è un PDF valido — solo file PDF sono ammessi.` };
-    }
-    out.push({ nome: doc.nome, base64 });
-  }
-  return { documenti: out };
-}
-
-function testoRisposta(blocchi: Anthropic.Messages.ContentBlock[]): string {
-  return blocchi
-    .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n')
-    .trim();
-}
-
-function jsonDaTesto(testo: string): unknown {
-  const pulito = testo
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/```\s*$/, '')
-    .trim();
-  const inizio = pulito.indexOf('{');
-  const fine = pulito.lastIndexOf('}');
-  if (inizio < 0 || fine <= inizio) throw new Error('La risposta non contiene un oggetto JSON.');
-  return JSON.parse(pulito.slice(inizio, fine + 1));
-}
-
 function leggiDocumenti(grezzo: unknown): DocumentoProvvedimento[] {
   if (!Array.isArray(grezzo)) return [];
   return grezzo
@@ -444,8 +392,8 @@ export async function caricaDocumentiProvvedimentoAction(
     // resterebbero orfani sullo storage.
     const statoPrecedente = await rigaEsistente(nomeSchema, scenarioId);
 
-    const scaricati = await scaricaDocumenti(documenti);
-    if ('error' in scaricati) return { success: false, error: scaricati.error };
+    const { letti, errori } = await scaricaDocumentiPdf(documenti);
+    if (errori.length > 0) return { success: false, error: errori[0] };
 
     const limiti = await ottieniLimitiRicevibilita(nomeSchema, 'ENTE').catch(() => null);
     const alias = limiti?.success ? limiti.limiti[0]?.alias || [] : [];
@@ -463,7 +411,7 @@ export async function caricaDocumentiProvvedimentoAction(
           {
             role: 'user',
             content: [
-              ...scaricati.documenti.map((d) => ({
+              ...letti.map((d) => ({
                 type: 'document' as const,
                 source: {
                   type: 'base64' as const,

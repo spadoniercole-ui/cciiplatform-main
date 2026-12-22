@@ -26,6 +26,45 @@ il terzo per correzioni.
 
 ---
 
+## 0.258.14 — 2026-12-18 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
+
+UNA SOLA LETTURA DEI PDF, E VIA LA COLONNA CHE NON SERVE.
+
+- **Lo scaricamento dei PDF era scritto due volte.** La lettura del decreto e «Proponi dal
+  decreto» avevano due copie degli stessi controlli (20MB, PDF valido, otto file). Ora c'è un
+  modulo solo, `src/lib/file/documentiPdf.ts`: `scaricaDocumentiPdf` restituisce i file letti e
+  gli errori. La lettura si ferma al primo errore; la proposta usa i file letti.
+- **`testoRisposta` e `jsonDaTesto` passano in `src/lib/ai/risposta.ts`**, accanto al client AI.
+- **La colonna `documento_id` di `esito_procedura` non era usata.** Tolta dalla `CREATE TABLE`;
+  un `DROP COLUMN IF EXISTS` la toglie anche dalle tabelle già create.
+- **La presenza dei documenti si chiede al database.** «Proponi dal decreto» leggeva il JSON dei
+  documenti solo per sapere se ce n'era almeno uno: ora è una `EXISTS`. Il comportamento non
+  cambia.
+
+Verificato: type-check, lint, test, build.
+
+## 0.258.13 — 2026-12-10 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
+
+L'ESITO DELLA PROCEDURA DIVENTA UN DATO.
+
+- **Tabelle `esito_procedura` e `esito_procedura_storico`** (`assicuraTabellaEsitoProcedura`):
+  una riga per scenario con `esito` (`OMOLOGATA | RIGETTATA | IN_CORSO | ALTRO`), data del
+  provvedimento, tribunale, documento, il passo da cui l'esito si legge, le note, chi ha
+  registrato e quando. Ogni modifica scrive una riga nello storico: chi, quando, da cosa a cosa.
+  La prima registrazione non entra nella storia, perché non ha un «da».
+- **`src/lib/esiti/lettura.ts`** (+ test): legge il testo del decreto e propone l'esito con il
+  passo che lo afferma. Senza una frase che lo dice, non propone nulla: non si deduce l'esito dal
+  nome del file né da una somiglianza. «Omologa il piano e rigetta le opposizioni» resta
+  un'omologazione; «rigetta il ricorso» è un rigetto. Il salvataggio è sempre una conferma umana.
+- **`src/lib/esiti/conteggi.ts`** (+ test): casi per esito e per anno nello spazio, con i casi
+  senza data contati e dichiarati. Nessuna percentuale: il tasso di omologa è del punto 17.
+- **Riquadro «Esito della procedura»** nel fascicolo dello scenario (sezione «Documenti e
+  Relazione»): esito, data, tribunale e documento modificabili, il passo citato, l'autore e la
+  data della registrazione, la storia delle modifiche e i conteggi dello spazio. Con i documenti
+  del provvedimento ancora nel fascicolo c'è «Proponi dal decreto»: la proposta arriva alla
+  pagina e diventa un dato solo con la conferma.
+- Quattro controlli verdi: `type-check`, `lint`, `test`, `build`.
+
 ## 0.258.11 — 2026-12-09 _(ramo sviluppo/punto-3, non ancora in produzione)_
 
 LA CHECKLIST DOCUMENTALE DEL REDIGENTE.
