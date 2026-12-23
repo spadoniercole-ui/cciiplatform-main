@@ -121,9 +121,7 @@ export default async function ReportVerificaAziendaPage({
           debitoTotale: debitoRis?.debito?.totale ?? null,
         }
       : null,
-    complessiva: complessiva
-      ? { sintesi: complessiva.sintesi, lacune: complessiva.lacune }
-      : null,
+    complessiva: complessiva ? { sintesi: complessiva.sintesi, lacune: complessiva.lacune } : null,
     scenari: (fotografia?.scenari ?? []).map((s) => ({
       nome: s.nome,
       calcolabile: s.calcolabile,
@@ -187,9 +185,7 @@ export default async function ReportVerificaAziendaPage({
         nota={lettura?.nota ?? null}
         asse={lettura?.asse ?? null}
         indiciAbilitati={
-          indiciRis?.success
-            ? indiciRis.indici.filter((i) => i.abilitato).map((i) => i.codice)
-            : []
+          indiciRis?.success ? indiciRis.indici.filter((i) => i.abilitato).map((i) => i.codice) : []
         }
         analisi={screeningRis?.success ? (screeningRis.stato.relazioneTesto ?? null) : null}
         questionario={questionario}

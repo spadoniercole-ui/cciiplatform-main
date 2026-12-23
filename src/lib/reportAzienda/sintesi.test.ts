@@ -32,7 +32,10 @@ describe('conclusioni del report', () => {
   it('modello fisso: riporta credito, scenari e lacune', () => {
     const s = sintesiDeterministica({
       amministrativa: { etichetta: 'Criticità rilevante', esito: 'ROSSO', debitoTotale: 194712 },
-      complessiva: { sintesi: 'Le due verifiche concordano.', lacune: ['Nota integrativa mancante'] },
+      complessiva: {
+        sintesi: 'Le due verifiche concordano.',
+        lacune: ['Nota integrativa mancante'],
+      },
       scenari: [
         { nome: 'Liquidazione giudiziale', calcolabile: true, recupero: 3337, perdita: 10886 },
         { nome: 'Cram down omologato', calcolabile: true, recupero: 6904, perdita: 7319 },

@@ -31,7 +31,10 @@ export function componiPromptSintesi(fonte: FonteSintesi): string {
     .map((t) => `## ${t.titolo}\n${t.testo}`)
     .join('\n\n')
     .slice(0, LIMITE_TESTO_SINTESI);
-  const numeri = fonte.numeri.length > 0 ? fonte.numeri.map((n) => `- ${n}`).join('\n') : '- nessun numero disponibile';
+  const numeri =
+    fonte.numeri.length > 0
+      ? fonte.numeri.map((n) => `- ${n}`).join('\n')
+      : '- nessun numero disponibile';
   return `Sei un assistente che scrive la sezione «Conclusioni» del report di verifica di un'azienda per un ente creditore.
 
 Regole vincolanti:

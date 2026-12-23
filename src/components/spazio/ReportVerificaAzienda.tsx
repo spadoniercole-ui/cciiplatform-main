@@ -249,9 +249,7 @@ export function ReportVerificaAzienda({
               <input
                 type="checkbox"
                 checked={allegati[v.chiave]}
-                onChange={(e) =>
-                  setAllegati((a) => ({ ...a, [v.chiave]: e.target.checked }))
-                }
+                onChange={(e) => setAllegati((a) => ({ ...a, [v.chiave]: e.target.checked }))}
                 className="mt-0.5"
               />
               <span>
@@ -282,7 +280,9 @@ export function ReportVerificaAzienda({
           >
             <Printer className="w-3 h-3" /> Stampa / PDF
           </button>
-          <span className="text-[10px] text-slate-500">Dalla stampa del browser scegli «Salva come PDF».</span>
+          <span className="text-[10px] text-slate-500">
+            Dalla stampa del browser scegli «Salva come PDF».
+          </span>
         </div>
         {errore && (
           <p className="text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
@@ -389,7 +389,9 @@ export function ReportVerificaAzienda({
                     {contabile.anniXbrl > 0
                       ? `${contabile.anniXbrl} annualità XBRL`
                       : 'Nessun bilancio XBRL caricato'}
-                    {contabile.visuraIl ? ` · visura ${contabile.visuraIl}` : ' · visura da acquisire'}
+                    {contabile.visuraIl
+                      ? ` · visura ${contabile.visuraIl}`
+                      : ' · visura da acquisire'}
                   </p>
                   <p className="text-[11px] text-slate-600">
                     Parametri ente:{' '}
@@ -581,7 +583,9 @@ export function ReportVerificaAzienda({
                     {s.calcolabile ? (
                       <>
                         {s.codice === 'ACCORDO' ? (
-                          <p className="text-[11px] text-slate-600 leading-relaxed">{s.dettaglio}</p>
+                          <p className="text-[11px] text-slate-600 leading-relaxed">
+                            {s.dettaglio}
+                          </p>
                         ) : (
                           <>
                             <div className="grid grid-cols-2 gap-2">
