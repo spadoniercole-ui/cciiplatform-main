@@ -495,6 +495,11 @@ export function ReportVerificaAzienda({
                 </table>
               </div>
 
+              <p className="text-[10px] text-slate-500 leading-relaxed">
+                La «Voce dell’ente» è la quota dell’anno: si somma ai costi di quell’anno. Il
+                totale dei debiti porta la crescita accumulata.
+              </p>
+
               {indiciRiga.length > 0 && (
                 <div className="overflow-x-auto pt-2">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">

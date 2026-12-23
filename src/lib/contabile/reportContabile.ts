@@ -299,7 +299,7 @@ export function tabellaSimulazione(proiezione: ProiezioneContabile | null): Tabe
     righe,
     nota:
       anniCalcolati.length > 0
-        ? `«Calcolato» non è «previsto»: valore della produzione, costi, oneri e debiti seguono la stessa ragione geometrica dei differenziali, applicata ai valori del ${proiezione.annoUltimoBilancio} fino al ${proiezione.annoVerifica}; le voci derivate si ricavano da quelle. «Storico» è il dato depositato, così com’è.`
+        ? `«Calcolato» non è «previsto»: valore della produzione, costi, oneri e debiti seguono la stessa ragione geometrica dei differenziali, applicata ai valori del ${proiezione.annoUltimoBilancio} fino al ${proiezione.annoVerifica}; le voci derivate si ricavano da quelle. «Storico» è il dato depositato, così com’è.${proiezione.ponteEnte?.applicato ? ' La voce dell’ente è la quota dell’anno, non un cumulato: si somma ai costi di ogni anno; il totale dei debiti porta la crescita accumulata.' : ''}`
         : proiezione.metodo,
     vuota:
       righe.length === 0
