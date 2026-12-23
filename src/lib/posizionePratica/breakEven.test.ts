@@ -94,7 +94,7 @@ describe('punto di pareggio dell’accordo', () => {
       cramDownNetto: 24_000,
     });
     expect(b.scoperto).toBe(110_000);
-    expect(b.dettaglio).toContain('disponibilità liquide negative');
+    expect(b.dettaglio).toContain('disponibilità liquide sono negative');
     expect(b.dettaglio).toContain('deficit di 30.000 €');
     expect(b.dettaglio).toContain('110.000 €');
     expect(b.dettaglio).not.toContain('lascia scoperti');
