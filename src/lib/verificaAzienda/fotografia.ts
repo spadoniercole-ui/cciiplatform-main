@@ -66,9 +66,9 @@ export interface CapacitaRisposta {
   disponibilita: number | null;
   /** Utile dell'esercizio dell'anno della verifica: la cassa che si genera. */
   flusso: number | null;
-  /** Disponibilità liquide sul credito vantato, in percentuale. */
+  /** Disponibilità liquide sul credito vantato, in percentuale; 0 se la cassa è negativa. */
   coperturaPct: number | null;
-  /** Credito che la cassa disponibile non copre. */
+  /** Credito più deficit di cassa, quando la cassa è negativa; 0 se la cassa copre. */
   scoperto: number | null;
   /** Quante annualità servono a coprire lo scoperto con il flusso dell'anno. */
   anniCopertura: number | null;
@@ -188,21 +188,31 @@ export function capacitaRisposta(
     };
   }
 
-  const coperturaPct = arrotonda((disponibilita / credito) * 100);
+  const cassaNegativa = disponibilita < 0;
+  const coperturaPct = cassaNegativa ? 0 : arrotonda((disponibilita / credito) * 100);
   const coperturaTesto = `${coperturaPct.toLocaleString('it-IT', { maximumFractionDigits: 2 })}%`;
   const esito = disponibilita >= credito ? 'INTEGRALE' : 'PARZIALE';
   const scoperto = esito === 'PARZIALE' ? arrotonda(credito - disponibilita) : 0;
   const anniCopertura =
     esito === 'PARZIALE' && flusso !== null && flusso > 0 ? Math.ceil(scoperto / flusso) : null;
+  const deficitCassa = cassaNegativa ? arrotonda(-disponibilita) : 0;
 
-  const dettaglio =
-    esito === 'INTEGRALE'
-      ? `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: la cassa basta a coprirlo (${coperturaTesto}).`
-      : `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: restano scoperti ${euro(scoperto)} (${coperturaTesto}).${
-          anniCopertura !== null
-            ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) lo scoperto si colma in ${anniCopertura} ${anniCopertura === 1 ? 'annualità' : 'annualità'}.`
-            : ' L’esercizio non produce un flusso positivo: lo scoperto non si colma con la gestione.'
-        }`;
+  let dettaglio: string;
+  if (esito === 'INTEGRALE') {
+    dettaglio = `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: la cassa basta a coprirlo (${coperturaTesto}).`;
+  } else if (cassaNegativa) {
+    dettaglio = `Al ${ultima.anno} l’azienda ha disponibilità liquide negative (${euro(disponibilita)}): un deficit di cassa di ${euro(deficitCassa)}. A fronte di ${euro(credito)} di credito vantato servono ${euro(scoperto)} in tutto: il credito più il deficit di cassa.${
+      anniCopertura !== null
+        ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) il fabbisogno si copre in ${anniCopertura} annualità.`
+        : ' L’esercizio non produce un flusso positivo: il fabbisogno non si colma con la gestione.'
+    }`;
+  } else {
+    dettaglio = `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: restano scoperti ${euro(scoperto)} (${coperturaTesto}).${
+      anniCopertura !== null
+        ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) lo scoperto si colma in ${anniCopertura} ${anniCopertura === 1 ? 'annualità' : 'annualità'}.`
+        : ' L’esercizio non produce un flusso positivo: lo scoperto non si colma con la gestione.'
+    }`;
+  }
 
   return {
     credito,

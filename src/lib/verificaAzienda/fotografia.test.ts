@@ -94,6 +94,21 @@ describe('fotografia della verifica azienda', () => {
     expect(c.dettaglio).toContain('scoperti');
   });
 
+  it('con cassa negativa dice il deficit e il fabbisogno, non una copertura negativa', () => {
+    const anni = colonneFotografia(proiezione({ disponibilitaLiquide: -500, utileEsercizio: -300 }));
+    const c = capacitaRisposta(anni, 1000);
+    expect(c.esito).toBe('PARZIALE');
+    expect(c.coperturaPct).toBe(0);
+    expect(c.scoperto).toBe(1500);
+    expect(c.flusso).toBe(-300);
+    expect(c.anniCopertura).toBeNull();
+    expect(c.dettaglio).toContain('disponibilità liquide negative');
+    expect(c.dettaglio).toContain('deficit di cassa di 500 €');
+    expect(c.dettaglio).toContain('1500 €');
+    expect(c.dettaglio).not.toContain('-95');
+    expect(c.dettaglio).toContain('non si colma');
+  });
+
   it('senza credito vantato non si misura nulla: niente zero inventati', () => {
     const anni = colonneFotografia(proiezione());
     const c = capacitaRisposta(anni, null);

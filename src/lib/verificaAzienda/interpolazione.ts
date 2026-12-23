@@ -245,6 +245,10 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
   // ---- 4. La cassa e il credito -------------------------------------------
   if (c?.capacita && c.capacita.esito !== 'NON_CALCOLABILE') {
     const copertura = TASSO(c.capacita.coperturaPct);
+    const cassa = c.capacita.disponibilita;
+    const cassaNegativa = cassa !== null && cassa < 0;
+    const deficitCassa = cassaNegativa && cassa !== null ? Math.round(-cassa) : null;
+    const scoperto = euro(c.capacita.scoperto) ?? '—';
     incroci.push({
       codice: 'CASSA',
       tema: 'La capacità di risposta e il credito',
@@ -255,16 +259,22 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
       contabile:
         c.capacita.esito === 'INTEGRALE'
           ? `La cassa al ${c.annoVerifica ?? 'anno della verifica'} copre il credito${copertura ? ` (${copertura})` : ''}.`
-          : `La cassa copre ${copertura ?? 'una parte'} del credito: restano scoperti ${euro(c.capacita.scoperto) ?? '—'}.`,
+          : cassaNegativa
+            ? `Disponibilità liquide negative (${euro(cassa) ?? '—'}): l’azienda non ha cassa e il deficit di ${euro(deficitCassa) ?? '—'} si somma al credito vantato${a?.credito != null ? ` (${euro(a.credito)})` : ''}. Servono ${scoperto} in tutto per credito e deficit.`
+            : `La cassa copre ${copertura ?? 'una parte'} del credito: restano scoperti ${scoperto}.`,
       natura: c.capacita.esito === 'INTEGRALE' ? 'CONCORDE' : 'DIVERGENTE',
       lettura:
         c.capacita.esito === 'INTEGRALE'
           ? 'La posizione ha una capacità di risposta piena: il credito è coperto dalla cassa che l’azienda ha alla data.'
-          : 'La capacità di risposta non è piena: il credito è coperto solo in parte, e la differenza è quello che la proposta deve colmare con il flusso o con il tempo.',
+          : cassaNegativa
+            ? 'La capacità di risposta non è piena: la cassa è negativa, quindi il credito resta scoperto e il deficit di cassa si somma ad esso. Il fabbisogno va colmato con nuovo flusso o con il tempo.'
+            : 'La capacità di risposta non è piena: il credito è coperto solo in parte, e la differenza è quello che la proposta deve colmare con il flusso o con il tempo.',
       rischio:
         c.capacita.esito === 'INTEGRALE'
           ? null
-          : 'Confondere la copertura parziale con un recupero: la cassa non è l’incasso, e la parte scoperta resta un credito da procedure o da piano.',
+          : cassaNegativa
+            ? 'Confondere il fabbisogno con il credito: lo scoperto somma il credito vantato e il deficit di cassa, e la cassa non è l’incasso.'
+            : 'Confondere la copertura parziale con un recupero: la cassa non è l’incasso, e la parte scoperta resta un credito da procedure o da piano.',
     });
   } else if (c) {
     incroci.push({

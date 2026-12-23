@@ -115,6 +115,17 @@ export function breakEvenAccordo(input: {
     pezzi.push('La disponibilità liquide non è nota: lo scoperto di cassa non si calcola.');
   } else if (scoperto === 0) {
     pezzi.push(`La cassa (${euro(disponibilita)}) copre il credito: lo scoperto è zero.`);
+  } else if (disponibilita < 0) {
+    const deficit = arrotonda(-disponibilita);
+    const fabbisogno = scoperto as number;
+    const anni = flusso !== null && flusso > 0 ? Math.ceil(fabbisogno / flusso) : null;
+    pezzi.push(
+      `Le disponibilità liquide sono negative (${euro(disponibilita)}): l’azienda non ha cassa e ha un deficit di ${euro(deficit)}. A fronte di ${euro(credito)} di credito vantato servono ${euro(fabbisogno)} in tutto: il credito più il deficit di cassa.${
+        anni !== null
+          ? ` Con il flusso dell’esercizio (${euro(flusso)}) servono ${anni} annualità.`
+          : ' L’esercizio non produce un flusso positivo: il fabbisogno non si colma con la gestione.'
+      }`
+    );
   } else {
     pezzi.push(
       `La cassa (${euro(disponibilita)}) lascia scoperti ${euro(scoperto as number)}: con il flusso dell’esercizio (${

@@ -145,4 +145,24 @@ describe('interpolaVerifiche', () => {
     );
     expect(f.lacune.join(' ')).toContain('dimensione amministrativa non determinata');
   });
+
+  it('con cassa negativa dice il fabbisogno, non una copertura negativa', () => {
+    const f = interpolaVerifiche({
+      amministrativa: amministrativa({ credito: 194_712 }),
+      contabile: contabile({
+        capacita: {
+          esito: 'PARZIALE',
+          coperturaPct: 0,
+          scoperto: 379_704,
+          disponibilita: -184_992,
+          dettaglio: 'Disponibilità liquide negative (…): servono 379.704 € in tutto.',
+        },
+      }),
+    });
+    const cassa = f.incroci.find((i) => i.codice === 'CASSA')!;
+    expect(cassa.contabile).toContain('Disponibilità liquide negative');
+    expect(cassa.contabile).toContain('379.704 €');
+    expect(cassa.contabile).not.toContain('-95');
+    expect(cassa.lettura).toContain('deficit di cassa');
+  });
 });
