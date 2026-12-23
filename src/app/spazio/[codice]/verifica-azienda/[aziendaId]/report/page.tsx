@@ -17,6 +17,7 @@ import { leggiFotografiaComplessiva } from '@/lib/verificaAzienda/fotografiaComp
 import { leggiVerificaAzienda } from '@/lib/verificaAzienda/letturaVerifica';
 import type { LetturaAmministrativa } from '@/lib/verificaAzienda/interpolazione';
 import { sintesiDeterministica } from '@/lib/reportAzienda/sintesi';
+import { pulisciAnalisiInquadramento } from '@/lib/reportAzienda/analisiInquadramento';
 import { ReportVerificaAzienda } from '@/components/spazio/ReportVerificaAzienda';
 
 // IL REPORT È LA PAGINA DELLA VERIFICA AZIENDA, STAMPATA.
@@ -187,7 +188,11 @@ export default async function ReportVerificaAziendaPage({
         indiciAbilitati={
           indiciRis?.success ? indiciRis.indici.filter((i) => i.abilitato).map((i) => i.codice) : []
         }
-        analisi={screeningRis?.success ? (screeningRis.stato.relazioneTesto ?? null) : null}
+        analisi={
+          screeningRis?.success
+            ? pulisciAnalisiInquadramento(screeningRis.stato.relazioneTesto)
+            : null
+        }
         questionario={questionario}
         checklist={checklistRis?.success ? (checklistRis.esito ?? null) : null}
         sintesiIniziale={sintesiIniziale}
