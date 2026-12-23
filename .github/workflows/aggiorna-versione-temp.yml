@@ -1,0 +1,35 @@
+name: Aggiorna versione e CHANGELOG (temp)
+on:
+  push:
+    paths:
+      - '.github/workflows/aggiorna-versione-temp.yml'
+permissions:
+  contents: write
+jobs:
+  aggiorna:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - name: Aggiorna versione e CHANGELOG
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/lib/appVersion.ts')
+          p.write_text(p.read_text(encoding='utf-8').replace("APP_VERSION = '0.258.14'", "APP_VERSION = '0.258.15'"), encoding='utf-8')
+          p = Path('package.json')
+          p.write_text(p.read_text(encoding='utf-8').replace('"version": "0.258.14"', '"version": "0.258.15"'), encoding='utf-8')
+          p = Path('CHANGELOG.md')
+          t = p.read_text(encoding='utf-8')
+          nuovo = "## 0.258.15 — 2026-12-23 _(ramo `nuovo-report-verifica-azienda`, non ancora in produzione)_\n\nIL NUOVO REPORT DELLA VERIFICA AZIENDA, SCHEMATICO E STAMPABILE.\n\n- **Nuova pagina report** `/spazio/[codice]/verifica-azienda/[aziendaId]/report`: riprende i passi della pagina «Verifica azienda» in più pagine A4 e si stampa con «Stampa / PDF» del browser («Salva come PDF»). La vecchia rotta `/spazio/[codice]/aziende/[aziendaId]/report` rimanda alla nuova.\n- **Conclusioni generate dall'AI.** `generaConclusioniReportAction` legge i testi e i numeri della fotografia e chiama il client AI; se l'AI non risponde, resta un testo deterministico dai dati.\n- **Allegati scelti dall'operatore.** Caselle per accludere alla stampa l'analisi di inquadramento integrale, la checklist documentale, le note «Come si legge» e il questionario per direttrici. Tutte partono spente.\n- **Passo 7 della scheda «Verifica azienda»** aggiornato: link diretto al nuovo report e testo nuovo (stampa schematica, conclusioni AI, allegati a scelta).\n\nVerificato: type-check, lint, test, build.\n\n"
+          t = t.replace('---\n\n## 0.258.14', '---\n\n' + nuovo + '## 0.258.14', 1)
+          p.write_text(t, encoding='utf-8')
+          PY
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/appVersion.ts package.json CHANGELOG.md
+          git commit -m "Versione 0.258.15 e CHANGELOG del nuovo report verifica azienda"
+          git push
