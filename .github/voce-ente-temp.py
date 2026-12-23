@@ -22,22 +22,15 @@ sostituisci(
 )
 sostituisci(
     'src/lib/contabile/proiezione.ts',
-    "si iscrive in ${ponteEnte.quote.length} annualità come voce dell’ente, distinta dagli oneri sociali che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra.",
-    "si iscrive in ${ponteEnte.quote.length} annualità come voce dell’ente, come quota dell’anno e non come cumulato: la quota si somma ai costi di ciascun anno; il totale dei debiti porta la crescita accumulata. Resta distinta dagli oneri sociali, che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra.",
+    "distinta dagli oneri sociali che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra.",
+    "distinta dagli oneri sociali che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra. La quota della voce dell’ente è il flusso dell’anno, non un cumulato: si somma ai costi di ogni anno; il totale dei debiti porta la crescita accumulata.",
 )
 
 # 2. Nota accanto alla tabella contabile del report.
 sostituisci(
     'src/components/spazio/ReportVerificaAzienda.tsx',
-    """                  </tbody>
-                </table>
-              </div>
-
-              {indiciRiga.length > 0 && (""",
-    """                  </tbody>
-                </table>
-              </div>
-              <p className="text-[10px] text-slate-500 leading-relaxed">
+    '              {indiciRiga.length > 0 && (',
+    """              <p className="text-[10px] text-slate-500 leading-relaxed">
                 La «Voce dell’ente» è la quota dell’anno: si somma ai costi di quell’anno. Il
                 totale dei debiti porta la crescita accumulata.
               </p>
@@ -48,10 +41,8 @@ sostituisci(
 # 3. Nota della simulazione nel report contabile.
 sostituisci(
     'src/lib/contabile/reportContabile.ts',
-    """        ? `«Calcolato» non è «previsto»: valore della produzione, costi, oneri e debiti seguono la stessa ragione geometrica dei differenziali, applicata ai valori del ${proiezione.annoUltimoBilancio} fino al ${proiezione.annoVerifica}; le voci derivate si ricavano da quelle. «Storico» è il dato depositato, così com’è.`
-        : proiezione.metodo,""",
-    """        ? `«Calcolato» non è «previsto»: valore della produzione, costi, oneri e debiti seguono la stessa ragione geometrica dei differenziali, applicata ai valori del ${proiezione.annoUltimoBilancio} fino al ${proiezione.annoVerifica}; le voci derivate si ricavano da quelle. «Storico» è il dato depositato, così com’è.${proiezione.ponteEnte?.applicato ? ' La voce dell’ente è la quota dell’anno, non un cumulato: si somma ai costi di ogni anno; il totale dei debiti porta la crescita accumulata.' : ''}`
-        : proiezione.metodo,""",
+    "«Storico» è il dato depositato, così com’è.",
+    "«Storico» è il dato depositato, così com’è.${proiezione.ponteEnte?.applicato ? ' La voce dell’ente è la quota dell’anno, non un cumulato: si somma ai costi di ogni anno; il totale dei debiti porta la crescita accumulata.' : ''}",
 )
 
 # 4. Nota del documento HTML sulla proiezione.
@@ -64,26 +55,19 @@ sostituisci(
 # 5. Test: la quota dell'anno non si cumula.
 sostituisci(
     'src/lib/contabile/proiezione.test.ts',
-    """    // La quota ricostruita ha una riga sua, distinta dagli oneri sociali.
-    expect(d2025.voceEnte).toBeCloseTo(quota2025, 2);
-    expect(d2025.voceEnte).toBeGreaterThan(0);""",
-    """    // La quota ricostruita ha una riga sua, distinta dagli oneri sociali.
-    // È il flusso dell’anno, non un cumulato: nel 2026 vale solo la sua quota.
-    expect(d2025.voceEnte).toBeCloseTo(quota2025, 2);
-    expect(d2025.voceEnte).toBeGreaterThan(0);
+    '    expect(d2025.voceEnte).toBeGreaterThan(0);',
+    """    expect(d2025.voceEnte).toBeGreaterThan(0);
     const quota2026 = p.ponteEnte!.quote[1]?.quota ?? 0;
     expect(d2026.voceEnte).toBeCloseTo(quota2026, 2);
     expect(d2026.voceEnte).toBeLessThan((d2025.voceEnte ?? 0) + (d2026.voceEnte ?? 0));""",
 )
 sostituisci(
     'src/lib/contabile/proiezione.test.ts',
-    """    const ponte = p.ponteEnte!;
-    // L’ultimo bilancio dichiara 30 + 40 = 70: la differenza è 60.""",
+    '    const ponte = p.ponteEnte!;',
     """    const ponte = p.ponteEnte!;
     const voceEnte = p.voci.find((v) => v.chiave === 'voceEnte')!;
     expect(voceEnte.etichetta).toContain('quota dell’anno');
-    expect(voceEnte.formula).toContain('flusso dell’anno');
-    // L’ultimo bilancio dichiara 30 + 40 = 70: la differenza è 60.""",
+    expect(voceEnte.formula).toContain('flusso dell’anno');""",
 )
 
 print('Modifiche applicate.')
