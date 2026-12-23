@@ -43,7 +43,7 @@ describe('conclusioni del report', () => {
       avvertenze: [],
     });
     expect(s).toContain('194.712 €');
-    expect(s).toContain('Liquidazione giudiziale: recupero 3.337 €');
+    expect(s).toContain('Liquidazione giudiziale: recupero 3337 €');
     expect(s).toContain('Nota integrativa mancante');
   });
 });
