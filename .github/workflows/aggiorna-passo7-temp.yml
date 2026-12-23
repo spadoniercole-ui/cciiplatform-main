@@ -18,30 +18,9 @@ jobs:
           from pathlib import Path
           p = Path('src/components/spazio/VerificaAziendaScheda.tsx')
           t = p.read_text(encoding='utf-8')
-          inizio = t.index('          <PassoProcedura\n            numero={7}')
+          inizio = t.index('<PassoProcedura\n            numero={7}')
           fine = t.index('      <NotaSpiegazione\n        titolo="Validità della fotografia"')
-          nuovo = '''          <PassoProcedura
-            numero={7}
-            titolo="Report dell’azienda"
-            obiettivo="Stampare il report schematico dell’azienda: la verifica in più pagine A4, con le conclusioni generate dall’AI e gli allegati scelti dall’operatore."
-          />
-          <div className="mt-1">
-            <NotaSpiegazione
-              titolo="Il report dell’azienda"
-              suCarta
-              testo="Il report è la stampa schematica della verifica, in più pagine A4. L’operatore sceglie con le caselle quali allegati accludere: analisi di inquadramento, checklist documentale, note «Come si legge» e questionario. Le conclusioni si generano con l’AI dai dati della fotografia; senza, il report usa un testo dai dati."
-            />
-          </div>
-          <Link
-            href={`/spazio/${codice}/verifica-azienda/${aziendaId}/report`}
-            className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-700 hover:text-blue-800"
-          >
-            Apri il report <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
-      )}
-
-          '''
+          nuovo = '          <PassoProcedura\n            numero={7}\n            titolo="Report dell’azienda"\n            obiettivo="Stampare il report schematico dell’azienda: la verifica in più pagine A4, con le conclusioni generate dall’AI e gli allegati scelti dall’operatore."\n          />\n          <div className="mt-1">\n            <NotaSpiegazione\n              titolo="Il report dell’azienda"\n              suCarta\n              testo="Il report è la stampa schematica della verifica, in più pagine A4. L’operatore sceglie con le caselle quali allegati accludere: analisi di inquadramento, checklist documentale, note «Come si legge» e questionario. Le conclusioni si generano con l’AI dai dati della fotografia; senza, il report usa un testo dai dati."\n            />\n          </div>\n          <Link\n            href={`/spazio/${codice}/verifica-azienda/${aziendaId}/report`}\n            className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-700 hover:text-blue-800"\n          >\n            Apri il report <ArrowRight className="w-3 h-3" />\n          </Link>\n        </div>\n      )}\n\n'
           p.write_text(t[:inizio] + nuovo + t[fine:], encoding='utf-8')
           PY
       - name: Formatta
