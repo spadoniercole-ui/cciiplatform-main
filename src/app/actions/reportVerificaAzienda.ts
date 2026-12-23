@@ -82,8 +82,8 @@ export async function generaConclusioniReportAction(
       const f = lettura.fotografia;
       numeri.push(
         lettura.debito
-          ? `Debito accertato dell'ente: ${euro(lettura.debito.totale)} (fonte: ${lettura.debito.fonte}).`
-          : 'Debito dell'ente non ancora accertato.'
+          ? `Debito accertato dell’ente: ${euro(lettura.debito.totale)} (fonte: ${lettura.debito.fonte}).`
+          : 'Debito dell’ente non ancora accertato.'
       );
       numeri.push(`Capacita di risposta: ${f.capacita.dettaglio}`);
       for (const s of f.scenari) {
@@ -96,7 +96,7 @@ export async function generaConclusioniReportAction(
       const ultima = f.anni.length > 0 ? f.anni[f.anni.length - 1] : null;
       if (ultima) {
         numeri.push(
-          `Annualita ${ultima.anno}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilita liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d'esercizio ${euro(ultima.dati.utileEsercizio)}.`
+          `Annualita ${ultima.anno}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilita liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d’esercizio ${euro(ultima.dati.utileEsercizio)}.`
         );
       }
       for (const a of f.avvertenze) numeri.push(a);
