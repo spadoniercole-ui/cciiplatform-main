@@ -1,0 +1,26 @@
+name: Correzione report checklist e nota (temp)
+
+on:
+  push:
+    paths:
+      - .github/workflows/report-fix-temp.yml
+
+permissions:
+  contents: write
+
+jobs:
+  correggi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - name: Applica le modifiche
+        run: python3 .github/report-fix-temp.py
+      - name: Commit e push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/components/spazio/ReportVerificaAzienda.tsx
+          git commit -m "Report: chiarisce checklist file caricati e nota integrativa vuota"
+          git push
