@@ -95,7 +95,9 @@ describe('fotografia della verifica azienda', () => {
   });
 
   it('con cassa negativa dice il deficit e il fabbisogno, non una copertura negativa', () => {
-    const anni = colonneFotografia(proiezione({ disponibilitaLiquide: -500, utileEsercizio: -300 }));
+    const anni = colonneFotografia(
+      proiezione({ disponibilitaLiquide: -500, utileEsercizio: -300 })
+    );
     const c = capacitaRisposta(anni, 1000);
     expect(c.esito).toBe('PARZIALE');
     expect(c.coperturaPct).toBe(0);

@@ -122,7 +122,7 @@ export function breakEvenAccordo(input: {
     pezzi.push(
       `Le disponibilità liquide sono negative (${euro(disponibilita)}): l’azienda non ha cassa e ha un deficit di ${euro(deficit)}. A fronte di ${euro(credito)} di credito vantato servono ${euro(fabbisogno)} in tutto: il credito più il deficit di cassa.${
         anni !== null
-          ? ` Con il flusso dell’esercizio (${euro(flusso)}) servono ${anni} annualità.`
+          ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) servono ${anni} annualità.`
           : ' L’esercizio non produce un flusso positivo: il fabbisogno non si colma con la gestione.'
       }`
     );
