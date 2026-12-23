@@ -1,0 +1,26 @@
+name: Correggi copertura credito (temp)
+
+on:
+  push:
+    paths:
+      - .github/workflows/copertura-temp.yml
+
+permissions:
+  contents: write
+
+jobs:
+  correggi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - name: Applica le modifiche
+        run: python3 .github/copertura-temp.py
+      - name: Commit e push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/verificaAzienda/fotografia.ts src/lib/verificaAzienda/interpolazione.ts src/lib/posizionePratica/breakEven.ts src/lib/verificaAzienda/fotografia.test.ts src/lib/verificaAzienda/interpolazione.test.ts src/lib/posizionePratica/breakEven.test.ts
+          git commit -m "Report: riscrive la copertura del credito con cassa negativa (fabbisogno)"
+          git push
