@@ -42,7 +42,7 @@ jobs:
           for percorso, vecchio, nuovo in sostituzioni:
               p = Path(percorso)
               testo = p.read_text(encoding='utf-8')
-              assert testo.count(vecchio) == 1, (percorso, testo.count(vecchio))
+              assert testo.count(vecchio) >= 1, (percorso, testo.count(vecchio))
               p.write_text(testo.replace(vecchio, nuovo), encoding='utf-8')
           PY
       - name: Formatta
