@@ -748,20 +748,20 @@ export function VerificaAziendaScheda({
           <PassoProcedura
             numero={7}
             titolo="Report dell’azienda"
-            obiettivo="Emettere il documento che raccoglie le due verifiche e l’analisi, scegliendo che cosa includere."
+            obiettivo="Stampare il report schematico dell’azienda: la verifica in più pagine A4, con le conclusioni generate dall’AI e gli allegati scelti dall’operatore."
           />
           <div className="mt-1">
             <NotaSpiegazione
               titolo="Il report dell’azienda"
               suCarta
-              testo="Un documento solo con l’esito amministrativo (in sola lettura), il dato contabile e l’analisi. Scegli che cosa includere prima di emetterlo: l’emissione è definitiva, e rigenerare crea una nuova generazione."
+              testo="Il report è la stampa schematica della verifica, in più pagine A4. L’operatore sceglie con le caselle quali allegati accludere: analisi di inquadramento, checklist documentale, note «Come si legge» e questionario. Le conclusioni si generano con l’AI dai dati della fotografia; senza, il report usa un testo dai dati."
             />
           </div>
           <Link
-            href={`/spazio/${codice}/aziende/${aziendaId}/report`}
+            href={`/spazio/${codice}/verifica-azienda/${aziendaId}/report`}
             className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-blue-700 hover:text-blue-800"
           >
-            Genera il report <ArrowRight className="w-3 h-3" />
+            Apri il report <ArrowRight className="w-3 h-3" />
           </Link>
         </div>
       )}
