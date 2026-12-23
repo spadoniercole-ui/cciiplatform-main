@@ -497,7 +497,8 @@ export function ReportVerificaAzienda({
 
               <p className="text-[10px] text-slate-500 leading-relaxed">
                 La «Voce dell’ente» è la quota dell’anno: si somma ai costi di quell’anno. Il totale
-                dei debiti porta la crescita accumulata.
+                dei debiti segue la sua serie proiettata e porta, in più, la crescita accumulata
+                della voce dell’ente.
               </p>
 
               {indiciRiga.length > 0 && (
