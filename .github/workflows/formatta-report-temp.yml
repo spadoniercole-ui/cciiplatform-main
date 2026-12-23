@@ -1,6 +1,10 @@
 name: Formatta report (temporaneo)
 
 on:
+  push:
+    branches: [nuovo-report-verifica-azienda]
+    paths:
+      - '.github/workflows/formatta-report-temp.yml'
   workflow_dispatch:
 
 permissions:
