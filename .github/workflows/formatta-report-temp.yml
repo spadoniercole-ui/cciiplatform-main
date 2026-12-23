@@ -1,0 +1,39 @@
+name: Formatta report (temporaneo)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  formatta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Formatta con Prettier
+        run: |
+          npx --yes prettier@3.5.3 --write \
+            src/lib/reportAzienda/sintesi.ts \
+            src/lib/reportAzienda/sintesi.test.ts \
+            src/app/actions/reportVerificaAzienda.ts \
+            src/components/spazio/ReportVerificaAzienda.tsx \
+            'src/app/spazio/[codice]/verifica-azienda/[aziendaId]/report/page.tsx' \
+            'src/app/spazio/[codice]/aziende/[aziendaId]/report/page.tsx' \
+            src/app/globals.css
+      - name: Commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'Nessuna modifica di formattazione.'
+          else
+            git commit -m 'Formatta i file del nuovo report (Prettier)'
+            git push
+          fi
