@@ -30,10 +30,18 @@ il terzo per correzioni.
 
 IL NUOVO REPORT DELLA VERIFICA AZIENDA, SCHEMATICO E STAMPABILE.
 
-- **Nuova pagina report** `/spazio/[codice]/verifica-azienda/[aziendaId]/report`: riprende i passi della pagina «Verifica azienda» in più pagine A4 e si stampa con «Stampa / PDF» del browser («Salva come PDF»). La vecchia rotta `/spazio/[codice]/aziende/[aziendaId]/report` rimanda alla nuova.
-- **Conclusioni generate dall'AI.** `generaConclusioniReportAction` legge i testi e i numeri della fotografia e chiama il client AI; se l'AI non risponde, resta un testo deterministico dai dati.
-- **Allegati scelti dall'operatore.** Caselle per accludere alla stampa l'analisi di inquadramento integrale, la checklist documentale, le note «Come si legge» e il questionario per direttrici. Tutte partono spente.
-- **Passo 7 della scheda «Verifica azienda»** aggiornato: link diretto al nuovo report e testo nuovo (stampa schematica, conclusioni AI, allegati a scelta).
+- **Nuova pagina report** `/spazio/[codice]/verifica-azienda/[aziendaId]/report`: riprende i
+  passi della pagina «Verifica azienda» in più pagine A4 e si stampa con «Stampa / PDF» del
+  browser («Salva come PDF»). La vecchia rotta `/spazio/[codice]/aziende/[aziendaId]/report`
+  rimanda alla nuova.
+- **Conclusioni generate dall'AI.** `generaConclusioniReportAction` legge i testi e i numeri
+  della fotografia e chiama il client AI; se l'AI non risponde, resta un testo deterministico
+  dai dati.
+- **Allegati scelti dall'operatore.** Caselle per accludere alla stampa l'analisi di
+  inquadramento integrale, la checklist documentale, le note «Come si legge» e il questionario
+  per direttrici. Tutte partono spente.
+- **Passo 7 della scheda «Verifica azienda»** aggiornato: link diretto al nuovo report e testo
+  nuovo (stampa schematica, conclusioni AI, allegati a scelta).
 
 Verificato: type-check, lint, test, build.
 
