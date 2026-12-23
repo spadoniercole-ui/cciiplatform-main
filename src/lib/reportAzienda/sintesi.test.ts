@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { componiPromptSintesi, pulisciSintesi, sintesiDeterministica } from './sintesi';
+
+describe('conclusioni del report', () => {
+  it('pulisce la risposta: via i marcatori, le righe vuote restano fuori', () => {
+    const r = pulisciSintesi('```\n- ESITO — Bene.\n\n* NUMERI — 10 €.\n```');
+    expect(r).toBe('ESITO — Bene.\nNUMERI — 10 €.');
+  });
+
+  it('il prompt chiede le etichette e vieta i numeri inventati', () => {
+    const p = componiPromptSintesi({
+      ragioneSociale: 'Alfa S.r.l.',
+      testi: [{ id: 'decisione', titolo: 'La decisione che resta', testo: 'Testo lungo.' }],
+      numeri: ['Credito vantato: 100 €'],
+    });
+    expect(p).toContain('ESITO, NUMERI, COSA MANCA, SCENARI, PROSSIMI PASSI');
+    expect(p).toContain('Non aggiungere numeri');
+    expect(p).toContain('Credito vantato: 100 €');
+    expect(p).toContain('Testo lungo.');
+  });
+
+  it('modello fisso: senza dati dichiara che mancano', () => {
+    const s = sintesiDeterministica({
+      amministrativa: null,
+      complessiva: null,
+      scenari: [],
+      avvertenze: [],
+    });
+    expect(s).toContain('Dati insufficienti');
+  });
+
+  it('modello fisso: riporta credito, scenari e lacune', () => {
+    const s = sintesiDeterministica({
+      amministrativa: { etichetta: 'Criticità rilevante', esito: 'ROSSO', debitoTotale: 194712 },
+      complessiva: { sintesi: 'Le due verifiche concordano.', lacune: ['Nota integrativa mancante'] },
+      scenari: [
+        { nome: 'Liquidazione giudiziale', calcolabile: true, recupero: 3337, perdita: 10886 },
+        { nome: 'Cram down omologato', calcolabile: true, recupero: 6904, perdita: 7319 },
+      ],
+      avvertenze: [],
+    });
+    expect(s).toContain('194.712 €');
+    expect(s).toContain('Liquidazione giudiziale: recupero 3.337 €');
+    expect(s).toContain('Nota integrativa mancante');
+  });
+});

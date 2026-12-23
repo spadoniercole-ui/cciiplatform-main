@@ -1,0 +1,163 @@
+'use server';
+
+// LE CONCLUSIONI DEL NUOVO REPORT — generate dall'AI sul report gia composto.
+//
+// L'AI non aggiunge numeri: i numeri arrivano dalla fotografia e stanno nel
+// prompt. I testi di partenza sono le sezioni del report gia composto (analisi
+// di inquadramento, supporto decisionale, decisione finale, esito): se il
+// report non e mai stato emesso, si compone qui una volta e resta lo snapshot.
+// Senza chiave AI resta il modello fisso, composto dalla sezione «decisione».
+
+import Anthropic from '@anthropic-ai/sdk';
+import { richiediAccessoSchema } from '@/lib/autorizzazione';
+import { clientAi } from '@/lib/ai/cliente';
+import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziEsterni';
+import { generaReportAziendaAction, ottieniReportAziendaAction } from '@/app/actions/reportAzienda';
+import { leggiVerificaAzienda } from '@/lib/verificaAzienda/letturaVerifica';
+import {
+  componiPromptSintesi,
+  pulisciSintesi,
+  type TestoSezioneSintesi,
+} from '@/lib/reportAzienda/sintesi';
+
+export interface RisultatoConclusioniReport {
+  success: boolean;
+  conclusione?: string;
+  origine?: 'AI' | 'DETERMINISTICA';
+  avviso?: string;
+  error?: string;
+}
+
+const OPZIONI_AI = { timeout: 90 * 1000, maxRetries: 1 } as const;
+const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
+const euro = (n: number | null | undefined) =>
+  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
+
+/** Il modello fisso quando l'AI non c'e: i paragrafi della decisione finale. */
+function conclusioniDaDecisione(testi: TestoSezioneSintesi[]): string {
+  const sezione = testi.find((t) => t.id === 'decisione') ?? testi[0] ?? null;
+  if (!sezione) return '';
+  return sezione.testo
+    .split(/\n\s*\n/)
+    .map((p) => p.replace(/\s+/g, ' ').trim())
+    .filter((p) => p.length > 0)
+    .slice(0, 5)
+    .map((p) => (p.length > 400 ? `${p.slice(0, 397)}…` : p))
+    .join('\n');
+}
+
+export async function generaConclusioniReportAction(
+  nomeSchema: string,
+  aziendaId: number
+): Promise<RisultatoConclusioniReport> {
+  try {
+    await richiediAccessoSchema(nomeSchema, { soloAdmin: true });
+    if (!schemaOk(nomeSchema)) return { success: false, error: 'Nome schema non valido.' };
+    if (!Number.isInteger(aziendaId) || aziendaId <= 0) {
+      return { success: false, error: 'Azienda non valida.' };
+    }
+
+    const stato = await ottieniReportAziendaAction(nomeSchema, aziendaId).catch(() => null);
+    let contenuto = stato?.success ? (stato.report?.contenuto ?? null) : null;
+    if (!contenuto) {
+      const emesso = await generaReportAziendaAction(nomeSchema, aziendaId, {});
+      if (!emesso.success || !emesso.report) {
+        return {
+          success: false,
+          error: emesso.error ?? 'Non e stato possibile comporre i testi del report.',
+        };
+      }
+      contenuto = emesso.report.contenuto;
+    }
+
+    const testi: TestoSezioneSintesi[] = contenuto.sezioni.flatMap((s) =>
+      s.tipo === 'testo' && s.testo.trim().length > 0
+        ? [{ id: s.id, titolo: s.titolo, testo: s.testo }]
+        : []
+    );
+
+    const numeri: string[] = [];
+    const lettura = await leggiVerificaAzienda(nomeSchema, aziendaId).catch(() => null);
+    if (lettura) {
+      const f = lettura.fotografia;
+      numeri.push(
+        lettura.debito
+          ? `Debito accertato dell'ente: ${euro(lettura.debito.totale)} (fonte: ${lettura.debito.fonte}).`
+          : 'Debito dell'ente non ancora accertato.'
+      );
+      numeri.push(`Capacita di risposta: ${f.capacita.dettaglio}`);
+      for (const s of f.scenari) {
+        numeri.push(
+          s.calcolabile && s.recupero !== null
+            ? `${s.nome}: recupero ${euro(s.recupero)}, perdita ${euro(s.perdita)}.`
+            : `${s.nome}: non calcolabile${s.motivo ? ` (${s.motivo})` : ''}. ${s.dettaglio}`
+        );
+      }
+      const ultima = f.anni.length > 0 ? f.anni[f.anni.length - 1] : null;
+      if (ultima) {
+        numeri.push(
+          `Annualita ${ultima.anno}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilita liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d'esercizio ${euro(ultima.dati.utileEsercizio)}.`
+        );
+      }
+      for (const a of f.avvertenze) numeri.push(a);
+    }
+
+    const fallback = conclusioniDaDecisione(testi);
+    const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
+    if (!anthropic) {
+      return fallback
+        ? {
+            success: true,
+            conclusione: fallback,
+            origine: 'DETERMINISTICA',
+            avviso: messaggioChiaveAiMancante(),
+          }
+        : { success: false, error: messaggioChiaveAiMancante() };
+    }
+
+    const risposta = await anthropic.messages.create({
+      model: 'claude-sonnet-5',
+      max_tokens: 1200,
+      thinking: { type: 'disabled' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'text',
+              text: componiPromptSintesi({
+                ragioneSociale: contenuto.ragioneSociale,
+                testi,
+                numeri,
+              }),
+            },
+          ],
+        },
+      ],
+    });
+    const grezzo = risposta.content
+      .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('\n');
+    const conclusione = pulisciSintesi(grezzo);
+    if (!conclusione) {
+      return fallback
+        ? {
+            success: true,
+            conclusione: fallback,
+            origine: 'DETERMINISTICA',
+            avviso: 'La sintesi AI non ha restituito testo: resta il modello fisso.',
+          }
+        : { success: false, error: 'La sintesi AI non ha restituito testo. Riprova.' };
+    }
+    return { success: true, conclusione, origine: 'AI' };
+  } catch (error: unknown) {
+    console.error('[generaConclusioniReportAction] Errore:', error);
+    return {
+      success: false,
+      error:
+        erroreServizioEsterno(error, 'AI') ??
+        `Conclusioni non generate: ${(error as Error).message || error}`,
+    };
+  }
+}
