@@ -23,6 +23,26 @@ export function formattaNumero(n: number | null | undefined): string {
   return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** Un numero con la virgola decimale e le cifre decimali indicate. */
+export function formattaDecimale(n: number | null | undefined, cifre = 2): string {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+  const segno = n < 0 ? '-' : '';
+  const [interoRaw, decimali = ''] = Math.abs(n).toFixed(cifre).split('.');
+  const intero = formattaNumero(Number(interoRaw));
+  return decimali.length > 0 ? `${segno}${intero},${decimali}` : `${segno}${intero}`;
+}
+
+/** Una percentuale con la virgola decimale e le cifre decimali indicate. */
+export function formattaPercentuale(n: number | null | undefined, cifre = 2): string {
+  if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+  return `${formattaDecimale(n, cifre)}%`;
+}
+
+/** Una soglia testuale con la virgola decimale (es. «> 0.10» diventa «> 0,10»). */
+export function formattaSoglia(soglia: string): string {
+  return soglia.replace('.', ',');
+}
+
 /** Un importo in euro; il valore assente è «—», mai «0 €». */
 export function formattaEuro(n: number | null | undefined): string {
   if (typeof n !== 'number' || !Number.isFinite(n)) return '—';

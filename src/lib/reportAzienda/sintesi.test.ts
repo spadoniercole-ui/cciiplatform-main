@@ -43,7 +43,20 @@ describe('conclusioni del report', () => {
       avvertenze: [],
     });
     expect(s).toContain('194.712 €');
-    expect(s).toContain('Liquidazione giudiziale: recupero 3337 €');
+    expect(s).toContain('Liquidazione giudiziale: recupero 3.337 €');
+    expect(s).toContain('Cram down omologato: recupero 6.904 €, perdita 7.319 €.');
     expect(s).toContain('Nota integrativa mancante');
+  });
+
+  it('mette il separatore delle migliaia anche nei recuperi a quattro cifre', () => {
+    const s = sintesiDeterministica({
+      amministrativa: null,
+      complessiva: null,
+      scenari: [
+        { nome: 'Liquidazione giudiziale', calcolabile: true, recupero: 7120, perdita: 9254 },
+      ],
+      avvertenze: [],
+    });
+    expect(s).toContain('recupero 7.120 €, perdita 9.254 €');
   });
 });

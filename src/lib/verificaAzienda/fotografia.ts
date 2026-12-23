@@ -42,6 +42,7 @@ import {
 } from '@/lib/verificaAzienda/importiPercentuali';
 import type { AlertSeverity, DatiFinanziariPeriodo, IndiceCcii } from '@/lib/xbrl/types';
 import type { ProiezioneContabile } from '@/lib/contabile/proiezione';
+import { formattaEuro, formattaPercentuale } from '@/lib/formato/numeri';
 
 export type TipoScenarioAzienda = 'ACCORDO' | 'LIQUIDAZIONE' | 'CRAM_DOWN';
 
@@ -113,7 +114,7 @@ export interface FotografiaVerificaAzienda {
 }
 
 const euro = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
+  typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 const numero = (v: unknown): number | null =>
   typeof v === 'number' && Number.isFinite(v) ? v : null;
@@ -190,7 +191,7 @@ export function capacitaRisposta(
 
   const cassaNegativa = disponibilita < 0;
   const coperturaPct = cassaNegativa ? 0 : arrotonda((disponibilita / credito) * 100);
-  const coperturaTesto = `${coperturaPct.toLocaleString('it-IT', { maximumFractionDigits: 2 })}%`;
+  const coperturaTesto = formattaPercentuale(coperturaPct);
   const esito = disponibilita >= credito ? 'INTEGRALE' : 'PARZIALE';
   const scoperto = esito === 'PARZIALE' ? arrotonda(credito - disponibilita) : 0;
   const anniCopertura =

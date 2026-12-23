@@ -11,6 +11,8 @@
 // inventa. Senza chiave AI, o se la risposta non arriva, resta il modello
 // fisso composto dai dati. Modulo puro: niente database, niente rete.
 
+import { formattaEuro } from '@/lib/formato/numeri';
+
 export interface TestoSezioneSintesi {
   id: string;
   titolo: string;
@@ -76,7 +78,7 @@ export interface DatiSintesiDeterministica {
 }
 
 const euro = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
+  typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
 
 /** Il modello fisso: si usa all'apertura e quando l'AI non risponde. */
 export function sintesiDeterministica(dati: DatiSintesiDeterministica): string {

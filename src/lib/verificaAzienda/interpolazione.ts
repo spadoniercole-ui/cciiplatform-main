@@ -24,6 +24,7 @@
 // giuridico: la decisione resta di chi firma.
 
 import type { DatiFinanziariPeriodo } from '@/lib/xbrl/types';
+import { formattaEuro, formattaPercentuale } from '@/lib/formato/numeri';
 
 export type NaturaIncrocio = 'CONCORDE' | 'DIVERGENTE' | 'SOLO_AMMINISTRATIVA' | 'SOLO_CONTABILE';
 
@@ -93,12 +94,10 @@ export interface IngressoInterpolazione {
 }
 
 const euro = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : null;
+  typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : null;
 
 const TASSO = (n: number | null) =>
-  typeof n === 'number' && Number.isFinite(n)
-    ? `${n.toLocaleString('it-IT', { maximumFractionDigits: 1 })}%`
-    : null;
+  typeof n === 'number' && Number.isFinite(n) ? formattaPercentuale(n) : null;
 
 /** Tolleranza dell'euro: due letture dello stesso stock non si scostano di più. */
 const TOLLERANZA = 1;

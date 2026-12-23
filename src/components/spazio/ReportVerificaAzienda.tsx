@@ -16,6 +16,12 @@ import { VOCI_PROIEZIONE } from '@/lib/contabile/proiezione';
 import { RANGHI } from '@/lib/triage/scenari';
 import { indiciVisibili, valoreIndice } from '@/lib/xbrl/indiciVisibili';
 import { breakEvenAccordo } from '@/lib/posizionePratica/breakEven';
+import {
+  formattaDecimale,
+  formattaEuro,
+  formattaPercentuale,
+  formattaSoglia,
+} from '@/lib/formato/numeri';
 import type { FotografiaVerificaAzienda } from '@/lib/verificaAzienda/fotografia';
 import type { FotografiaComplessiva } from '@/lib/verificaAzienda/interpolazione';
 import type {
@@ -26,15 +32,13 @@ import type { PianoInEssere } from '@/lib/posizionePratica/pianoInEssere';
 import type { EsitoChecklist } from '@/lib/checklistDocumentale/stato';
 
 const euro = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
+  typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
 
 const num = (n: unknown) =>
-  typeof n === 'number' && Number.isFinite(n)
-    ? n.toLocaleString('it-IT', { maximumFractionDigits: 2 })
-    : 'n/d';
+  typeof n === 'number' && Number.isFinite(n) ? formattaDecimale(n, 2) : 'n/d';
 
 const pct = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${num(n)}%` : '—';
+  typeof n === 'number' && Number.isFinite(n) ? formattaPercentuale(n) : '—';
 
 export interface ReportAmministrativa {
   etichetta: string;
@@ -514,7 +518,7 @@ export function ReportVerificaAzienda({
                             {ind.nome}
                           </td>
                           <td className="py-1 px-1 text-right text-slate-500 text-[10px]">
-                            {ind.soglia}
+                            {formattaSoglia(ind.soglia)}
                           </td>
                           {anni.map((c) => {
                             const val = valoreIndice(c, ind.codice);
@@ -646,7 +650,7 @@ export function ReportVerificaAzienda({
                           </span>
                         </td>
                         <td className="p-2 text-right align-top tabular-nums text-slate-600">
-                          {r.percentuale === null ? '—' : `${r.percentuale}%`}
+                          {pct(r.percentuale)}
                         </td>
                         <td className="p-2 text-right align-top font-bold tabular-nums text-slate-900">
                           {r.calcolabile
@@ -823,7 +827,7 @@ export function ReportVerificaAzienda({
               <>
                 <p className="text-[10px] text-slate-500">
                   Ricevuti {checklist.ricevute} su {checklist.attese} attesi · non pertinenti{' '}
-                  {checklist.nonPertinenti} · completezza {checklist.percentuale}%
+                  {checklist.nonPertinenti} · completezza {pct(checklist.percentuale)}
                 </p>
                 {checklist.sezioni.map((s) => (
                   <div key={s.sezione.codice} className="space-y-1 break-inside-avoid">

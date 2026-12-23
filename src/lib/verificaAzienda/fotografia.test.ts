@@ -106,7 +106,7 @@ describe('fotografia della verifica azienda', () => {
     expect(c.anniCopertura).toBeNull();
     expect(c.dettaglio).toContain('disponibilità liquide negative');
     expect(c.dettaglio).toContain('deficit di cassa di 500 €');
-    expect(c.dettaglio).toContain('1500 €');
+    expect(c.dettaglio).toContain('1.500 €');
     expect(c.dettaglio).not.toContain('-95');
     expect(c.dettaglio).toContain('non si colma');
   });

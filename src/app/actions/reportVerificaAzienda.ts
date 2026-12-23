@@ -19,6 +19,7 @@ import {
   pulisciSintesi,
   type TestoSezioneSintesi,
 } from '@/lib/reportAzienda/sintesi';
+import { formattaEuro } from '@/lib/formato/numeri';
 
 export interface RisultatoConclusioniReport {
   success: boolean;
@@ -31,7 +32,7 @@ export interface RisultatoConclusioniReport {
 const OPZIONI_AI = { timeout: 90 * 1000, maxRetries: 1 } as const;
 const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
 const euro = (n: number | null | undefined) =>
-  typeof n === 'number' && Number.isFinite(n) ? `${Math.round(n).toLocaleString('it-IT')} €` : '—';
+  typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
 
 /** Il modello fisso quando l'AI non c'e: i paragrafi della decisione finale. */
 function conclusioniDaDecisione(testi: TestoSezioneSintesi[]): string {

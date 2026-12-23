@@ -27,6 +27,8 @@
 //
 // Logica pura, con i suoi test.
 
+import { formattaEuro, formattaPercentuale } from '@/lib/formato/numeri';
+
 export type RangoCredito = 'PREDEDUCIBILE' | 'PRIVILEGIATO' | 'CHIROGRAFARIO' | 'POSTERGATO';
 
 export const RANGHI: { codice: RangoCredito; etichetta: string; aiuto: string }[] = [
@@ -120,7 +122,7 @@ export function validaParametri(p: ParametriScenari): string[] {
   return out;
 }
 
-const euro = (n: number) => `${n.toLocaleString('it-IT', { maximumFractionDigits: 2 })} €`;
+const euro = (n: number) => formattaEuro(n);
 
 /**
  * Calcola le due ipotesi sul credito dell'ente.
@@ -168,7 +170,7 @@ export function calcolaScenari(input: {
     calcolabile: liquidazioneCalcolabile,
     motivo: liquidazioneCalcolabile ? null : motiviLiquidazione.join('; ') || 'dati incompleti',
     dettaglio: liquidazioneCalcolabile
-      ? `Realizzo lordo ${euro(lordo as number)} (${tasso}% del credito ${etichettaRango ? `«${etichettaRango}»` : ''}), meno le spese di procedura ${costiPct as number}% (${euro(
+      ? `Realizzo lordo ${euro(lordo as number)} (${formattaPercentuale(tasso)} del credito ${etichettaRango ? `«${etichettaRango}»` : ''}), meno le spese di procedura ${formattaPercentuale(costiPct)} (${euro(
           costi as number
         )}): restano ${euro(netto as number)}.`
       : 'Non calcolabile: la formula è credito × tasso di realizzo − spese di procedura, e i parametri dell’ente non la completano.',
@@ -191,7 +193,7 @@ export function calcolaScenari(input: {
     calcolabile: cramCalcolabile,
     motivo: cramCalcolabile ? null : motiviCram.join('; ') || 'dati incompleti',
     dettaglio: cramCalcolabile
-      ? `Soddisfacimento al ${pctCram}% del credito: ${euro(importoCram as number)}. La percentuale è fissata dall’ente; i costi non si sottraggono, perché la percentuale è già l’esito dell’omologazione.`
+      ? `Soddisfacimento al ${formattaPercentuale(pctCram)} del credito: ${euro(importoCram as number)}. La percentuale è fissata dall’ente; i costi non si sottraggono, perché la percentuale è già l’esito dell’omologazione.`
       : 'Non calcolabile: la percentuale di cram down è un parametro dell’ente e qui non è impostata.',
   };
 
