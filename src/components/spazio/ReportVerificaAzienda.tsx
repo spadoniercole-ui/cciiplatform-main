@@ -78,7 +78,7 @@ const VOCI_ALLEGATI: { chiave: keyof AllegatiScelti; etichetta: string; descrizi
   {
     chiave: 'checklist',
     etichetta: 'Checklist documentale',
-    descrizione: 'Le voci del fascicolo con stato e note.',
+    descrizione: 'I file caricati nel fascicolo, con stato e note.',
   },
   {
     chiave: 'note',
@@ -221,6 +221,10 @@ export function ReportVerificaAzienda({
   };
 
   const anni = fotografia?.anni ?? [];
+  const notaMostrata =
+    nota && ((nota.continuita ?? '').trim().length > 0 || (nota.piani ?? '').trim().length > 0)
+      ? nota
+      : null;
   const indiciRiga = indiciVisibili(
     indiciAbilitati,
     anni[0]?.indici ?? [],
@@ -732,21 +736,21 @@ export function ReportVerificaAzienda({
           </Foglio>
         )}
 
-        {nota && (
+        {notaMostrata && (
           <Foglio>
             <PassoTitolo
               numero={5}
-              titolo={`Nota integrativa — ${nota.anno ?? 'ultimo bilancio'}`}
+              titolo={`Nota integrativa — ${notaMostrata.anno ?? 'ultimo bilancio'}`}
               obiettivo="Leggere il contesto dichiarato dagli amministratori: continuità, piani e intenzioni. Spiega i numeri, non li cambia."
             />
-            {nota.continuita && (
+            {notaMostrata.continuita?.trim() && (
               <p className="text-[11px] text-slate-700 leading-relaxed">
-                <strong>Continuità:</strong> {nota.continuita}
+                <strong>Continuità:</strong> {notaMostrata.continuita}
               </p>
             )}
-            {nota.piani && (
+            {notaMostrata.piani?.trim() && (
               <p className="text-[11px] text-slate-700 leading-relaxed">
-                <strong>Piani e intenzioni:</strong> {nota.piani}
+                <strong>Piani e intenzioni:</strong> {notaMostrata.piani}
               </p>
             )}
           </Foglio>
@@ -823,10 +827,15 @@ export function ReportVerificaAzienda({
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
               Allegato — Checklist documentale
             </h2>
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              La checklist riguarda i file caricati nel fascicolo documentale, non i dati già
+              acquisiti: bilanci XBRL, certificazione dei debiti e visura restano validi anche se
+              una voce risulta «MANCANTE».
+            </p>
             {checklist ? (
               <>
                 <p className="text-[10px] text-slate-500">
-                  Ricevuti {checklist.ricevute} su {checklist.attese} attesi · non pertinenti{' '}
+                  File caricati {checklist.ricevute} su {checklist.attese} attesi · non pertinenti{' '}
                   {checklist.nonPertinenti} · completezza {pct(checklist.percentuale)}
                 </p>
                 {checklist.sezioni.map((s) => (
