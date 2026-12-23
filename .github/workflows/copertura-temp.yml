@@ -1,0 +1,26 @@
+name: Correggi copertura credito 2 (temp)
+
+on:
+  push:
+    paths:
+      - .github/workflows/copertura-temp.yml
+
+permissions:
+  contents: write
+
+jobs:
+  correggi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - name: Applica le modifiche
+        run: python3 .github/copertura-temp.py
+      - name: Commit e push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/posizionePratica/breakEven.ts src/lib/verificaAzienda/fotografia.test.ts
+          git commit -m "Report: corregge il tipo del flusso nella copertura del credito"
+          git push
