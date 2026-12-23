@@ -48,7 +48,6 @@ h6 {
   outline: 2px solid oklch(0.55 0.14 220);
   outline-offset: 2px;
 }
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -69,6 +68,11 @@ h6 {
     size: A4;
     margin: 16mm 14mm;
   }
+  /* I colori delle schede restano anche sulla carta (sfondi tenui, testi). */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
   html,
   body {
     height: auto !important;
@@ -80,5 +84,18 @@ h6 {
   a {
     text-decoration: none;
     color: inherit;
+  }
+  /* REPORT VERIFICA AZIENDA: ogni foglio parte da una pagina nuova; le righe
+     delle tabelle non si spezzano a metà e l'intestazione si ripete. */
+  .salto-pagina {
+    break-before: page;
+    page-break-before: always;
+  }
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
   }
 }
