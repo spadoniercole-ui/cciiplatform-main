@@ -26,7 +26,7 @@ il terzo per correzioni.
 
 ---
 
-## 0.258.14 — 2026-12-18 _(ramo `sviluppo/punto-8`, non ancora in produzione)_
+## 0.258.14 — 2026-12-18 _(fuso in `main` il 2026-12-22, merge `3d10b62`)_
 
 UNA SOLA LETTURA DEI PDF, E VIA LA COLONNA CHE NON SERVE.
 

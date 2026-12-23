@@ -960,7 +960,7 @@ condiviso non era disponibile, quindi il riquadro è verificato solo come presen
 della pagina `/proposta`. La proposta dal decreto non è stata provata: il demo PGlite non ha la
 chiave AI.
 
-La PR **#39** (`sviluppo/punto-8` → `main`) è aperta in bozza.
+La PR **#39** (`sviluppo/punto-8` → `main`) è stata **fusa** il 2026-12-22 con il merge commit `3d10b62`.
 
 **Consegna del ramo.** La PR **#32** (`sviluppo/sessione-1` → `main`) è stata **fusa** il 2026-12-07
 con il merge commit `500c74a`. La consegna sul commit `ce7f06d` era verificata: anteprime
@@ -1018,6 +1018,7 @@ visto davvero (e cosa no).
 | 2026-12-07 | PR #33: la CI segue ogni ramo                    | 0.258.9 (nessun bump: solo tooling) | `e938891`            | Production 0.258.9                            | workflow su `push: branches: ['**']` con concorrenza per commit, così il push e la PR dello stesso albero non fanno due run. Prova sul ramo prima del merge: run di push annullata in 0,2 min a favore di quella della PR (6,0 min, verde) e ramo senza PR con run propria verde (3,7 min). Una run annullata non è un verdetto (`statoCi`, tre casi in `verifica.test.ts`), un fallimento resta rosso. Sul merge commit i due controlli verdi                                                                                                                                                                                                                                                                                                                                                                            |
 | 2026-12-09 | 3 — Checklist documentale del redigente | 0.258.11 | `863358e` | non eseguita | 29 voci in 7 sezioni con codici, «serve a» e obbligatorietà; stato per azienda (`MANCANTE | RICEVUTO | NON_PERTINENTE`) su `checklist_documentale`, con la nota obbligatoria per «non pertinente» e la percentuale calcolata sulle voci attese; pagina nel percorso Redigente con la richiesta al debitore (solo obbligatori mancanti, testo da copiare, nessun invio). 7 test nuovi sul catalogo e sullo stato. Quattro controlli verdi (2.480 test passati, 10 saltati, 17 todo) e `check:rotte` verde. Anteprima non eseguita: senza il Postgres dedicato (**A**) la consegna toccherebbe il database delle demo. Le 29 voci sono una bozza da correggere col committente; i riferimenti normativi restano vuoti |
 | 2026-12-18 | PR #40: merge su `main` (punto 3) | 0.258.11 | `1a96a0f` | non eseguita | merge commit della PR #40 (`sviluppo/punto-3` → `main`): porta in `main` la checklist documentale del redigente con la `0.258.11` (`package.json`, `APP_VERSION`, CHANGELOG). Le pagine del punto 3 restano non guardate (**A**). La CI del merge commit è rossa perché `npm ci` cade con `package-lock.json` alla `0.258.9`; dopo il ripristino del lock a quello verde di `7d2aaae` (commit `3adaf16`, run `51092878699`) i due job sono verdi |
+| 2026-12-22 | PR #39: merge su `main` (punto 8) | 0.258.14 | `3d10b62` | non eseguita | merge commit della PR #39 (`sviluppo/punto-8` → `main`): porta in `main` l'esito della procedura come dato con la `0.258.14` (`package.json`, `APP_VERSION`, CHANGELOG). Le pagine del punto 8 restano non guardate (**A**). La CI del merge commit è verde (run `51153921841`): i due job riusciti |
 
 Il punto 1 ha due commit: `cb54787` è la consegna 0.258.0 andata in anteprima, `43e3725` chiude il
 punto a piano (stato e registro). Nel §8 la colonna Commit indica il commit di chiusura; nel registro
@@ -1033,6 +1034,8 @@ passaggio in produzione (`500c74a`, `0.258.9`, con la versione letta dalla pagin
 l'attivazione della CI su ogni ramo (`e938891`), che è solo tooling e non ha spostato la versione.
 
 La riga della PR #40 non chiude il punto 3: registra il passaggio in `main` della `0.258.11`; il punto resta 🟨 finché l'accettazione non si vede in anteprima con il Postgres dedicato (**A**).
+
+La riga della PR #39 non chiude il punto 8: registra il passaggio in `main` della `0.258.14`; il punto resta 🟨 finché l'accettazione non si vede in anteprima con il Postgres dedicato (**A**).
 
 ---
 
