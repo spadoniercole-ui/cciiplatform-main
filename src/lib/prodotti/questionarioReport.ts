@@ -12,7 +12,15 @@ import type { ProdottoEnte, RispostaChecklistProdotto, VoceChecklistProdotto } f
 
 export interface SezioneQuestionarioReport {
   titolo: string;
-  domande: { id: string; domanda: string; risposta: string }[];
+  domande: {
+    id: string;
+    domanda: string;
+    risposta: string;
+    /** Polarità della domanda: quale risposta è negativa per il prodotto. */
+    rispostaNegativa: 'SI' | 'NO' | null;
+    /** Come si legge la risposta data, secondo la polarità del prodotto. */
+    lettura: 'POSITIVA' | 'NEGATIVA' | null;
+  }[];
 }
 
 /** Le domande in check list, per direttrice, con la risposta dell'azienda. */
@@ -33,6 +41,12 @@ export function questionarioPerDirettrici(
         (r) => r.prodottoId === voce.prodottoId && r.domandaId === voce.domandaId
       );
       const testo = (risposta?.testo ?? '').trim();
+      const siNo =
+        voce.tipo === 'SI_NO' && (risposta?.siNo === true || risposta?.siNo === false)
+          ? risposta.siNo
+          : null;
+      const negativa =
+        siNo === null ? false : voce.rispostaNegativa === 'SI' ? siNo === true : siNo === false;
       return {
         id: `${i + 1}.${k + 1}`,
         domanda: `${voce.prodotto} — ${voce.domanda}`,
@@ -44,6 +58,8 @@ export function questionarioPerDirettrici(
                 ? 'No'
                 : 'senza risposta'
             : testo || 'senza risposta',
+        rispostaNegativa: voce.tipo === 'SI_NO' ? voce.rispostaNegativa : null,
+        lettura: siNo === null ? null : negativa ? 'NEGATIVA' : 'POSITIVA',
       };
     }),
   }));

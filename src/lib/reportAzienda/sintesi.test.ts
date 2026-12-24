@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assicuraRigaChecklist,
   componiPromptSintesi,
+  conclusioneAmmessa,
   pulisciSintesi,
   sintesiDeterministica,
 } from './sintesi';
@@ -49,7 +50,10 @@ describe('conclusioni del report', () => {
     });
     expect(s).toContain('194.712 €');
     expect(s).toContain('Liquidazione giudiziale: recupero 3.337 €');
-    expect(s).toContain('Cram down omologato: recupero 6.904 €, perdita 7.319 €.');
+    expect(s).toContain('perdita sul credito intero');
+    expect(s).toContain(
+      'Cram down omologato: recupero 6.904 €, perdita sul credito intero 7.319 €.'
+    );
     expect(s).toContain('Nota integrativa mancante');
   });
 
@@ -62,7 +66,7 @@ describe('conclusioni del report', () => {
       ],
       avvertenze: [],
     });
-    expect(s).toContain('recupero 7.120 €, perdita 9.254 €');
+    expect(s).toContain('recupero 7.120 €, perdita sul credito intero 9.254 €');
   });
   it('modello fisso: riporta anche la check list dei prodotti', () => {
     const s = sintesiDeterministica({
@@ -80,7 +84,7 @@ describe('conclusioni del report', () => {
       },
     });
     expect(s).toContain(
-      'CHECK LIST — Quadro misto: da approfondire. 5/6 risposte. 3 positive e 2 negative su 5 domande chiuse. 1 senza risposta.'
+      'CHECK LIST — Quadro misto: da approfondire. 5/6 risposte. 3 lette come positive e 2 lette come negative su 5 domande chiuse. La lettura segue la polarità configurata per ogni prodotto. 1 senza risposta.'
     );
   });
 
@@ -105,9 +109,18 @@ describe('conclusioni del report', () => {
     );
     expect(r).not.toContain('Check list dei prodotti');
     expect(r).toContain('CHECK LIST — Quadro misto: da approfondire. 19/19 risposte.');
-    expect(r).toContain('15 positive e 4 negative su 19 domande chiuse (21% negative).');
     expect(r).toContain(
-      'Direttrice più critica: Presidio flussi informativi, 3 negative su 7 risposte chiuse (43%).'
+      '15 lette come positive e 4 lette come negative su 19 domande chiuse (21% negative).'
     );
+    expect(r).toContain(
+      'Direttrice con la quota più alta di risposte negative: Presidio flussi informativi, 3 negative su 7 risposte chiuse (43%).'
+    );
+  });
+
+  it('rifiuta le formule interne che il documento per l’ente non deve portare', () => {
+    expect(conclusioneAmmessa('ESITO — Credito vantato 194.712 €.')).toBe(true);
+    expect(conclusioneAmmessa('ESITO — Credito accertato 194.712 €.')).toBe(false);
+    expect(conclusioneAmmessa('SCENARI — Servono 379.703 € in tutto.')).toBe(false);
+    expect(conclusioneAmmessa('NUMERI — Il fabbisogno di cassa è 184.992 €.')).toBe(false);
   });
 });

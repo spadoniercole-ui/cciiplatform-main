@@ -94,21 +94,24 @@ describe('fotografia della verifica azienda', () => {
     expect(c.dettaglio).toContain('scoperti');
   });
 
-  it('con cassa negativa dice il deficit e il fabbisogno, non una copertura negativa', () => {
+  it('con cassa negativa dice il deficit e il credito distinto, non una somma', () => {
     const anni = colonneFotografia(
       proiezione({ disponibilitaLiquide: -500, utileEsercizio: -300 })
     );
     const c = capacitaRisposta(anni, 1000);
     expect(c.esito).toBe('PARZIALE');
     expect(c.coperturaPct).toBe(0);
-    expect(c.scoperto).toBe(1500);
+    expect(c.scoperto).toBe(1000);
+    expect(c.deficitCassa).toBe(500);
     expect(c.flusso).toBe(-300);
     expect(c.anniCopertura).toBeNull();
-    expect(c.dettaglio).toContain('disponibilità liquide negative');
+    expect(c.dettaglio).toContain('disponibilità liquide sono negative');
     expect(c.dettaglio).toContain('deficit di cassa di 500 €');
-    expect(c.dettaglio).toContain('1.500 €');
+    expect(c.dettaglio).toContain('1.000 €');
+    expect(c.dettaglio).toContain('non si somma');
+    expect(c.dettaglio).not.toContain('1.500 €');
     expect(c.dettaglio).not.toContain('-95');
-    expect(c.dettaglio).toContain('non si colma');
+    expect(c.dettaglio).toContain('non si copre');
   });
 
   it('senza credito vantato non si misura nulla: niente zero inventati', () => {
@@ -116,7 +119,7 @@ describe('fotografia della verifica azienda', () => {
     const c = capacitaRisposta(anni, null);
     expect(c.esito).toBe('NON_CALCOLABILE');
     expect(c.coperturaPct).toBeNull();
-    expect(c.dettaglio).toContain('non è accertato');
+    expect(c.dettaglio).toContain('non è stato certificato');
   });
 
   it('i tre scenari partono dalla fotografia e dal credito vantato', () => {
@@ -175,7 +178,7 @@ describe('fotografia della verifica azienda', () => {
     });
     expect(f.scenari[1].calcolabile).toBe(false);
     expect(f.scenari[2].calcolabile).toBe(false);
-    expect(f.avvertenze.join(' ')).toContain('Rango del credito non scelto');
+    expect(f.avvertenze.join(' ')).toContain('Rango del credito non indicato');
   });
 
   it('una proiezione senza bilanci non produce colonne né scenari', () => {

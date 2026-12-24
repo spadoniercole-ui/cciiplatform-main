@@ -69,8 +69,10 @@ export interface CapacitaRisposta {
   flusso: number | null;
   /** Disponibilità liquide sul credito vantato, in percentuale; 0 se la cassa è negativa. */
   coperturaPct: number | null;
-  /** Credito più deficit di cassa, quando la cassa è negativa; 0 se la cassa copre. */
+  /** Credito non coperto dalla cassa: se la cassa è negativa, è l’intero credito. */
   scoperto: number | null;
+  /** Deficit di cassa dell’ultima annualità; 0 se la cassa è positiva. */
+  deficitCassa: number | null;
   /** Quante annualità servono a coprire lo scoperto con il flusso dell'anno. */
   anniCopertura: number | null;
   esito: 'INTEGRALE' | 'PARZIALE' | 'NON_CALCOLABILE';
@@ -158,6 +160,7 @@ export function capacitaRisposta(
       flusso: null,
       coperturaPct: null,
       scoperto: null,
+      deficitCassa: null,
       anniCopertura: null,
       esito: 'NON_CALCOLABILE',
       dettaglio: 'Nessuna annualità nel prospetto contabile.',
@@ -170,10 +173,11 @@ export function capacitaRisposta(
       flusso,
       coperturaPct: null,
       scoperto: null,
+      deficitCassa: null,
       anniCopertura: null,
       esito: 'NON_CALCOLABILE',
       dettaglio:
-        'Il credito vantato non è accertato: la verifica amministrativa non ha ancora chiuso il debito dell’ente.',
+        'Il credito vantato non è stato certificato: la verifica amministrativa non ha ancora chiuso il debito dell’ente.',
     };
   }
   if (disponibilita === null) {
@@ -183,6 +187,7 @@ export function capacitaRisposta(
       flusso,
       coperturaPct: null,
       scoperto: null,
+      deficitCassa: null,
       anniCopertura: null,
       esito: 'NON_CALCOLABILE',
       dettaglio: `Il prospetto non porta le disponibilità liquide del ${ultima.anno}: la capacità di risposta non si calcola.`,
@@ -193,22 +198,25 @@ export function capacitaRisposta(
   const coperturaPct = cassaNegativa ? 0 : arrotonda((disponibilita / credito) * 100);
   const coperturaTesto = formattaPercentuale(coperturaPct);
   const esito = disponibilita >= credito ? 'INTEGRALE' : 'PARZIALE';
-  const scoperto = esito === 'PARZIALE' ? arrotonda(credito - disponibilita) : 0;
+  const scoperto = esito === 'PARZIALE' ? arrotonda(credito - Math.max(0, disponibilita)) : 0;
   const anniCopertura =
     esito === 'PARZIALE' && flusso !== null && flusso > 0 ? Math.ceil(scoperto / flusso) : null;
   const deficitCassa = cassaNegativa ? arrotonda(-disponibilita) : 0;
 
+  const periodo = `${
+    ultima.tipo === 'CALCOLATO' ? 'Nell’annualità calcolata' : 'Nell’annualità'
+  } ${ultima.anno}`;
   let dettaglio: string;
   if (esito === 'INTEGRALE') {
-    dettaglio = `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: la cassa basta a coprirlo (${coperturaTesto}).`;
+    dettaglio = `${periodo} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: la cassa basta a coprirlo (${coperturaTesto}).`;
   } else if (cassaNegativa) {
-    dettaglio = `Al ${ultima.anno} l’azienda ha disponibilità liquide negative (${euro(disponibilita)}): un deficit di cassa di ${euro(deficitCassa)}. A fronte di ${euro(credito)} di credito vantato servono ${euro(scoperto)} in tutto: il credito più il deficit di cassa.${
+    dettaglio = `${periodo} le disponibilità liquide sono negative (${euro(disponibilita)}): un deficit di cassa di ${euro(deficitCassa)}. Il credito vantato è ${euro(credito)} e resta distinto dal deficit: non si somma ad esso.${
       anniCopertura !== null
-        ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) il fabbisogno si copre in ${anniCopertura} annualità.`
-        : ' L’esercizio non produce un flusso positivo: il fabbisogno non si colma con la gestione.'
+        ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) il credito si coprirebbe in ${anniCopertura} annualità.`
+        : ' L’esercizio chiude in perdita e non produce un flusso positivo: il credito non si copre con la gestione.'
     }`;
   } else {
-    dettaglio = `Al ${ultima.anno} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: restano scoperti ${euro(scoperto)} (${coperturaTesto}).${
+    dettaglio = `${periodo} l’azienda ha ${euro(disponibilita)} di disponibilità liquide a fronte di ${euro(credito)} di credito vantato: restano scoperti ${euro(scoperto)} (${coperturaTesto}).${
       anniCopertura !== null
         ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) lo scoperto si colma in ${anniCopertura} ${anniCopertura === 1 ? 'annualità' : 'annualità'}.`
         : ' L’esercizio non produce un flusso positivo: lo scoperto non si colma con la gestione.'
@@ -221,6 +229,7 @@ export function capacitaRisposta(
     flusso,
     coperturaPct,
     scoperto,
+    deficitCassa,
     anniCopertura,
     esito,
     dettaglio,
@@ -301,16 +310,16 @@ export function componiFotografia(input: {
   if (!input.rango) {
     avvertenze.push(
       daQuote
-        ? `Rango del credito non scelto nel triage: le due procedure sono calcolate sulle quote classificate della certificazione (${euro(
+        ? `Rango del credito non indicato: le due procedure sono calcolate sulle quote classificate della certificazione (${euro(
             creditoDelConto
           )}), ognuna alla percentuale del proprio rango.${
             esclusoQuote > 0
-              ? ` Restano fuori dai conti ${euro(
+              ? ` Restano fuori dal calcolo ${euro(
                   esclusoQuote
-                )}: posizioni non determinate, cartelle senza riparto, crediti a favore dell’azienda.`
+                )}: posizioni non determinate, cartelle senza riparto, poste non attribuite.`
               : ''
           }`
-        : 'Rango del credito non scelto nel triage dell’azienda: le percentuali per rango non si possono applicare.'
+        : 'Rango del credito non indicato: le percentuali per rango non si possono applicare. Il rango dipende dalla natura del credito e dalle prelazioni legali; non è una scelta libera.'
     );
   }
 
@@ -350,16 +359,13 @@ export function componiFotografia(input: {
       nome,
       percentuale: ipotesi.calcolabile ? ipotesi.percentuale : null,
       recupero,
-      perdita:
-        recupero !== null && creditoDelConto !== null
-          ? arrotonda(creditoDelConto - recupero)
-          : null,
+      perdita: recupero !== null && credito !== null ? arrotonda(credito - recupero) : null,
       calcolabile: ipotesi.calcolabile || daQuoteQui,
       motivo: ipotesi.calcolabile || daQuoteQui ? null : ipotesi.motivo,
       dettaglio: daQuoteQui
-        ? `Quote classificate della certificazione, ognuna alla percentuale del proprio rango${
-            esclusoQuote > 0 ? `; fuori dai conti ${euro(esclusoQuote)}` : ''
-          }.`
+        ? `Quote classificate della certificazione per ${euro(creditoDelConto)}, ognuna alla percentuale del proprio rango${
+            esclusoQuote > 0 ? `; fuori dal calcolo ${euro(esclusoQuote)}` : ''
+          }. La perdita è calcolata sul credito intero.`
         : ipotesi.dettaglio,
     };
   };

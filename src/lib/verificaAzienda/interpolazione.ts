@@ -26,7 +26,8 @@
 import type { DatiFinanziariPeriodo } from '@/lib/xbrl/types';
 import { formattaEuro, formattaPercentuale } from '@/lib/formato/numeri';
 
-export type NaturaIncrocio = 'CONCORDE' | 'DIVERGENTE' | 'SOLO_AMMINISTRATIVA' | 'SOLO_CONTABILE';
+export type NaturaIncrocio =
+  'CONCORDE' | 'DIVERGENTE' | 'STESSA_BASE' | 'SOLO_AMMINISTRATIVA' | 'SOLO_CONTABILE';
 
 export interface Incrocio {
   codice: string;
@@ -53,6 +54,8 @@ export interface FotografiaComplessiva {
   incroci: Incrocio[];
   concordanze: number;
   divergenze: number;
+  /** Incroci in cui la verifica amministrativa richiama gli stessi indici di bilancio. */
+  stessaBase: number;
   /** Ciò che manca perché la fotografia sia completa, nominate. */
   lacune: string[];
   /** Le voci che il documento consegnato all'ente deve portare. */
@@ -114,19 +117,24 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
     const credito = a.credito;
     const ponte = c?.ponte ?? null;
     if (ponte) {
-      const coperto = credito <= ponte.debitoContabileUltimo + TOLLERANZA;
+      const concorde = Math.abs(credito - ponte.debitoContabileUltimo) <= TOLLERANZA;
+      const creditoSupera = credito > ponte.debitoContabileUltimo + TOLLERANZA;
       incroci.push({
         codice: 'CREDITO',
         tema: 'Il credito dell’ente e il debito dichiarato',
-        amministrativa: `Credito accertato ${euro(credito)}${a.debitoIl ? ` (${a.debitoIl})` : ''}.`,
+        amministrativa: `Credito vantato ${euro(credito)}${a.debitoIl ? ` (${a.debitoIl})` : ''}.`,
         contabile: `Ultimo bilancio: ${euro(ponte.debitoContabileUltimo)} fra debiti tributari e previdenziali; differenza ${euro(ponte.differenza)}.`,
-        natura: coperto ? 'DIVERGENTE' : 'CONCORDE',
-        lettura: coperto
-          ? 'Il credito vantato è coperto dal debito che il bilancio dichiara: la verifica amministrativa non aggiunge nulla allo stock contabile, e l’eventuale recupero si misura sul dichiarato.'
-          : 'Il credito accertato supera il debito dichiarato: la differenza è la crescita del debito nel periodo che la contabile ricostruisce come voce dell’ente, presunzione dichiarata e non stima.',
-        rischio: coperto
-          ? 'Leggere la differenza come crescita quando è il contrario: il bilancio dichiara più di quanto l’ente vanta, e la quota in più va spiegata, non sommata.'
-          : null,
+        natura: concorde ? 'CONCORDE' : 'DIVERGENTE',
+        lettura: concorde
+          ? 'Il credito vantato coincide con il debito dichiarato nel bilancio: le due fonti portano lo stesso stock.'
+          : creditoSupera
+            ? `Il credito vantato supera di ${euro(credito - ponte.debitoContabileUltimo)} il debito dichiarato nel bilancio. La differenza va riconciliata: può essere debito sorto dopo l’ultimo bilancio o non contabilizzato. Il credito certificato è uno stock, non un costo di competenza delle annualità calcolate.`
+            : 'Il bilancio dichiara un debito maggiore di quello che l’ente vanta: la quota in più va spiegata, non sommata.',
+        rischio: concorde
+          ? null
+          : creditoSupera
+            ? 'Trattare la differenza come crescita accertata: l’origine non è dimostrata dai dati e la proiezione la attribuisce per differenza alle annualità calcolate.'
+            : 'Leggere la differenza come crescita quando è il contrario: il bilancio dichiara più di quanto l’ente vanta, e la quota in più va spiegata, non sommata.',
       });
     } else {
       incroci.push({
@@ -146,7 +154,7 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
     }
   } else {
     lacune.push(
-      'Credito dell’ente non accertato: la verifica amministrativa non ha chiuso il debito.'
+      'Credito dell’ente non certificato: la verifica amministrativa non ha chiuso il debito.'
     );
   }
 
@@ -156,6 +164,11 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
     const rosso = a.esito === 'ROSSO';
     if (indici !== null) {
       const concordi = (rosso && indici > 0) || (!rosso && indici === 0);
+      const stessaBase =
+        rosso &&
+        indici > 0 &&
+        (/indici diagnostici/i.test(a.fattore ?? '') ||
+          a.accertato.some((x) => /indici diagnostici/i.test(x)));
       incroci.push({
         codice: 'SEGNALI',
         tema: 'L’esito amministrativo e gli indici di bilancio',
@@ -164,17 +177,21 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
           indici === 0
             ? 'Nessun indice diagnostico oltre la soglia di riferimento.'
             : `${indici} ${indici === 1 ? 'indice diagnostico' : 'indici diagnostici'} oltre la soglia di riferimento.`,
-        natura: concordi ? 'CONCORDE' : 'DIVERGENTE',
-        lettura: concordi
-          ? indici > 0
-            ? 'Le due verifiche concordano: l’attenzione amministrativa e il bilancio segnalano la stessa posizione.'
-            : 'Le due verifiche concordano: nessun segnale né dall’amministrativa né dal bilancio.'
-          : rosso
-            ? 'L’amministrativa segnala e il bilancio no: l’attenzione nasce da fatti che il bilancio non misura — esposizione verso l’ente, versamenti, ritardi.'
-            : 'Il bilancio segnala e l’amministrativa no: gli indici leggono una tensione che il rapporto con l’ente non mostra ancora.',
-        rischio: concordi
-          ? null
-          : 'Tenere la sola lettura favorevole: un fatto amministrativo non si cancella con un indice in soglia, e un indice oltre soglia non si cancella con un rapporto regolare.',
+        natura: stessaBase ? 'STESSA_BASE' : concordi ? 'CONCORDE' : 'DIVERGENTE',
+        lettura: stessaBase
+          ? 'La verifica amministrativa richiama gli stessi indici diagnostici di bilancio: la concordanza non è una conferma indipendente.'
+          : concordi
+            ? indici > 0
+              ? 'Le due verifiche concordano: l’attenzione amministrativa e il bilancio segnalano la stessa posizione.'
+              : 'Le due verifiche concordano: nessun segnale né dall’amministrativa né dal bilancio.'
+            : rosso
+              ? 'L’amministrativa segnala e il bilancio no: l’attenzione nasce da fatti che il bilancio non misura — esposizione verso l’ente, versamenti, ritardi.'
+              : 'Il bilancio segnala e l’amministrativa no: gli indici leggono una tensione che il rapporto con l’ente non mostra ancora.',
+        rischio: stessaBase
+          ? 'Presentare la verifica amministrativa come conferma indipendente del bilancio: la sua criticità nasce dagli stessi indici.'
+          : concordi
+            ? null
+            : 'Tenere la sola lettura favorevole: un fatto amministrativo non si cancella con un indice in soglia, e un indice oltre soglia non si cancella con un rapporto regolare.',
       });
     } else {
       incroci.push({
@@ -209,6 +226,9 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
   // ---- 3. Continuità dichiarata e patrimonio -------------------------------
   const ultimo = c?.anni[c.anni.length - 1] ?? null;
   const patrimonio = ultimo?.dati.patrimonioNetto ?? null;
+  const annoUltimo = ultimo
+    ? `${ultimo.anno}${ultimo.tipo === 'CALCOLATO' ? ' (annualità calcolata)' : ''}`
+    : 'ultimo anno';
   if (c && patrimonio !== null) {
     const continuita = c.nota?.continuita ?? null;
     if (continuita) {
@@ -217,7 +237,7 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
         codice: 'CONTINUITA',
         tema: 'La continuità dichiarata e il patrimonio',
         amministrativa: 'Nota integrativa: gli amministratori dichiarano la continuità aziendale.',
-        contabile: `Patrimonio netto ${euro(patrimonio)} nel ${ultimo?.anno ?? 'ultimo anno'}.`,
+        contabile: `Patrimonio netto ${euro(patrimonio)} nel ${annoUltimo}.`,
         natura: negativo ? 'DIVERGENTE' : 'CONCORDE',
         lettura: negativo
           ? 'La dichiarazione di continuità convive con un patrimonio netto negativo: la dichiarazione è un’assunzione degli amministratori, il patrimonio è un fatto di bilancio.'
@@ -230,14 +250,17 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
       incroci.push({
         codice: 'CONTINUITA',
         tema: 'La continuità dichiarata e il patrimonio',
-        amministrativa: 'La nota integrativa non porta una dichiarazione di continuità leggibile.',
-        contabile: `Patrimonio netto ${euro(patrimonio)} nel ${ultimo?.anno ?? 'ultimo anno'}.`,
+        amministrativa:
+          'La nota integrativa non porta una dichiarazione di continuità aziendale leggibile.',
+        contabile: `Patrimonio netto ${euro(patrimonio)} nel ${annoUltimo}.`,
         natura: 'SOLO_CONTABILE',
         lettura:
-          'Sul patrimonio si legge un fatto; sulla continuità non c’è nulla da confrontare, e il documento non la presume.',
+          'Sul patrimonio si legge un fatto; sulla continuità non c’è una dichiarazione confrontabile. Il documento non la presume.',
         rischio: null,
       });
-      lacune.push('Nessuna dichiarazione di continuità leggibile nella nota integrativa.');
+      lacune.push(
+        `Nessuna dichiarazione di continuità aziendale leggibile nella nota integrativa dell’esercizio ${annoUltimo}.`
+      );
     }
   }
 
@@ -248,31 +271,35 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
     const cassaNegativa = cassa !== null && cassa < 0;
     const deficitCassa = cassaNegativa && cassa !== null ? Math.round(-cassa) : null;
     const scoperto = euro(c.capacita.scoperto) ?? '—';
+    const ultimaColonna = c.anni[c.anni.length - 1];
+    const annoTesto = `${
+      ultimaColonna?.tipo === 'CALCOLATO' ? 'annualità calcolata' : 'annualità'
+    } ${c.annoVerifica ?? ultimaColonna?.anno ?? 'della verifica'}`;
     incroci.push({
       codice: 'CASSA',
       tema: 'La capacità di risposta e il credito',
       amministrativa:
         a?.credito != null
           ? `Credito vantato ${euro(a.credito)}.`
-          : 'Credito vantato non accertato.',
+          : 'Credito vantato non certificato.',
       contabile:
         c.capacita.esito === 'INTEGRALE'
-          ? `La cassa al ${c.annoVerifica ?? 'anno della verifica'} copre il credito${copertura ? ` (${copertura})` : ''}.`
+          ? `La cassa nell’${annoTesto} copre il credito${copertura ? ` (${copertura})` : ''}.`
           : cassaNegativa
-            ? `Disponibilità liquide negative (${euro(cassa) ?? '—'}): l’azienda non ha cassa e il deficit di ${euro(deficitCassa) ?? '—'} si somma al credito vantato${a?.credito != null ? ` (${euro(a.credito)})` : ''}. Servono ${scoperto} in tutto per credito e deficit.`
+            ? `Disponibilità liquide negative nell’${annoTesto} (${euro(cassa) ?? '—'}): deficit di cassa di ${euro(deficitCassa) ?? '—'}. Il credito vantato è ${euro(a?.credito ?? null) ?? 'non certificato'}: è un importo distinto e non si somma al deficit.`
             : `La cassa copre ${copertura ?? 'una parte'} del credito: restano scoperti ${scoperto}.`,
       natura: c.capacita.esito === 'INTEGRALE' ? 'CONCORDE' : 'DIVERGENTE',
       lettura:
         c.capacita.esito === 'INTEGRALE'
-          ? 'La posizione ha una capacità di risposta piena: il credito è coperto dalla cassa che l’azienda ha alla data.'
+          ? 'La posizione ha una capacità di risposta piena: il credito è coperto dalla cassa dell’ultima annualità.'
           : cassaNegativa
-            ? 'La capacità di risposta non è piena: la cassa è negativa, quindi il credito resta scoperto e il deficit di cassa si somma ad esso. Il fabbisogno va colmato con nuovo flusso o con il tempo.'
+            ? 'La capacità di risposta non è piena: la cassa dell’ultima annualità è negativa e il credito resta scoperto. Il deficit di cassa e il credito sono due importi distinti: non si sommano. Il fabbisogno si valuta sul piano e sui flussi.'
             : 'La capacità di risposta non è piena: il credito è coperto solo in parte, e la differenza è quello che la proposta deve colmare con il flusso o con il tempo.',
       rischio:
         c.capacita.esito === 'INTEGRALE'
           ? null
           : cassaNegativa
-            ? 'Confondere il fabbisogno con il credito: lo scoperto somma il credito vantato e il deficit di cassa, e la cassa non è l’incasso.'
+            ? 'Sommare il credito al deficit di cassa: sono due grandezze distinte e il deficit può già riflettere il costo del credito. La cassa è uno stock, non un incasso.'
             : 'Confondere la copertura parziale con un recupero: la cassa non è l’incasso, e la parte scoperta resta un credito da procedure o da piano.',
     });
   } else if (c) {
@@ -282,7 +309,7 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
       amministrativa:
         a?.credito != null
           ? `Credito vantato ${euro(a.credito)}.`
-          : 'Credito vantato non accertato.',
+          : 'Credito vantato non certificato.',
       contabile:
         c.capacita?.dettaglio ?? 'La capacità di risposta non è calcolabile sui dati in archivio.',
       natura: 'SOLO_AMMINISTRATIVA',
@@ -320,6 +347,7 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
   // ---- La sintesi e ciò che si rilascia -----------------------------------
   const concordanze = incroci.filter((i) => i.natura === 'CONCORDE').length;
   const divergenze = incroci.filter((i) => i.natura === 'DIVERGENTE').length;
+  const stessaBase = incroci.filter((i) => i.natura === 'STESSA_BASE').length;
   const parziali = incroci.filter(
     (i) => i.natura === 'SOLO_AMMINISTRATIVA' || i.natura === 'SOLO_CONTABILE'
   ).length;
@@ -335,28 +363,34 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
 
   const sintesi =
     incroci.length === 0
-      ? 'Le due verifiche non hanno ancora elementi da incrociare: la fotografia complessiva si compone quando ci sono il credito accertato e il prospetto contabile.'
-      : `La posizione è in ${esitoParola}; delle ${incroci.length} letture incrociate, ${concordanze} concordano, ${divergenze} divergono${
+      ? 'Le due verifiche non hanno ancora elementi da incrociare: la fotografia complessiva si compone quando ci sono il credito certificato e il prospetto contabile.'
+      : `La posizione è in ${esitoParola}; delle ${incroci.length} letture incrociate, ${concordanze === 1 ? '1 concorda' : `${concordanze} concordano`}, ${divergenze === 1 ? '1 diverge' : `${divergenze} divergono`}${
+          stessaBase > 0
+            ? `, ${stessaBase === 1 ? '1 richiama gli stessi dati' : `${stessaBase} richiamano gli stessi dati`}`
+            : ''
+        }${
           parziali > 0
             ? ` e ${parziali} ${parziali === 1 ? 'resta su una sola verifica' : 'restano su una sola verifica'}`
             : ''
-        }. Credito vantato ${euro(a?.credito ?? null) ?? 'non accertato'}; patrimonio netto ${euro(patrimonio) ?? 'non disponibile'} al ${ultimo?.anno ?? '—'}.`;
+        }. Credito vantato ${euro(a?.credito ?? null) ?? 'non certificato'}; patrimonio netto ${
+          euro(patrimonio) ?? 'non disponibile'
+        } ${ultimo?.tipo === 'CALCOLATO' ? `nell’annualità calcolata ${ultimo.anno}` : `al ${ultimo?.anno ?? '—'}`}.`;
 
   const daRilasciare: BloccoDaRilasciare[] = [];
   if (a) {
     daRilasciare.push({
       titolo: 'Ciò che l’ente vanta',
-      testo: `Credito ${euro(a.credito) ?? 'non accertato'}${a.debitoIl ? `, accertato il ${a.debitoIl}` : ''}. Esito amministrativo: ${a.etichetta ?? a.esito ?? 'non letto'}${a.fattore ? ` (${a.fattore})` : ''}.`,
+      testo: `Credito ${euro(a.credito) ?? 'non certificato'}${a.debitoIl ? `, certificato il ${a.debitoIl}` : ''}. Esito amministrativo: ${a.etichetta ?? a.esito ?? 'non letto'}${a.fattore ? ` (${a.fattore})` : ''}.`,
     });
   }
   if (c && ultimo) {
     daRilasciare.push({
       titolo: 'Ciò che dicono i numeri',
-      testo: `Patrimonio netto ${euro(patrimonio) ?? '—'} al ${ultimo.anno}${
+      testo: `Patrimonio netto ${euro(patrimonio) ?? '—'} ${ultimo.tipo === 'CALCOLATO' ? `nell’annualità calcolata ${ultimo.anno}` : `al ${ultimo.anno}`}${
         c.indiciViolati != null
           ? `; ${c.indiciViolati} ${c.indiciViolati === 1 ? 'indice oltre soglia' : 'indici oltre soglia'} pesati sull’ultima annualità`
           : ''
-      }. Gli anni calcolati sono dichiarati come tali, non come previsioni.`,
+      }. Gli anni calcolati sono costruiti per differenza dal prospetto contabile: non sono bilanci depositati né previsioni.`,
     });
     if (c.capacita && c.capacita.esito !== 'NON_CALCOLABILE') {
       daRilasciare.push({
@@ -382,16 +416,25 @@ export function interpolaVerifiche(input: IngressoInterpolazione): FotografiaCom
   }
 
   avvertenze.push(
-    'La fotografia complessiva incrocia dati accertati e dati dichiarati: le divergenze si spiegano, non si compensano.'
+    'La fotografia complessiva incrocia dati della verifica amministrativa e dati del prospetto contabile: le divergenze si spiegano, non si compensano.'
   );
   if (c?.anni.some((y) => y.tipo === 'CALCOLATO')) {
     avvertenze.push(
-      'Le annualità «calcolate» sono costruite dai differenziali, non previste: entrano nella lettura per quello che sono.'
+      'Le annualità «calcolate» sono costruite per differenza dal prospetto contabile: non sono previsioni e si leggono per quello che sono.'
     );
   }
   avvertenze.push(
     'Nessuna conclusione giuridica: la scelta su come procedere resta al valutatore dell’ente.'
   );
 
-  return { sintesi, incroci, concordanze, divergenze, lacune, daRilasciare, avvertenze };
+  return {
+    sintesi,
+    incroci,
+    concordanze,
+    divergenze,
+    stessaBase,
+    lacune,
+    daRilasciare,
+    avvertenze,
+  };
 }

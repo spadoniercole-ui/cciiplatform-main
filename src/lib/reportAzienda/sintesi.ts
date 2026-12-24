@@ -37,16 +37,22 @@ export function componiPromptSintesi(fonte: FonteSintesi): string {
     fonte.numeri.length > 0
       ? fonte.numeri.map((n) => `- ${n}`).join('\n')
       : '- nessun numero disponibile';
-  return `Sei un assistente che scrive la sezione «Conclusioni» del report di verifica di un'azienda per un ente creditore.
+  return `Sei un assistente che scrive la sezione «Conclusioni» del report di verifica di un’azienda per un ente creditore.
 
 Regole vincolanti:
 - Scrivi SOLO quanto i testi e i numeri qui sotto dicono. Non aggiungere numeri, importi o percentuali che non compaiono qui.
 - Rispondi con 4-6 righe, ognuna in questa forma esatta: ETICHETTA — frase.
-- Usa queste etichette, in quest'ordine e senza ripeterle: ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
-- Nella riga CHECK LIST riporta sempre i numeri certi: qualificazione, risposte/totale, risposte positive e negative, percentuale di risposte negative, direttrice più critica con negative su risposte chiuse e percentuale. Spiega in una frase che cosa dicono dell’operato dell’azienda, senza giudizi legali. Non ripetere «CHECK LIST» o «Check list dei prodotti» all’inizio della frase: l’etichetta c’è già. Se la check list è incompleta o assente, dillo.
+- Usa queste etichette, in quest’ordine e senza ripeterle: ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
+- Chiama il credito «credito vantato» o «credito certificato»: non scrivere «credito accertato» o «debito accertato».
+- Chiama il 2025 e il 2026 «annualità calcolate»; non presentarle come bilanci depositati o previsioni.
+- Il credito e il deficit di cassa sono importi distinti: non sommarli. Non usare «fabbisogno», «scoperto di cassa» né «servono … in tutto».
+- Non scrivere «criticità accertate», «gravi», «non gravi» o giudizi di gravità.
+- Per la liquidazione e il cram down di’ che sono stime sulle quote classificate e che la perdita è sul credito intero. Non dire che l’accordo recupera il credito.
+- Nella riga CHECK LIST riporta i numeri certi: qualificazione, risposte/totale, risposte lette come positive e negative secondo la polarità del prodotto, percentuale di risposte negative, direttrice con la quota più alta di risposte negative. Non presentare la lettura come un giudizio.
+- Se la check list è incompleta o assente, dillo.
 - Ogni frase: massimo 30 parole, italiano, verbo attivo, una sola idea.
 - Niente introduzioni, niente titolo, niente elenchi puntati, niente grassetto, niente markdown.
-- Non scrivere «si deve» e non dare giudizi legali: la decisione resta all'ente.
+- Non scrivere «si deve» e non dare giudizi legali: la decisione resta all’ente.
 
 NUMERI CERTIFICATI
 ${numeri}
@@ -92,6 +98,7 @@ export interface DatiSintesiDeterministica {
     calcolabile: boolean;
     recupero: number | null;
     perdita: number | null;
+    fuoriConti?: number | null;
   }[];
   checklist?: DatiChecklistSintesi | null;
   avvertenze: string[];
@@ -139,15 +146,15 @@ export function rigaChecklistGarantita(c: DatiChecklistSintesi): string {
   const parti = [
     `${c.etichetta}.`,
     `${c.risposte}/${c.totale} risposte.`,
-    `${c.positive} positive e ${c.negative} negative su ${chiuse} domande chiuse${
+    `${c.positive} lette come positive e ${c.negative} lette come negative su ${chiuse} domande chiuse${
       c.percentualeNegative != null ? ` (${c.percentualeNegative}% negative)` : ''
-    }.`,
+    }. La lettura segue la polarità configurata per ogni prodotto.`,
   ];
   if (c.mancanti > 0) parti.push(`${c.mancanti} senza risposta.`);
   if (c.direttriceCritica) {
     const d = c.direttriceCritica;
     parti.push(
-      `Direttrice più critica: ${d.titolo}, ${d.negative} negative su ${d.chiuse} risposte chiuse${
+      `Direttrice con la quota più alta di risposte negative: ${d.titolo}, ${d.negative} negative su ${d.chiuse} risposte chiuse${
         d.percentualeNegative != null ? ` (${d.percentualeNegative}%)` : ''
       }.`
     );
@@ -220,14 +227,37 @@ export function sintesiDeterministica(dati: DatiSintesiDeterministica): string {
     if (!nome.includes('liquidazione') && !nome.includes('cram')) continue;
     righe.push(
       s.calcolabile
-        ? `SCENARI — ${s.nome}: recupero ${euro(s.recupero)}, perdita ${euro(s.perdita)}.`
-        : `SCENARI — ${s.nome}: non calcolabile con i parametri configurati.`
+        ? `SCENARI — ${s.nome}: recupero ${euro(s.recupero)}, perdita sul credito intero ${euro(
+            s.perdita
+          )}${
+            s.fuoriConti != null && s.fuoriConti > 0
+              ? `; fuori dal calcolo ${euro(s.fuoriConti)} di quote non classificate`
+              : ''
+          }.`
+        : `SCENARI — ${s.nome}: non calcolabile con i parametri attuali.`
     );
   }
   const lacune = [...new Set(dati.complessiva?.lacune ?? [])].filter((l) => l.trim().length > 0);
   if (lacune.length > 0) righe.push(`COSA MANCA — ${lacune.join('; ')}.`);
-  if (dati.avvertenze.length > 0) righe.push(`PROSSIMI PASSI — ${dati.avvertenze[0]}`);
   return righe.length > 0
     ? righe.join('\n')
     : 'ESITO — Dati insufficienti per comporre le conclusioni: completa le verifiche e riprova.';
+}
+
+const FORMULE_VIETATE: RegExp[] = [
+  /credito accertato/i,
+  /debito accertato/i,
+  /criticità accertate/i,
+  /\bnon gravi\b/i,
+  /\bfabbisogno\b/i,
+  /379[.,]70[34]/,
+  /servono[^.\n]{0,40}in tutto/i,
+  /si somma (?:al|il) credito/i,
+  /scoperto di cassa/i,
+  /manca il piano/i,
+];
+
+/** Il testo per l’ente non deve riportare formule della lettura interna. */
+export function conclusioneAmmessa(testo: string): boolean {
+  return !FORMULE_VIETATE.some((r) => r.test(testo));
 }

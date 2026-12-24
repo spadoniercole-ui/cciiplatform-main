@@ -37,8 +37,20 @@ describe('questionarioPerDirettrici', () => {
       {
         titolo: 'Vigilanza',
         domande: [
-          { id: '1.1', domanda: 'DURC — Il DURC è valido?', risposta: 'Sì' },
-          { id: '1.2', domanda: 'DURC — Note sul DURC', risposta: 'DURC in corso' },
+          {
+            id: '1.1',
+            domanda: 'DURC — Il DURC è valido?',
+            risposta: 'Sì',
+            rispostaNegativa: 'NO',
+            lettura: 'POSITIVA',
+          },
+          {
+            id: '1.2',
+            domanda: 'DURC — Note sul DURC',
+            risposta: 'DURC in corso',
+            rispostaNegativa: null,
+            lettura: null,
+          },
         ],
       },
       {
@@ -48,6 +60,8 @@ describe('questionarioPerDirettrici', () => {
             id: '2.1',
             domanda: 'Diffide — Le diffide sono state gestite?',
             risposta: 'No',
+            rispostaNegativa: 'NO',
+            lettura: 'NEGATIVA',
           },
         ],
       },
@@ -59,7 +73,15 @@ describe('questionarioPerDirettrici', () => {
     expect(questionarioPerDirettrici(voci, [])).toEqual([
       {
         titolo: 'Vigilanza',
-        domande: [{ id: '1.1', domanda: 'DURC — Il DURC è valido?', risposta: 'senza risposta' }],
+        domande: [
+          {
+            id: '1.1',
+            domanda: 'DURC — Il DURC è valido?',
+            risposta: 'senza risposta',
+            rispostaNegativa: 'NO',
+            lettura: null,
+          },
+        ],
       },
     ]);
   });

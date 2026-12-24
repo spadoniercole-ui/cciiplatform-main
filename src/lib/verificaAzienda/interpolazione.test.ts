@@ -34,11 +34,11 @@ const dati = (over: Partial<DatiFinanziariPeriodo> = {}): DatiFinanziariPeriodo 
 const amministrativa = (over: Partial<LetturaAmministrativa> = {}): LetturaAmministrativa => ({
   esito: 'ROSSO',
   etichetta: 'Criticità rilevante',
-  fattore: 'Soglie dell’art. 25-novies superate',
+  fattore: 'Ritardi nei versamenti',
   copertura: { determinate: 4, totali: 4 },
   credito: 152_000,
   debitoIl: '2026-11-17',
-  accertato: ['4 indici diagnostici di bilancio oltre la soglia di riferimento'],
+  accertato: [],
   daAccertare: [],
   ...over,
 });
@@ -86,21 +86,35 @@ describe('interpolaVerifiche', () => {
     expect(f.divergenze).toBeGreaterThan(0);
   });
 
-  it('con il credito coperto dal bilancio dichiara la divergenza, non la crescita', () => {
+  it('quando il credito è minore del debito di bilancio, lo dice senza leggerlo come crescita', () => {
     const f = interpolaVerifiche({
       amministrativa: amministrativa({ credito: 100_000 }),
       contabile: contabile(),
     });
     const credito = f.incroci.find((i) => i.codice === 'CREDITO')!;
     expect(credito.natura).toBe('DIVERGENTE');
-    expect(credito.lettura).toContain('non aggiunge nulla');
+    expect(credito.lettura).toContain('bilancio dichiara un debito maggiore');
   });
 
-  it('con il credito che supera il dichiarato legge la crescita del periodo', () => {
+  it('quando il credito supera il dichiarato, chiede la riconciliazione e non lo chiama costo del periodo', () => {
     const f = interpolaVerifiche({ amministrativa: amministrativa(), contabile: contabile() });
     const credito = f.incroci.find((i) => i.codice === 'CREDITO')!;
-    expect(credito.natura).toBe('CONCORDE');
-    expect(credito.lettura).toContain('crescita del debito');
+    expect(credito.natura).toBe('DIVERGENTE');
+    expect(credito.lettura).toContain('va riconciliata');
+    expect(credito.lettura).toContain('stock');
+  });
+
+  it('quando la criticità amministrativa nasce dagli stessi indici, non la chiama conferma indipendente', () => {
+    const f = interpolaVerifiche({
+      amministrativa: amministrativa({
+        fattore: 'Indici diagnostici di bilancio oltre la soglia di riferimento',
+      }),
+      contabile: contabile(),
+    });
+    const segnali = f.incroci.find((i) => i.codice === 'SEGNALI')!;
+    expect(segnali.natura).toBe('STESSA_BASE');
+    expect(segnali.lettura).toContain('stessi indici');
+    expect(f.stessaBase).toBe(1);
   });
 
   it('la continuità dichiarata e il patrimonio negativo divergono', () => {
@@ -146,23 +160,25 @@ describe('interpolaVerifiche', () => {
     expect(f.lacune.join(' ')).toContain('dimensione amministrativa non determinata');
   });
 
-  it('con cassa negativa dice il fabbisogno, non una copertura negativa', () => {
+  it('con cassa negativa tiene distinti credito e deficit di cassa', () => {
     const f = interpolaVerifiche({
       amministrativa: amministrativa({ credito: 194_712 }),
       contabile: contabile({
         capacita: {
           esito: 'PARZIALE',
           coperturaPct: 0,
-          scoperto: 379_704,
+          scoperto: 194_712,
           disponibilita: -184_992,
-          dettaglio: 'Disponibilità liquide negative (…): servono 379.704 € in tutto.',
+          dettaglio: 'Disponibilità liquide negative: deficit di cassa di 184.992 €.',
         },
       }),
     });
     const cassa = f.incroci.find((i) => i.codice === 'CASSA')!;
     expect(cassa.contabile).toContain('Disponibilità liquide negative');
-    expect(cassa.contabile).toContain('379.704 €');
+    expect(cassa.contabile).toContain('194.712 €');
+    expect(cassa.contabile).toContain('non si somma');
+    expect(cassa.contabile).not.toContain('379.704');
     expect(cassa.contabile).not.toContain('-95');
-    expect(cassa.lettura).toContain('deficit di cassa');
+    expect(cassa.lettura).toContain('non si sommano');
   });
 });

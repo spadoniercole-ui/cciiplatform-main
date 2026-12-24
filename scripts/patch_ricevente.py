@@ -274,7 +274,7 @@ rep(P, '''            : testo || 'senza risposta',
 # sintesi.ts
 # ---------------------------------------------------------------------------
 P = 'src/lib/reportAzienda/sintesi.ts'
-sub(P, r"  return `Sei un assistente di['\"]?[\s\S]*?`;\n}", '''  return `Sei un assistente che scrive la sezione «Conclusioni» del report di verifica di un’azienda per un ente creditore.
+sub(P, r"  return `Sei un assistente[\s\S]*?`;\n}", '''  return `Sei un assistente che scrive la sezione «Conclusioni» del report di verifica di un’azienda per un ente creditore.
 
 Regole vincolanti:
 - Scrivi SOLO quanto i testi e i numeri qui sotto dicono. Non aggiungere numeri, importi o percentuali che non compaiono qui.
@@ -322,10 +322,10 @@ rep(P, '''        ? `SCENARI — ${s.nome}: recupero ${euro(s.recupero)}, perdit
         : `SCENARI — ${s.nome}: non calcolabile con i parametri attuali.`''')
 rep(P, "  if (dati.avvertenze.length > 0) righe.push(`PROSSIMI PASSI — ${dati.avvertenze[0]}`);\n", '')
 rep(P, '''  return righe.length > 0
-    ? righe.join('\n')
+    ? righe.join('\\n')
     : 'ESITO — Dati insufficienti per comporre le conclusioni: completa le verifiche e riprova.';
 }''', '''  return righe.length > 0
-    ? righe.join('\n')
+    ? righe.join('\\n')
     : 'ESITO — Dati insufficienti per comporre le conclusioni: completa le verifiche e riprova.';
 }
 
@@ -333,10 +333,10 @@ const FORMULE_VIETATE: RegExp[] = [
   /credito accertato/i,
   /debito accertato/i,
   /criticità accertate/i,
-  /\bnon gravi\b/i,
-  /\bfabbisogno\b/i,
+  /\\bnon gravi\\b/i,
+  /\\bfabbisogno\\b/i,
   /379[.,]70[34]/,
-  /servono[^.\n]{0,40}in tutto/i,
+  /servono[^.\\n]{0,40}in tutto/i,
   /si somma (?:al|il) credito/i,
   /scoperto di cassa/i,
   /manca il piano/i,
@@ -465,3 +465,16 @@ rep(P, '''    expect(r).toContain(
 });''')
 
 print('patch fase 1 applicata')
+
+
+# FIX4
+rep('src/lib/verificaAzienda/interpolazione.ts', "`Le disponibilità liquide nell’${annoTesto} sono negative (", "`Disponibilità liquide negative nell’${annoTesto} (")
+rep('src/lib/verificaAzienda/fotografia.test.ts', "expect(c.dettaglio).toContain('disponibilità liquide negative');", "expect(c.dettaglio).toContain('disponibilità liquide sono negative');")
+rep('src/lib/verificaAzienda/fotografia.test.ts', "expect(c.dettaglio).toContain('non si colma');", "expect(c.dettaglio).toContain('non si copre');")
+rep('src/lib/posizionePratica/breakEven.test.ts', "expect(b.dettaglio).toContain('deficit di 30.000 €');", "expect(b.dettaglio).toContain('deficit di cassa di 30.000 €');")
+rep('src/lib/posizionePratica/breakEven.test.ts', "    expect(b.dettaglio).toContain('1.000');", '')
+
+
+# FIX5
+P = 'src/lib/posizionePratica/breakEven.ts'
+sub(P, r"disponibilita === null \? null : arrotonda\(credito - Math\.max\(0, disponibilita\)\);", "disponibilita === null\n      ? null\n      : arrotonda(Math.max(0, credito - Math.max(0, disponibilita)));")

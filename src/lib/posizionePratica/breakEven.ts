@@ -23,8 +23,10 @@ export interface BreakEvenAccordo {
   credito: number | null;
   disponibilita: number | null;
   flusso: number | null;
-  /** Credito che la cassa non copre; 0 se lo copre. */
+  /** Credito che la cassa non copre: se la cassa è negativa, è l’intero credito. */
   scoperto: number | null;
+  /** Deficit di cassa: importo distinto dal credito, non si somma ad esso. */
+  deficitCassa: number | null;
   /** Recupero minimo perché l'accordo non sia peggiore della migliore procedura. */
   recuperoMinimo: number | null;
   /** La procedura che fissa il recupero minimo. */
@@ -68,13 +70,14 @@ export function breakEvenAccordo(input: {
       disponibilita,
       flusso,
       scoperto: null,
+      deficitCassa: null,
       recuperoMinimo: null,
       proceduraConfronto: null,
       flussoNecessario: null,
       sostenibile: null,
       mancanti,
       dettaglio:
-        'Il credito vantato non è accertato: senza di esso né il recupero minimo né lo scoperto di cassa si calcolano.',
+        'Il credito vantato non è stato certificato: senza di esso né il recupero minimo né lo scoperto di cassa si calcolano.',
     };
   }
 
@@ -102,7 +105,10 @@ export function breakEvenAccordo(input: {
     }
   }
 
-  const scoperto = disponibilita === null ? null : arrotonda(Math.max(0, credito - disponibilita));
+  const scoperto =
+    disponibilita === null ? null : arrotonda(Math.max(0, credito - Math.max(0, disponibilita)));
+  const deficitCassa =
+    disponibilita === null ? null : disponibilita < 0 ? arrotonda(-disponibilita) : 0;
   const flussoNecessario =
     scoperto === null || scoperto === 0 ? (scoperto === 0 ? 0 : null) : scoperto;
   const sostenibile =
@@ -116,14 +122,12 @@ export function breakEvenAccordo(input: {
   } else if (scoperto === 0) {
     pezzi.push(`La cassa (${euro(disponibilita)}) copre il credito: lo scoperto è zero.`);
   } else if (disponibilita < 0) {
-    const deficit = arrotonda(-disponibilita);
-    const fabbisogno = scoperto as number;
-    const anni = flusso !== null && flusso > 0 ? Math.ceil(fabbisogno / flusso) : null;
+    const anni = flusso !== null && flusso > 0 ? Math.ceil((scoperto as number) / flusso) : null;
     pezzi.push(
-      `Le disponibilità liquide sono negative (${euro(disponibilita)}): l’azienda non ha cassa e ha un deficit di ${euro(deficit)}. A fronte di ${euro(credito)} di credito vantato servono ${euro(fabbisogno)} in tutto: il credito più il deficit di cassa.${
+      `Le disponibilità liquide sono negative (${euro(disponibilita)}): l’azienda ha un deficit di cassa di ${euro(deficitCassa as number)}. Il credito vantato è ${euro(credito)} e resta distinto dal deficit: non si somma ad esso.${
         anni !== null
-          ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) servono ${anni} annualità.`
-          : ' L’esercizio non produce un flusso positivo: il fabbisogno non si colma con la gestione.'
+          ? ` Con il flusso dell’esercizio (${euro(flusso as number)}) il credito si coprirebbe in ${anni} annualità.`
+          : ' L’esercizio non produce un flusso positivo: il credito non si copre con la gestione.'
       }`
     );
   } else {
@@ -151,6 +155,7 @@ export function breakEvenAccordo(input: {
     disponibilita,
     flusso,
     scoperto,
+    deficitCassa,
     recuperoMinimo,
     proceduraConfronto,
     flussoNecessario,
