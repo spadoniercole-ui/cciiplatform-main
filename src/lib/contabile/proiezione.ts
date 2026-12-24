@@ -125,10 +125,10 @@ export const VOCI_PROIEZIONE: {
   },
   {
     chiave: 'voceEnte',
-    etichetta: 'Voce dell’ente (contribuzione, assicurazione, fiscalità)',
+    etichetta: 'Voce dell’ente — quota dell’anno (contribuzione, assicurazione, fiscalità)',
     natura: 'DERIVATA',
     formula:
-      'quota ricostruita per differenza fra il debito accertato nella verifica amministrativa e quello dichiarato nell’ultimo bilancio, ripartita sulle annualità',
+      'quota annuale ricostruita per differenza fra il debito accertato nella verifica amministrativa e quello dichiarato nell’ultimo bilancio, ripartita sulle annualità: è il flusso dell’anno, non un cumulato',
   },
   {
     chiave: 'ebitda',
@@ -587,7 +587,7 @@ export function componiProiezione(input: {
     (ponteEnte?.quote ?? []).map((q) => [q.anno, q.quota])
   );
   // La quota che a fine anno è già iscritta nel passivo: serve alle righe del
-  // prospetto, perché il totale dei debiti porta la crescita accumulata.
+  // prospetto, perché il totale dei debiti segue la sua serie proiettata e porta, in più, la crescita accumulata.
   const quotaAccumulataPerAnno = new Map<number, number>();
   let accumulo = 0;
   for (const anno of annualitaCalcolate) {
@@ -868,7 +868,7 @@ export function componiProiezione(input: {
   const euro = (n: number) => `${Math.round(n).toLocaleString('it-IT')} €`;
   if (ponteEnte?.applicato) {
     avvertenze.push(
-      `Voce dell’ente: il bilancio ${ultimoArchivio.anno} dichiara ${euro(ponteEnte.debitoContabileUltimo)} fra debiti tributari e previdenziali; la verifica amministrativa ne accerta ${euro(ponteEnte.debitoVerificato)}. La differenza di ${euro(ponteEnte.differenza)} è, per presunzione dichiarata, il debito cresciuto nel periodo ricostruito: si iscrive in ${ponteEnte.quote.length} annualità come voce dell’ente, distinta dagli oneri sociali che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra.`
+      `Voce dell’ente: il bilancio ${ultimoArchivio.anno} dichiara ${euro(ponteEnte.debitoContabileUltimo)} fra debiti tributari e previdenziali; la verifica amministrativa ne accerta ${euro(ponteEnte.debitoVerificato)}. La differenza di ${euro(ponteEnte.differenza)} è, per presunzione dichiarata, il debito cresciuto nel periodo ricostruito: si iscrive in ${ponteEnte.quote.length} annualità come voce dell’ente, distinta dagli oneri sociali che restano quelli depositati: l’onere e il passivo raccontano la stessa cifra. La quota della voce dell’ente è il flusso dell’anno, non un cumulato: si somma ai costi di ogni anno; il totale dei debiti segue la sua serie proiettata e porta, in più, la crescita accumulata.`
     );
   } else if (ponteEnte?.motivo) {
     avvertenze.push(`Voce dell’ente non ricostruita: ${ponteEnte.motivo}`);

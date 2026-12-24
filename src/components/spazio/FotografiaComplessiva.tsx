@@ -22,6 +22,7 @@ const NATURA: Record<NaturaIncrocio, { parola: string; classe: string }> = {
     classe: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
   DIVERGENTE: { parola: 'divergono', classe: 'bg-red-50 text-red-700 border-red-200' },
+  STESSA_BASE: { parola: 'stessa base', classe: 'bg-amber-50 text-amber-800 border-amber-200' },
   SOLO_AMMINISTRATIVA: {
     parola: 'solo amministrativa',
     classe: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -70,6 +71,11 @@ export function FotografiaComplessivaView({
   /** Nella scheda i blocchi di rilascio stanno in fondo; nel documento aprono. */
   compatta?: boolean;
 }) {
+  const parziali =
+    complessiva.incroci.length -
+    complessiva.concordanze -
+    complessiva.divergenze -
+    (complessiva.stessaBase ?? 0);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -78,7 +84,15 @@ export function FotografiaComplessivaView({
         </p>
         {complessiva.incroci.length > 0 && (
           <p className="text-[10px] text-slate-500 tabular-nums">
-            {complessiva.concordanze} concordi · {complessiva.divergenze} divergenti
+            {complessiva.concordanze === 1 ? '1 concorde' : `${complessiva.concordanze} concordi`} ·{' '}
+            {complessiva.divergenze === 1 ? '1 divergente' : `${complessiva.divergenze} divergenti`}
+            {(complessiva.stessaBase ?? 0) > 0 &&
+              ` · ${
+                complessiva.stessaBase === 1
+                  ? '1 stessa base'
+                  : `${complessiva.stessaBase} stessa base`
+              }`}
+            {parziali > 0 && ` · ${parziali} su una sola lettura`}
           </p>
         )}
       </div>
@@ -94,7 +108,7 @@ export function FotografiaComplessivaView({
       {!compatta && complessiva.daRilasciare.length > 0 && (
         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
           <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-            Ciò che il documento consegnato all’ente porta
+            I fatti della fotografia
           </p>
           {complessiva.daRilasciare.map((b) => (
             <div key={b.titolo}>

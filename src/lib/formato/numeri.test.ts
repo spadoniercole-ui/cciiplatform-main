@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formattaDecimale,
   formattaEuro,
   formattaEuroONull,
   formattaGiorno,
   formattaGiornoOra,
   formattaNumero,
+  formattaPercentuale,
+  formattaSoglia,
   soloGiorno,
 } from './numeri';
 
@@ -39,5 +42,16 @@ describe('formattazione dei numeri', () => {
   it('il giorno civile si confronta senza fuso', () => {
     expect(soloGiorno('2026-11-17T23:30:00.000Z')).toBe('2026-11-17');
     expect(soloGiorno('')).toBeNull();
+  });
+
+  it('usa la virgola decimale con cifre fisse e la virgola nelle soglie', () => {
+    expect(formattaDecimale(0.1)).toBe('0,10');
+    expect(formattaDecimale(1234.5)).toBe('1.234,50');
+    expect(formattaDecimale(-0.1)).toBe('-0,10');
+    expect(formattaDecimale(null)).toBe('—');
+    expect(formattaPercentuale(30)).toBe('30,00%');
+    expect(formattaPercentuale(0.1)).toBe('0,10%');
+    expect(formattaSoglia('> 0.10')).toBe('> 0,10');
+    expect(formattaSoglia('informativo')).toBe('informativo');
   });
 });

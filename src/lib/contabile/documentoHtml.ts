@@ -226,7 +226,9 @@ export function htmlSezioniContabili(input: {
               p.ponteEnte.differenza
             )} è la crescita presunta nel periodo ricostruito, iscritta come voce dell’ente in ${p.ponteEnte.quote
               .map((q) => `${q.anno}: ${euro(q.quota)}`)
-              .join(' · ')}; alla data della verifica le due voci tornano allo stock accertato.`
+              .join(
+                ' · '
+              )}; alla data della verifica le due voci tornano allo stock accertato. La quota della voce dell’ente è il flusso dell’anno: si somma ai costi di quell’anno; il totale dei debiti segue la sua serie proiettata e porta, in più, la crescita accumulata.`
           )
         : p.ponteEnte?.motivo
           ? nota(`Voce dell’ente non ricostruita: ${p.ponteEnte.motivo}`)

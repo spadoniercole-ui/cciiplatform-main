@@ -68,7 +68,7 @@ describe('punto di pareggio dell’accordo', () => {
     });
     expect(b.recuperoMinimo).toBeNull();
     expect(b.scoperto).toBeNull();
-    expect(b.dettaglio).toContain('non è accertato');
+    expect(b.dettaglio).toContain('non è stato certificato');
   });
 
   it('senza cassa lo scoperto non si calcola, ma il recupero minimo sì', () => {
@@ -83,5 +83,23 @@ describe('punto di pareggio dell’accordo', () => {
     expect(b.recuperoMinimo).toBe(24_000);
     expect(b.dettaglio).toContain('non è nota');
     expect(b.dettaglio).toContain('recupero');
+  });
+
+  it('con cassa negativa il credito resta distinto dal deficit', () => {
+    const b = breakEvenAccordo({
+      credito: 80_000,
+      disponibilita: -30_000,
+      flusso: -10_000,
+      liquidazioneNetta: 12_000,
+      cramDownNetto: 24_000,
+    });
+    expect(b.scoperto).toBe(80_000);
+    expect(b.deficitCassa).toBe(30_000);
+    expect(b.dettaglio).toContain('disponibilità liquide sono negative');
+    expect(b.dettaglio).toContain('deficit di cassa di 30.000 €');
+    expect(b.dettaglio).not.toContain('110.000 €');
+
+    expect(b.dettaglio).toContain('non si somma');
+    expect(b.dettaglio).not.toContain('lascia scoperti');
   });
 });

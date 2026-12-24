@@ -261,6 +261,9 @@ describe('proiezione contabile', () => {
     // La quota ricostruita ha una riga sua, distinta dagli oneri sociali.
     expect(d2025.voceEnte).toBeCloseTo(quota2025, 2);
     expect(d2025.voceEnte).toBeGreaterThan(0);
+    const quota2026 = p.ponteEnte!.quote[1]?.quota ?? 0;
+    expect(d2026.voceEnte).toBeCloseTo(quota2026, 2);
+    expect(d2026.voceEnte).toBeLessThan((d2025.voceEnte ?? 0) + (d2026.voceEnte ?? 0));
     // Il totale dei costi tiene conto di entrambe le cose: personale depositato più voce dell’ente.
     expect(d2025.costiProduzione!).toBeCloseTo(130 * ratio2025 + quota2025, 2);
     // Gli oneri sociali crescono con i costi, la quota con gli oneri proiettati.
@@ -275,6 +278,9 @@ describe('proiezione contabile', () => {
       debitoEnte: { totale: 130, fonte: 'verifica amministrativa', accertatoIl: '2026-01-10' },
     });
     const ponte = p.ponteEnte!;
+    const voceEnte = p.voci.find((v) => v.chiave === 'voceEnte')!;
+    expect(voceEnte.etichetta).toContain('quota dell’anno');
+    expect(voceEnte.formula).toContain('flusso dell’anno');
 
     // L’ultimo bilancio dichiara 30 + 40 = 70: la differenza è 60.
     expect(ponte.debitoContabileUltimo).toBe(70);

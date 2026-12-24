@@ -68,7 +68,7 @@ describe('documento di confronto', () => {
     expect(screen.getByText('Alfa Srl')).toBeTruthy();
     expect(screen.getAllByText(/36\.000,00/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/30\.000,00/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/La liquidazione restituirebbe/).textContent).toContain('6000');
+    expect(screen.getByText(/La liquidazione restituirebbe/).textContent).toContain('6.000');
   });
 
   it('ricalcola cambiando il rango del credito', () => {
