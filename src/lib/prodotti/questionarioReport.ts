@@ -8,7 +8,7 @@
 // raggruppate per direttrice. Questo modulo puro le prepara per l'allegato
 // del report, senza toccare il testo salvato nel database.
 
-import type { RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
+import type { ProdottoEnte, RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
 
 export interface SezioneQuestionarioReport {
   titolo: string;
@@ -47,4 +47,70 @@ export function questionarioPerDirettrici(
       };
     }),
   }));
+}
+
+export interface RiepilogoDirettriceProdotto {
+  titolo: string;
+  prodotti: number;
+  percentualeProdotti: number;
+  voci: number;
+  risposte: number;
+  positive: number;
+  negative: number;
+  percentualeNegative: number | null;
+}
+
+/** Quota di prodotti in check list e risposte per direttrice. */
+export function riepilogoDirettriciProdotto(
+  prodotti: ProdottoEnte[],
+  voci: VoceChecklistProdotto[],
+  risposte: RispostaChecklistProdotto[]
+): RiepilogoDirettriceProdotto[] {
+  const inChecklist = prodotti.filter((p) => p.inChecklist && p.domande.length > 0);
+  const totaleProdotti = inChecklist.length;
+  if (totaleProdotti === 0) return [];
+
+  const gruppi = new Map<string, { prodotti: number; voci: VoceChecklistProdotto[] }>();
+  for (const p of inChecklist) {
+    const titolo = p.direttrice.trim() || 'Senza direttrice';
+    const gruppo = gruppi.get(titolo) ?? { prodotti: 0, voci: [] };
+    gruppo.prodotti += 1;
+    gruppi.set(titolo, gruppo);
+  }
+  for (const v of voci) {
+    const titolo = v.direttrice.trim() || 'Senza direttrice';
+    const gruppo = gruppi.get(titolo) ?? { prodotti: 0, voci: [] };
+    gruppo.voci.push(v);
+    gruppi.set(titolo, gruppo);
+  }
+
+  return Array.from(gruppi.entries()).map(([titolo, gruppo]) => {
+    let positive = 0;
+    let negative = 0;
+    let risposteDate = 0;
+    for (const v of gruppo.voci) {
+      const r = risposte.find((x) => x.prodottoId === v.prodottoId && x.domandaId === v.domandaId);
+      if (!r) continue;
+      if (v.tipo === 'SI_NO') {
+        if (r.siNo !== true && r.siNo !== false) continue;
+        risposteDate += 1;
+        const negativa = v.rispostaNegativa === 'SI' ? r.siNo === true : r.siNo === false;
+        if (negativa) negative += 1;
+        else positive += 1;
+      } else if ((r.testo ?? '').trim() !== '') {
+        risposteDate += 1;
+      }
+    }
+    const chiuse = positive + negative;
+    return {
+      titolo,
+      prodotti: gruppo.prodotti,
+      percentualeProdotti: Math.round((gruppo.prodotti / totaleProdotti) * 1000) / 10,
+      voci: gruppo.voci.length,
+      risposte: risposteDate,
+      positive,
+      negative,
+      percentualeNegative: chiuse > 0 ? Math.round((negative / chiuse) * 100) : null,
+    };
+  });
 }

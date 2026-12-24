@@ -42,7 +42,8 @@ export function componiPromptSintesi(fonte: FonteSintesi): string {
 Regole vincolanti:
 - Scrivi SOLO quanto i testi e i numeri qui sotto dicono. Non aggiungere numeri, importi o percentuali che non compaiono qui.
 - Rispondi con 4-6 righe, ognuna in questa forma esatta: ETICHETTA — frase.
-- Usa queste etichette, in quest'ordine e senza ripeterle: ESITO, NUMERI, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
+- Usa queste etichette, in quest'ordine e senza ripeterle: ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
+- Nella riga CHECK LIST leggi la check list dei prodotti: qualificazione, risposte positive e negative, quota di prodotti e criticità per direttrice. Spiega che cosa dicono dell’operato dell’azienda senza aggiungere numeri e senza giudizi legali. Se la check list è incompleta o assente, dillo.
 - Ogni frase: massimo 30 parole, italiano, verbo attivo, una sola idea.
 - Niente introduzioni, niente titolo, niente elenchi puntati, niente grassetto, niente markdown.
 - Non scrivere «si deve» e non dare giudizi legali: la decisione resta all'ente.
@@ -74,6 +75,14 @@ export interface DatiSintesiDeterministica {
     recupero: number | null;
     perdita: number | null;
   }[];
+  checklist?: {
+    etichetta: string;
+    risposte: number;
+    totale: number;
+    positive: number;
+    negative: number;
+    mancanti: number;
+  } | null;
   avvertenze: string[];
 }
 
@@ -89,6 +98,13 @@ export function sintesiDeterministica(dati: DatiSintesiDeterministica): string {
     );
   }
   if (dati.complessiva?.sintesi) righe.push(`NUMERI — ${dati.complessiva.sintesi}`);
+  if (dati.checklist && dati.checklist.totale > 0) {
+    const c = dati.checklist;
+    righe.push(
+      `CHECK LIST — Check list dei prodotti: ${c.etichetta}. ${c.risposte}/${c.totale} risposte, ${c.positive} positive e ${c.negative} negative${c.mancanti > 0 ? `; ${c.mancanti} senza risposta` : ''}.`
+    );
+  }
+
   for (const s of dati.scenari) {
     const nome = s.nome.toLowerCase();
     if (!nome.includes('liquidazione') && !nome.includes('cram')) continue;

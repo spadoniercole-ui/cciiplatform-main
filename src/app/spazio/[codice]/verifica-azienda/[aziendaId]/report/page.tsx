@@ -122,6 +122,17 @@ export default async function ReportVerificaAziendaPage({
       perdita: s.perdita,
     })),
     avvertenze: fotografia?.avvertenze ?? [],
+    checklist:
+      checklistProdottiRis?.success && checklistProdottiRis.stato.sintesi.totale > 0
+        ? {
+            etichetta: checklistProdottiRis.stato.sintesi.etichetta,
+            risposte: checklistProdottiRis.stato.sintesi.risposte,
+            totale: checklistProdottiRis.stato.sintesi.totale,
+            positive: checklistProdottiRis.stato.sintesi.positive,
+            negative: checklistProdottiRis.stato.sintesi.negative,
+            mancanti: checklistProdottiRis.stato.sintesi.mancanti,
+          }
+        : null,
   });
 
   return (

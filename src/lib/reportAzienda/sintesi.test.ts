@@ -13,7 +13,7 @@ describe('conclusioni del report', () => {
       testi: [{ id: 'decisione', titolo: 'La decisione che resta', testo: 'Testo lungo.' }],
       numeri: ['Credito vantato: 100 €'],
     });
-    expect(p).toContain('ESITO, NUMERI, COSA MANCA, SCENARI, PROSSIMI PASSI');
+    expect(p).toContain('ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI');
     expect(p).toContain('Non aggiungere numeri');
     expect(p).toContain('Credito vantato: 100 €');
     expect(p).toContain('Testo lungo.');
@@ -58,5 +58,24 @@ describe('conclusioni del report', () => {
       avvertenze: [],
     });
     expect(s).toContain('recupero 7.120 €, perdita 9.254 €');
+  });
+  it('modello fisso: riporta anche la check list dei prodotti', () => {
+    const s = sintesiDeterministica({
+      amministrativa: null,
+      complessiva: null,
+      scenari: [],
+      avvertenze: [],
+      checklist: {
+        etichetta: 'Quadro misto: da approfondire',
+        risposte: 5,
+        totale: 6,
+        positive: 3,
+        negative: 2,
+        mancanti: 1,
+      },
+    });
+    expect(s).toContain(
+      'CHECK LIST — Check list dei prodotti: Quadro misto: da approfondire. 5/6 risposte, 3 positive e 2 negative; 1 senza risposta.'
+    );
   });
 });

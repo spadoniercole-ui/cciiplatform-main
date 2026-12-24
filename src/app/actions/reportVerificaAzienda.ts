@@ -20,6 +20,11 @@ import {
   type TestoSezioneSintesi,
 } from '@/lib/reportAzienda/sintesi';
 import { formattaEuro } from '@/lib/formato/numeri';
+import { ottieniChecklistProdottiAction } from '@/app/actions/checklistProdottiTriage';
+import {
+  questionarioPerDirettrici,
+  riepilogoDirettriciProdotto,
+} from '@/lib/prodotti/questionarioReport';
 
 export interface RisultatoConclusioniReport {
   success: boolean;
@@ -103,7 +108,44 @@ export async function generaConclusioniReportAction(
       for (const a of f.avvertenze) numeri.push(a);
     }
 
-    const fallback = conclusioniDaDecisione(testi);
+    let rigaChecklist: string | null = null;
+    const checklistRis = await ottieniChecklistProdottiAction(nomeSchema, aziendaId).catch(
+      () => null
+    );
+    if (checklistRis?.success) {
+      const { stato } = checklistRis;
+      const s = stato.sintesi;
+      if (stato.voci.length === 0) {
+        rigaChecklist = 'Check list dei prodotti: nessun prodotto in check list.';
+        numeri.push(rigaChecklist);
+      } else {
+        rigaChecklist = `Check list dei prodotti: ${s.etichetta}. ${s.risposte}/${s.totale} risposte; ${s.positive} positive e ${s.negative} negative sulle ${s.chiuse} domande a risposta chiusa${
+          s.percentualeNegative !== null ? ` (${s.percentualeNegative}% negative)` : ''
+        }${s.mancanti > 0 ? `; ${s.mancanti} senza risposta` : ''}.`;
+        numeri.push(rigaChecklist);
+        const direttrici = riepilogoDirettriciProdotto(stato.prodotti, stato.voci, stato.risposte);
+        for (const d of direttrici) {
+          numeri.push(
+            `Direttrice ${d.titolo}: ${d.prodotti} prodotti in check list (${d.percentualeProdotti}% del totale); ${d.risposte}/${d.voci} risposte; ${d.positive} positive e ${d.negative} negative${
+              d.percentualeNegative !== null ? ` (${d.percentualeNegative}% negative)` : ''
+            }.`
+          );
+        }
+        const questionario = questionarioPerDirettrici(stato.voci, stato.risposte);
+        for (const sez of questionario) {
+          for (const q of sez.domande) {
+            if (q.risposta === 'senza risposta') continue;
+            const testo = q.risposta.length > 240 ? `${q.risposta.slice(0, 237)}…` : q.risposta;
+            numeri.push(`Risposta ${sez.titolo} — ${q.domanda}: ${testo}`);
+          }
+        }
+      }
+    }
+
+    const baseFallback = conclusioniDaDecisione(testi);
+    const fallback = rigaChecklist
+      ? [baseFallback, `CHECK LIST — ${rigaChecklist}`].filter((r) => r.length > 0).join('\n')
+      : baseFallback;
     const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return fallback

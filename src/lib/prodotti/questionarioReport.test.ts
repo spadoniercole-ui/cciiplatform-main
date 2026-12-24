@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { questionarioPerDirettrici } from './questionarioReport';
-import type { RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
+import { questionarioPerDirettrici, riepilogoDirettriciProdotto } from './questionarioReport';
+import type { ProdottoEnte, RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
 
 const voce = (
   direttrice: string,
@@ -60,6 +60,92 @@ describe('questionarioPerDirettrici', () => {
       {
         titolo: 'Vigilanza',
         domande: [{ id: '1.1', domanda: 'DURC — Il DURC è valido?', risposta: 'senza risposta' }],
+      },
+    ]);
+  });
+  it('calcola quota prodotti e risposte per direttrice', () => {
+    const prodotti: ProdottoEnte[] = [
+      {
+        id: 1,
+        direttrice: 'Vigilanza',
+        nome: 'DURC',
+        inChecklist: true,
+        domande: [
+          {
+            id: 'q1',
+            testo: 'Il DURC è valido?',
+            tipo: 'SI_NO',
+            maxCaratteri: null,
+            rispostaNegativa: 'NO',
+          },
+        ],
+        ordine: 0,
+      },
+      {
+        id: 2,
+        direttrice: 'Vigilanza',
+        nome: 'Diffide',
+        inChecklist: true,
+        domande: [
+          {
+            id: 'q1',
+            testo: 'Le diffide sono gestite?',
+            tipo: 'SI_NO',
+            maxCaratteri: null,
+            rispostaNegativa: 'NO',
+          },
+        ],
+        ordine: 1,
+      },
+      {
+        id: 3,
+        direttrice: 'Credito',
+        nome: 'Note',
+        inChecklist: true,
+        domande: [
+          {
+            id: 'q1',
+            testo: 'Note',
+            tipo: 'TESTO_LIBERO',
+            maxCaratteri: 1000,
+            rispostaNegativa: 'NO',
+          },
+        ],
+        ordine: 2,
+      },
+      { id: 4, direttrice: 'Credito', nome: 'Fuori', inChecklist: false, domande: [], ordine: 3 },
+    ];
+    const voci = [
+      voce('Vigilanza', 1, 'DURC', 'q1', 'Il DURC è valido?'),
+      voce('Vigilanza', 2, 'Diffide', 'q1', 'Le diffide sono gestite?'),
+      voce('Credito', 3, 'Note', 'q1', 'Note', 'TESTO_LIBERO'),
+    ];
+    const risposte: RispostaChecklistProdotto[] = [
+      { prodottoId: 1, domandaId: 'q1', siNo: true, testo: null },
+      { prodottoId: 2, domandaId: 'q1', siNo: false, testo: null },
+      { prodottoId: 3, domandaId: 'q1', siNo: null, testo: 'Nessuna nota' },
+    ];
+
+    expect(riepilogoDirettriciProdotto(prodotti, voci, risposte)).toEqual([
+      {
+        titolo: 'Vigilanza',
+        prodotti: 2,
+        percentualeProdotti: 66.7,
+        voci: 2,
+        risposte: 2,
+        positive: 1,
+        negative: 1,
+        percentualeNegative: 50,
+      },
+      {
+        titolo: 'Credito',
+        prodotti: 1,
+        percentualeProdotti: 33.3,
+        voci: 1,
+        risposte: 1,
+        positive: 0,
+        negative: 0,
+        percentualeNegative: null,
       },
     ]);
   });

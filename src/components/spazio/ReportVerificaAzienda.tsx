@@ -204,6 +204,8 @@ export function ReportVerificaAzienda({
     note: false,
     questionario: false,
   });
+  const [nessunaSelezione, setNessunaSelezione] = useState(false);
+  const sceltaAllegati = nessunaSelezione || Object.values(allegati).some(Boolean);
   const [conclusione, setConclusione] = useState(sintesiIniziale);
   const [origine, setOrigine] = useState<'INIZIALE' | 'AI' | 'DETERMINISTICA'>('INIZIALE');
   const [inCorso, setInCorso] = useState(false);
@@ -254,15 +256,47 @@ export function ReportVerificaAzienda({
           Allegati da accludere alla stampa
         </p>
         <div className="grid gap-1.5 sm:grid-cols-2">
+          <label
+            key="nessuna"
+            className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={nessunaSelezione}
+              onChange={(e) => {
+                const attiva = e.target.checked;
+                setNessunaSelezione(attiva);
+                if (attiva)
+                  setAllegati({
+                    analisi: false,
+                    checklist: false,
+                    note: false,
+                    questionario: false,
+                  });
+              }}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-bold">Nessuna selezione</span>
+              <span className="block text-[10px] text-slate-500 mt-0.5">
+                Stampa il report senza allegati. Le altre voci si oscurano.
+              </span>
+            </span>
+          </label>
           {vociAllegati.map((v) => (
             <label
               key={v.chiave}
-              className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer"
+              className={`flex items-start gap-2 text-xs text-slate-700 ${nessunaSelezione ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
             >
               <input
                 type="checkbox"
                 checked={allegati[v.chiave]}
-                onChange={(e) => setAllegati((a) => ({ ...a, [v.chiave]: e.target.checked }))}
+                disabled={nessunaSelezione}
+                onChange={(e) => {
+                  const attiva = e.target.checked;
+                  if (attiva) setNessunaSelezione(false);
+                  setAllegati((a) => ({ ...a, [v.chiave]: attiva }));
+                }}
                 className="mt-0.5"
               />
               <span>
@@ -276,7 +310,7 @@ export function ReportVerificaAzienda({
           <button
             type="button"
             onClick={() => void genera()}
-            disabled={inCorso}
+            disabled={inCorso || !sceltaAllegati}
             className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white hover:bg-slate-800 disabled:opacity-50"
           >
             {inCorso ? (
@@ -286,6 +320,11 @@ export function ReportVerificaAzienda({
             )}
             {origine === 'AI' ? 'Rigenera conclusioni (AI)' : 'Genera conclusioni (AI)'}
           </button>
+          {!sceltaAllegati && (
+            <span className="text-[10px] text-amber-800">
+              Scegli prima gli allegati (anche «Nessuna selezione») per attivare le conclusioni AI.
+            </span>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
