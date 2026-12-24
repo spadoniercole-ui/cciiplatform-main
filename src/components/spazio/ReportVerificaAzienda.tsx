@@ -78,7 +78,7 @@ const VOCI_ALLEGATI: { chiave: keyof AllegatiScelti; etichetta: string; descrizi
   {
     chiave: 'checklist',
     etichetta: 'Checklist documentale',
-    descrizione: 'I file caricati nel fascicolo, con stato e note.',
+    descrizione: 'I 29 documenti richiesti al debitore (percorso Redigente), con stato e note.',
   },
   {
     chiave: 'note',
@@ -88,7 +88,7 @@ const VOCI_ALLEGATI: { chiave: keyof AllegatiScelti; etichetta: string; descrizi
   {
     chiave: 'questionario',
     etichetta: 'Questionario per direttrici',
-    descrizione: 'Domande e risposte dello screening.',
+    descrizione: 'Le domande della check list dei prodotti, raggruppate per direttrice.',
   },
 ];
 
@@ -159,6 +159,7 @@ export function ReportVerificaAzienda({
   aziendaId,
   ragioneSociale,
   codice,
+  tipoSpazio = 'NON_ENTE',
   versione,
   generatoIl,
   amministrativa,
@@ -178,6 +179,7 @@ export function ReportVerificaAzienda({
   aziendaId: number;
   ragioneSociale: string;
   codice: string | null;
+  tipoSpazio?: 'ENTE' | 'NON_ENTE';
   versione: string;
   generatoIl: string;
   amministrativa: ReportAmministrativa | null;
@@ -193,6 +195,9 @@ export function ReportVerificaAzienda({
   checklist: EsitoChecklist | null;
   sintesiIniziale: string;
 }) {
+  const vociAllegati = VOCI_ALLEGATI.filter(
+    (v) => v.chiave !== 'checklist' || tipoSpazio === 'NON_ENTE'
+  );
   const [allegati, setAllegati] = useState<AllegatiScelti>({
     analisi: false,
     checklist: false,
@@ -249,7 +254,7 @@ export function ReportVerificaAzienda({
           Allegati da accludere alla stampa
         </p>
         <div className="grid gap-1.5 sm:grid-cols-2">
-          {VOCI_ALLEGATI.map((v) => (
+          {vociAllegati.map((v) => (
             <label
               key={v.chiave}
               className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer"
@@ -828,7 +833,7 @@ export function ReportVerificaAzienda({
           </Foglio>
         )}
 
-        {allegati.checklist && (
+        {allegati.checklist && tipoSpazio === 'NON_ENTE' && (
           <Foglio>
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
               Allegato — Checklist documentale
@@ -836,7 +841,8 @@ export function ReportVerificaAzienda({
             <p className="text-[10px] text-slate-500 leading-relaxed">
               La checklist riguarda i file caricati nel fascicolo documentale, non i dati già
               acquisiti: bilanci XBRL, certificazione dei debiti e visura restano validi anche se
-              una voce risulta «MANCANTE».
+              una voce risulta «MANCANTE». Si compila nello scenario del percorso Redigente, in
+              Lavorazione → Documenti e Relazione → Checklist documentale del debitore.
             </p>
             {checklist ? (
               <>
@@ -882,6 +888,10 @@ export function ReportVerificaAzienda({
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
               Allegato — Questionario per direttrici
             </h2>
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              Le domande della check list dei prodotti, raggruppate per direttrice. Le risposte si
+              compilano nel triage (verifica amministrativa).
+            </p>
             {questionario.length > 0 ? (
               questionario.map((sez) => (
                 <div key={sez.titolo} className="space-y-1 break-inside-avoid">
@@ -900,7 +910,8 @@ export function ReportVerificaAzienda({
               ))
             ) : (
               <p className="text-[11px] text-slate-400">
-                Nessun questionario generato per questa azienda.
+                Nessuna domanda in check list per questa azienda. La check list dei prodotti si
+                compila nel triage (verifica amministrativa).
               </p>
             )}
           </Foglio>

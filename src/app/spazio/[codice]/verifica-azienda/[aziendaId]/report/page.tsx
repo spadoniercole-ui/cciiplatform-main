@@ -11,6 +11,8 @@ import { debitoEnteMemorizzatoAction } from '@/app/actions/debitiEnteMemorizzati
 import { ottieniStoricoVerificheAction } from '@/app/actions/aziendaInVerifica';
 import { ottieniScreeningAzienda } from '@/app/actions/screeningAzienda';
 import { ottieniChecklistDocumentaleAction } from '@/app/actions/checklistDocumentale';
+import { ottieniChecklistProdottiAction } from '@/app/actions/checklistProdottiTriage';
+import { questionarioPerDirettrici } from '@/lib/prodotti/questionarioReport';
 import { congruenzaAzienda } from '@/lib/flussiEnte/leggiCongruenza';
 import { pianoInEssere } from '@/lib/posizionePratica/pianoInEssere';
 import { leggiFotografiaComplessiva } from '@/lib/verificaAzienda/fotografiaComplessiva';
@@ -54,6 +56,7 @@ export default async function ReportVerificaAziendaPage({
     lettura,
     screeningRis,
     checklistRis,
+    checklistProdottiRis,
   ] = await Promise.all([
     statoVerificaContabileAction(contesto.nomeSchema),
     ottieniAttenzioneScreeningAction(contesto.nomeSchema, id).catch(() => null),
@@ -63,7 +66,10 @@ export default async function ReportVerificaAziendaPage({
     congruenzaAzienda(contesto.nomeSchema, id).catch(() => null),
     leggiVerificaAzienda(contesto.nomeSchema, id).catch(() => null),
     ottieniScreeningAzienda(contesto.nomeSchema, id).catch(() => null),
-    ottieniChecklistDocumentaleAction(contesto.nomeSchema, id).catch(() => null),
+    ottieniChecklistProdottiAction(contesto.nomeSchema, id).catch(() => null),
+    contesto.tipoSpazio === 'NON_ENTE'
+      ? ottieniChecklistDocumentaleAction(contesto.nomeSchema, id).catch(() => null)
+      : Promise.resolve(null),
   ]);
 
   const rigaContabile = statoContabile.success
@@ -94,24 +100,10 @@ export default async function ReportVerificaAziendaPage({
     .then((r) => r.complessiva)
     .catch(() => null);
 
-  const risposte = new Map(
-    (screeningRis?.success ? screeningRis.stato.risposte : []).map((r) => [r.domandaId, r.risposta])
+  const questionario = questionarioPerDirettrici(
+    checklistProdottiRis?.success ? checklistProdottiRis.stato.voci : [],
+    checklistProdottiRis?.success ? checklistProdottiRis.stato.risposte : []
   );
-  const questionario = screeningRis?.success
-    ? screeningRis.stato.sezioni.map((sez) => ({
-        titolo: `${sez.numero}. ${sez.titolo}`,
-        domande: sez.domande.map((d) => ({
-          id: d.id,
-          domanda: d.domanda,
-          risposta:
-            risposte.get(d.id) === true
-              ? 'Sì'
-              : risposte.get(d.id) === false
-                ? 'No'
-                : 'senza risposta',
-        })),
-      }))
-    : [];
 
   const fotografia = lettura?.fotografia ?? null;
   const sintesiIniziale = sintesiDeterministica({
@@ -145,6 +137,7 @@ export default async function ReportVerificaAziendaPage({
         aziendaId={id}
         ragioneSociale={risultato.azienda.ragioneSociale}
         codice={codice}
+        tipoSpazio={contesto.tipoSpazio}
         versione={APP_VERSION}
         generatoIl={new Date().toLocaleDateString('it-IT')}
         amministrativa={
@@ -194,7 +187,11 @@ export default async function ReportVerificaAziendaPage({
             : null
         }
         questionario={questionario}
-        checklist={checklistRis?.success ? (checklistRis.esito ?? null) : null}
+        checklist={
+          contesto.tipoSpazio === 'NON_ENTE' && checklistRis?.success
+            ? (checklistRis.esito ?? null)
+            : null
+        }
         sintesiIniziale={sintesiIniziale}
       />
     </div>

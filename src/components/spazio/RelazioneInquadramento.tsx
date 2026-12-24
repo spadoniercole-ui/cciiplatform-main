@@ -315,7 +315,7 @@ export function RelazioneInquadramento({
           testo={
             tipoSpazio === 'NON_ENTE'
               ? 'Da bilancio XBRL e fascicolo storico, un tentativo di rispondere alle domande fisse della Check List Ministeriale (56, Sezione II del decreto) — solo dove i dati lo dimostrano, mai per invenzione. Il resto si completa a mano in Check List.'
-              : 'La parte scritta della verifica: dal bilancio XBRL e dal fascicolo storico, un questionario mirato alle direttrici di questo ente e una relazione di inquadramento — basati solo su quello che è già pubblico o nei tuoi sistemi. Le domande generate si rispondono nel triage. L’esito non cambia: è quello della verifica, qui sopra.'
+              : 'La parte scritta della verifica: dal bilancio XBRL e dal fascicolo storico, un questionario mirato alle direttrici di questo ente e una relazione di inquadramento — basati solo su quello che è già pubblico o nei tuoi sistemi. La check list dei prodotti si risponde nel triage (verifica amministrativa) e da lì entra anche nel report. L’esito non cambia: è quello della verifica, qui sopra.'
           }
         />
 
