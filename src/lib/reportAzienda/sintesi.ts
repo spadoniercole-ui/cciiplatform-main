@@ -43,7 +43,7 @@ Regole vincolanti:
 - Scrivi SOLO quanto i testi e i numeri qui sotto dicono. Non aggiungere numeri, importi o percentuali che non compaiono qui.
 - Rispondi con 4-6 righe, ognuna in questa forma esatta: ETICHETTA — frase.
 - Usa queste etichette, in quest'ordine e senza ripeterle: ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
-- Nella riga CHECK LIST leggi la check list dei prodotti: qualificazione, risposte positive e negative, quota di prodotti e percentuale di risposte negative per direttrice. Indica la direttrice più critica e spiega che cosa dicono dell’operato dell’azienda, senza aggiungere numeri e senza giudizi legali. Se la check list è incompleta o assente, dillo.
+- Nella riga CHECK LIST riporta sempre i numeri certi: qualificazione, risposte/totale, risposte positive e negative, percentuale di risposte negative, direttrice più critica con negative su risposte chiuse e percentuale. Spiega in una frase che cosa dicono dell’operato dell’azienda, senza giudizi legali. Non ripetere «CHECK LIST» o «Check list dei prodotti» all’inizio della frase: l’etichetta c’è già. Se la check list è incompleta o assente, dillo.
 - Ogni frase: massimo 30 parole, italiano, verbo attivo, una sola idea.
 - Niente introduzioni, niente titolo, niente elenchi puntati, niente grassetto, niente markdown.
 - Non scrivere «si deve» e non dare giudizi legali: la decisione resta all'ente.
@@ -66,6 +66,24 @@ export function pulisciSintesi(raw: string): string {
     .join('\n');
 }
 
+export interface DirettriceCriticaSintesi {
+  titolo: string;
+  negative: number;
+  chiuse: number;
+  percentualeNegative: number | null;
+}
+
+export interface DatiChecklistSintesi {
+  etichetta: string;
+  risposte: number;
+  totale: number;
+  positive: number;
+  negative: number;
+  mancanti: number;
+  percentualeNegative?: number | null;
+  direttriceCritica?: DirettriceCriticaSintesi | null;
+}
+
 export interface DatiSintesiDeterministica {
   amministrativa: { etichetta: string; esito: string; debitoTotale: number | null } | null;
   complessiva: { sintesi: string; lacune: string[] } | null;
@@ -75,19 +93,114 @@ export interface DatiSintesiDeterministica {
     recupero: number | null;
     perdita: number | null;
   }[];
-  checklist?: {
-    etichetta: string;
-    risposte: number;
-    totale: number;
-    positive: number;
-    negative: number;
-    mancanti: number;
-  } | null;
+  checklist?: DatiChecklistSintesi | null;
   avvertenze: string[];
 }
 
 const euro = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
+
+const PREFISSI_ETICHETTA_CHECKLIST = [
+  'CHECK LIST — ',
+  'CHECK LIST – ',
+  'CHECK LIST - ',
+  'CHECK LIST: ',
+];
+
+function corpoRigaChecklist(riga: string): string | null {
+  const tagliata = riga.trim();
+  const maiuscola = tagliata.toUpperCase();
+  const prefisso = PREFISSI_ETICHETTA_CHECKLIST.find((p) => maiuscola.startsWith(p));
+  if (!prefisso) return null;
+  let corpo = tagliata.slice(prefisso.length).trim();
+  for (const testa of [
+    'check list dei prodotti',
+    'check list',
+    'checklist dei prodotti',
+    'checklist',
+  ]) {
+    if (corpo.toLowerCase().startsWith(testa)) {
+      corpo = corpo
+        .slice(testa.length)
+        .replace(/^[ :—–-]+/, '')
+        .trim();
+      break;
+    }
+  }
+  return corpo;
+}
+
+/**
+ * La frase della check list per le Conclusioni: solo numeri certificati e
+ * nessuna ripetizione di «CHECK LIST» o «Check list dei prodotti» in testa.
+ */
+export function rigaChecklistGarantita(c: DatiChecklistSintesi): string {
+  const chiuse = c.positive + c.negative;
+  const parti = [
+    `${c.etichetta}.`,
+    `${c.risposte}/${c.totale} risposte.`,
+    `${c.positive} positive e ${c.negative} negative su ${chiuse} domande chiuse${
+      c.percentualeNegative != null ? ` (${c.percentualeNegative}% negative)` : ''
+    }.`,
+  ];
+  if (c.mancanti > 0) parti.push(`${c.mancanti} senza risposta.`);
+  if (c.direttriceCritica) {
+    const d = c.direttriceCritica;
+    parti.push(
+      `Direttrice più critica: ${d.titolo}, ${d.negative} negative su ${d.chiuse} risposte chiuse${
+        d.percentualeNegative != null ? ` (${d.percentualeNegative}%)` : ''
+      }.`
+    );
+  } else if (c.negative === 0) {
+    parti.push('Nessuna risposta negativa.');
+  }
+  return parti.join(' ');
+}
+
+/**
+ * Obbliga le Conclusioni a portare la riga CHECK LIST con i numeri e una sola
+ * etichetta: toglie la ripetizione «Check list dei prodotti», scarta le righe
+ * CHECK LIST doppie e, se i numeri mancano o la riga non c'è, la sostituisce o
+ * la aggiunge con la frase certificata.
+ */
+export function assicuraRigaChecklist(conclusione: string, c: DatiChecklistSintesi | null): string {
+  if (!c || c.totale <= 0) return conclusione;
+  const certificata = rigaChecklistGarantita(c);
+  const attesi = [`${c.risposte}/${c.totale}`, String(c.positive), String(c.negative)];
+  if (c.percentualeNegative != null) attesi.push(`${c.percentualeNegative}%`);
+  if (c.direttriceCritica) {
+    attesi.push(c.direttriceCritica.titolo);
+    if (c.direttriceCritica.percentualeNegative != null)
+      attesi.push(`${c.direttriceCritica.percentualeNegative}%`);
+  }
+
+  const righe = conclusione
+    .split('\n')
+    .map((r) => r.trim())
+    .filter((r) => r.length > 0);
+  const out: string[] = [];
+  let trovata = false;
+  for (const riga of righe) {
+    const corpo = corpoRigaChecklist(riga);
+    if (corpo === null) {
+      out.push(riga);
+      continue;
+    }
+    if (trovata) continue;
+    trovata = true;
+    const completo = attesi.every((a) => corpo.includes(a));
+    out.push(`CHECK LIST — ${completo ? corpo : certificata}`);
+  }
+  if (!trovata) {
+    const nuova = `CHECK LIST — ${certificata}`;
+    const indiceNumeri = out.findIndex((r) => r.toUpperCase().startsWith('NUMERI'));
+    const indiceEsito = out.findIndex((r) => r.toUpperCase().startsWith('ESITO'));
+    if (indiceNumeri >= 0) out.splice(indiceNumeri + 1, 0, nuova);
+    else if (indiceEsito >= 0) out.splice(indiceEsito + 1, 0, nuova);
+    else out.push(nuova);
+  }
+  return out.join('\n');
+}
 
 /** Il modello fisso: si usa all'apertura e quando l'AI non risponde. */
 export function sintesiDeterministica(dati: DatiSintesiDeterministica): string {
@@ -99,10 +212,7 @@ export function sintesiDeterministica(dati: DatiSintesiDeterministica): string {
   }
   if (dati.complessiva?.sintesi) righe.push(`NUMERI — ${dati.complessiva.sintesi}`);
   if (dati.checklist && dati.checklist.totale > 0) {
-    const c = dati.checklist;
-    righe.push(
-      `CHECK LIST — Check list dei prodotti: ${c.etichetta}. ${c.risposte}/${c.totale} risposte, ${c.positive} positive e ${c.negative} negative${c.mancanti > 0 ? `; ${c.mancanti} senza risposta` : ''}.`
-    );
+    righe.push(`CHECK LIST — ${rigaChecklistGarantita(dati.checklist)}`);
   }
 
   for (const s of dati.scenari) {

@@ -15,8 +15,11 @@ import { erroreServizioEsterno, messaggioChiaveAiMancante } from '@/lib/serviziE
 import { generaReportAziendaAction, ottieniReportAziendaAction } from '@/app/actions/reportAzienda';
 import { leggiVerificaAzienda } from '@/lib/verificaAzienda/letturaVerifica';
 import {
+  assicuraRigaChecklist,
   componiPromptSintesi,
   pulisciSintesi,
+  rigaChecklistGarantita,
+  type DatiChecklistSintesi,
   type TestoSezioneSintesi,
 } from '@/lib/reportAzienda/sintesi';
 import { formattaEuro } from '@/lib/formato/numeri';
@@ -109,6 +112,7 @@ export async function generaConclusioniReportAction(
     }
 
     let rigaChecklist: string | null = null;
+    let datiChecklist: DatiChecklistSintesi | null = null;
     const checklistRis = await ottieniChecklistProdottiAction(nomeSchema, aziendaId).catch(
       () => null
     );
@@ -116,14 +120,34 @@ export async function generaConclusioniReportAction(
       const { stato } = checklistRis;
       const s = stato.sintesi;
       if (stato.voci.length === 0) {
-        rigaChecklist = 'Check list dei prodotti: nessun prodotto in check list.';
-        numeri.push(rigaChecklist);
+        rigaChecklist = 'Nessun prodotto in check list.';
+        numeri.push(`Check list dei prodotti: ${rigaChecklist}`);
       } else {
-        rigaChecklist = `Check list dei prodotti: ${s.etichetta}. ${s.risposte}/${s.totale} risposte; ${s.positive} positive e ${s.negative} negative sulle ${s.chiuse} domande a risposta chiusa${
-          s.percentualeNegative !== null ? ` (${s.percentualeNegative}% negative)` : ''
-        }${s.mancanti > 0 ? `; ${s.mancanti} senza risposta` : ''}.`;
-        numeri.push(rigaChecklist);
         const direttrici = riepilogoDirettriciProdotto(stato.prodotti, stato.voci, stato.risposte);
+        const critica =
+          [...direttrici]
+            .filter((d) => d.percentualeNegative !== null && d.negative > 0)
+            .sort((a, b) => (b.percentualeNegative ?? 0) - (a.percentualeNegative ?? 0))[0] ?? null;
+        const dati: DatiChecklistSintesi = {
+          etichetta: s.etichetta,
+          risposte: s.risposte,
+          totale: s.totale,
+          positive: s.positive,
+          negative: s.negative,
+          mancanti: s.mancanti,
+          percentualeNegative: s.percentualeNegative,
+          direttriceCritica: critica
+            ? {
+                titolo: critica.titolo,
+                negative: critica.negative,
+                chiuse: critica.positive + critica.negative,
+                percentualeNegative: critica.percentualeNegative,
+              }
+            : null,
+        };
+        datiChecklist = dati;
+        rigaChecklist = rigaChecklistGarantita(dati);
+        numeri.push(`Check list dei prodotti: ${rigaChecklist}`);
         for (const d of direttrici) {
           numeri.push(
             `Direttrice ${d.titolo}: ${d.prodotti} prodotti in check list (${d.percentualeProdotti}% del totale); ${d.risposte}/${d.voci} risposte; ${d.positive} positive e ${d.negative} negative${
@@ -182,7 +206,7 @@ export async function generaConclusioniReportAction(
       .filter((b): b is Anthropic.Messages.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('\n');
-    const conclusione = pulisciSintesi(grezzo);
+    const conclusione = assicuraRigaChecklist(pulisciSintesi(grezzo), datiChecklist);
     if (!conclusione) {
       return fallback
         ? {

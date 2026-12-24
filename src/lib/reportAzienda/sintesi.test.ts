@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { componiPromptSintesi, pulisciSintesi, sintesiDeterministica } from './sintesi';
+import {
+  assicuraRigaChecklist,
+  componiPromptSintesi,
+  pulisciSintesi,
+  sintesiDeterministica,
+} from './sintesi';
 
 describe('conclusioni del report', () => {
   it('pulisce la risposta: via i marcatori, le righe vuote restano fuori', () => {
@@ -75,7 +80,34 @@ describe('conclusioni del report', () => {
       },
     });
     expect(s).toContain(
-      'CHECK LIST — Check list dei prodotti: Quadro misto: da approfondire. 5/6 risposte, 3 positive e 2 negative; 1 senza risposta.'
+      'CHECK LIST — Quadro misto: da approfondire. 5/6 risposte. 3 positive e 2 negative su 5 domande chiuse. 1 senza risposta.'
+    );
+  });
+
+  it('obbliga la riga CHECK LIST: numeri certificati e nessuna etichetta doppia', () => {
+    const r = assicuraRigaChecklist(
+      'ESITO — Bene.\nCHECK LIST — Check list dei prodotti: quadro misto senza numeri.',
+      {
+        etichetta: 'Quadro misto: da approfondire',
+        risposte: 19,
+        totale: 19,
+        positive: 15,
+        negative: 4,
+        mancanti: 0,
+        percentualeNegative: 21,
+        direttriceCritica: {
+          titolo: 'Presidio flussi informativi',
+          negative: 3,
+          chiuse: 7,
+          percentualeNegative: 43,
+        },
+      }
+    );
+    expect(r).not.toContain('Check list dei prodotti');
+    expect(r).toContain('CHECK LIST — Quadro misto: da approfondire. 19/19 risposte.');
+    expect(r).toContain('15 positive e 4 negative su 19 domande chiuse (21% negative).');
+    expect(r).toContain(
+      'Direttrice più critica: Presidio flussi informativi, 3 negative su 7 risposte chiuse (43%).'
     );
   });
 });

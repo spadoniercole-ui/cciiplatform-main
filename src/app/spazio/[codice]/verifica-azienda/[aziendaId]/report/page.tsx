@@ -108,6 +108,19 @@ export default async function ReportVerificaAziendaPage({
     checklistProdottiRis?.success ? checklistProdottiRis.stato.risposte : []
   );
 
+  const direttriciChecklist =
+    checklistProdottiRis?.success && checklistProdottiRis.stato.sintesi.totale > 0
+      ? riepilogoDirettriciProdotto(
+          checklistProdottiRis.stato.prodotti,
+          checklistProdottiRis.stato.voci,
+          checklistProdottiRis.stato.risposte
+        )
+      : [];
+  const direttriceCriticaChecklist =
+    [...direttriciChecklist]
+      .filter((d) => d.percentualeNegative !== null && d.negative > 0)
+      .sort((a, b) => (b.percentualeNegative ?? 0) - (a.percentualeNegative ?? 0))[0] ?? null;
+
   const analisiChecklist =
     checklistProdottiRis?.success && checklistProdottiRis.stato.sintesi.totale > 0
       ? {
@@ -120,14 +133,19 @@ export default async function ReportVerificaAziendaPage({
           positive: checklistProdottiRis.stato.sintesi.positive,
           negative: checklistProdottiRis.stato.sintesi.negative,
           percentualeNegative: checklistProdottiRis.stato.sintesi.percentualeNegative,
-          direttrici: riepilogoDirettriciProdotto(
-            checklistProdottiRis.stato.prodotti,
-            checklistProdottiRis.stato.voci,
-            checklistProdottiRis.stato.risposte
-          ),
-          criticita: checklistProdottiRis.stato.sintesi.voci
-            .filter((v) => v.lettura === 'NEGATIVA')
-            .map((v) => ({ prodotto: v.prodotto, domanda: v.domanda, risposta: v.risposta })),
+          direttrici: direttriciChecklist,
+          criticita: checklistProdottiRis.stato.sintesi.voci.flatMap((v, i) => {
+            if (v.lettura !== 'NEGATIVA') return [];
+            const direttrice = checklistProdottiRis.stato.voci[i]?.direttrice.trim();
+            return [
+              {
+                direttrice: direttrice || 'Senza direttrice',
+                prodotto: v.prodotto,
+                domanda: v.domanda,
+                risposta: v.risposta,
+              },
+            ];
+          }),
           mancanze: checklistProdottiRis.stato.sintesi.mancanze,
         }
       : null;
@@ -158,6 +176,15 @@ export default async function ReportVerificaAziendaPage({
             positive: checklistProdottiRis.stato.sintesi.positive,
             negative: checklistProdottiRis.stato.sintesi.negative,
             mancanti: checklistProdottiRis.stato.sintesi.mancanti,
+            percentualeNegative: checklistProdottiRis.stato.sintesi.percentualeNegative,
+            direttriceCritica: direttriceCriticaChecklist
+              ? {
+                  titolo: direttriceCriticaChecklist.titolo,
+                  negative: direttriceCriticaChecklist.negative,
+                  chiuse: direttriceCriticaChecklist.positive + direttriceCriticaChecklist.negative,
+                  percentualeNegative: direttriceCriticaChecklist.percentualeNegative,
+                }
+              : null,
           }
         : null,
   });

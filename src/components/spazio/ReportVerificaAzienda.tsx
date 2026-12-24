@@ -82,7 +82,7 @@ export interface ReportAnalisiChecklist {
     negative: number;
     percentualeNegative: number | null;
   }[];
-  criticita: { prodotto: string; domanda: string; risposta: string }[];
+  criticita: { direttrice: string; prodotto: string; domanda: string; risposta: string }[];
   mancanze: string[];
 }
 
@@ -279,6 +279,16 @@ export function ReportVerificaAzienda({
           .filter((d) => d.percentualeNegative !== null && d.negative > 0)
           .sort((a, b) => (b.percentualeNegative ?? 0) - (a.percentualeNegative ?? 0))[0] ?? null)
       : null;
+  type ChiavePasso =
+    'verifiche' | 'complessiva' | 'fotografia' | 'scenari' | 'nota' | 'checklist' | 'conclusioni';
+  const passiVisibili: ChiavePasso[] = ['verifiche'];
+  if (complessiva || analisiChecklist) passiVisibili.push('complessiva');
+  passiVisibili.push('fotografia');
+  if (fotografia && fotografia.scenari.length > 0) passiVisibili.push('scenari');
+  if (notaMostrata) passiVisibili.push('nota');
+  if (analisiChecklist) passiVisibili.push('checklist');
+  passiVisibili.push('conclusioni');
+  const numeroPasso = (chiave: ChiavePasso) => passiVisibili.indexOf(chiave) + 1;
   const righeConclusione = conclusione.split('\n').filter((r) => r.trim().length > 0);
 
   return (
@@ -403,7 +413,7 @@ export function ReportVerificaAzienda({
           </div>
 
           <PassoTitolo
-            numero={1}
+            numero={numeroPasso('verifiche')}
             titolo="Le due verifiche, ciascuna con il suo stato"
             obiettivo="Sapere che cosa hanno accertato l’amministrativa (il credito e la situazione dell’azienda) e la contabile (i numeri depositati), e se sono chiuse."
           />
@@ -501,20 +511,47 @@ export function ReportVerificaAzienda({
           </div>
         </Foglio>
 
-        {complessiva && (
+        {(complessiva || analisiChecklist) && (
           <Foglio>
             <PassoTitolo
-              numero={2}
+              numero={numeroPasso('complessiva')}
               titolo="Fotografia complessiva"
-              obiettivo="Incrociare le due letture in una sola: è il documento che si rilascia all’ente e da cui si parte per gli scenari."
+              obiettivo="Incrociare le due letture in una sola: è il documento che si rilascia all’ente, con l’esito della check list dei prodotti, e da cui si parte per gli scenari."
             />
-            <FotografiaComplessivaView complessiva={complessiva} />
+            {complessiva && <FotografiaComplessivaView complessiva={complessiva} />}
+            {analisiChecklist && (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-1 break-inside-avoid">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Check list dei prodotti
+                </p>
+                <p className="text-[11px] font-bold text-slate-900">
+                  {analisiChecklist.etichetta} · {analisiChecklist.risposte}/
+                  {analisiChecklist.totale} risposte
+                  {analisiChecklist.mancanti > 0
+                    ? ` · ${analisiChecklist.mancanti} senza risposta`
+                    : ''}
+                </p>
+                <p className="text-[10px] text-slate-600 leading-relaxed">
+                  {analisiChecklist.positive} positive · {analisiChecklist.negative} negative
+                  {analisiChecklist.percentualeNegative !== null
+                    ? ` (${analisiChecklist.percentualeNegative}% delle domande chiuse)`
+                    : ''}
+                  {direttricePiuCritica
+                    ? ` · direttrice più critica: ${direttricePiuCritica.titolo} (${direttricePiuCritica.negative} negative su ${direttricePiuCritica.positive + direttricePiuCritica.negative} risposte chiuse, ${direttricePiuCritica.percentualeNegative}%)`
+                    : ' · nessuna risposta negativa'}
+                  .
+                </p>
+                <p className="text-[10px] text-slate-500 leading-relaxed">
+                  Analisi completa al passo {numeroPasso('checklist')}.
+                </p>
+              </div>
+            )}
           </Foglio>
         )}
 
         <Foglio>
           <PassoTitolo
-            numero={3}
+            numero={numeroPasso('fotografia')}
             titolo="Fotografia — colonne del prospetto contabile"
             obiettivo="Leggere anno per anno i valori depositati e quelli costruiti dai differenziali, con gli indici e la loro soglia."
           />
@@ -637,7 +674,7 @@ export function ReportVerificaAzienda({
         {fotografia && fotografia.scenari.length > 0 && (
           <Foglio>
             <PassoTitolo
-              numero={4}
+              numero={numeroPasso('scenari')}
               titolo="Tre scenari sul credito vantato"
               obiettivo="Misurare quanto l’ente recupererebbe con l’accordo, in liquidazione e in cram down, sulle percentuali fissate per il rango."
             />
@@ -821,7 +858,7 @@ export function ReportVerificaAzienda({
         {notaMostrata && (
           <Foglio>
             <PassoTitolo
-              numero={5}
+              numero={numeroPasso('nota')}
               titolo={`Nota integrativa — ${notaMostrata.anno ?? 'ultimo bilancio'}`}
               obiettivo="Leggere il contesto dichiarato dagli amministratori: continuità, piani e intenzioni. Spiega i numeri, non li cambia."
             />
@@ -841,7 +878,7 @@ export function ReportVerificaAzienda({
         {analisiChecklist && (
           <Foglio>
             <PassoTitolo
-              numero={6}
+              numero={numeroPasso('checklist')}
               titolo="Check list dei prodotti — analisi"
               obiettivo="Leggere le risposte del triage, direttrice per direttrice: quote dei prodotti in check list, risposte positive e negative, criticità."
             />
@@ -871,11 +908,25 @@ export function ReportVerificaAzienda({
                     : 'Nessuna risposta chiusa da contare'}
                 </p>
               </div>
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+              <div
+                className={`rounded-lg border p-3 break-inside-avoid ${
+                  direttricePiuCritica
+                    ? 'border-red-300 bg-red-50/70'
+                    : 'border-slate-200 bg-slate-50'
+                }`}
+              >
+                <p
+                  className={`text-[9px] font-bold uppercase tracking-wider ${
+                    direttricePiuCritica ? 'text-red-700' : 'text-slate-500'
+                  }`}
+                >
                   Direttrice più critica
                 </p>
-                <p className="text-[12px] font-bold text-slate-900">
+                <p
+                  className={`text-[12px] font-bold ${
+                    direttricePiuCritica ? 'text-red-800' : 'text-slate-900'
+                  }`}
+                >
                   {direttricePiuCritica
                     ? `${direttricePiuCritica.titolo} (${direttricePiuCritica.percentualeNegative}%)`
                     : 'Nessuna risposta negativa'}
@@ -905,29 +956,47 @@ export function ReportVerificaAzienda({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-50">
-                    {analisiChecklist.direttrici.map((d) => (
-                      <tr key={d.titolo}>
-                        <td className="py-1 pr-2 text-slate-700">{d.titolo}</td>
-                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
-                          {d.prodotti}
-                        </td>
-                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
-                          {pct(d.percentualeProdotti)}
-                        </td>
-                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
-                          {d.risposte}/{d.voci}
-                        </td>
-                        <td className="py-1 px-1 text-right tabular-nums text-emerald-700">
-                          {d.positive}
-                        </td>
-                        <td className="py-1 px-1 text-right tabular-nums text-red-700">
-                          {d.negative}
-                        </td>
-                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
-                          {d.percentualeNegative !== null ? `${d.percentualeNegative}%` : '—'}
-                        </td>
-                      </tr>
-                    ))}
+                    {analisiChecklist.direttrici.map((d) => {
+                      const critica = direttricePiuCritica?.titolo === d.titolo;
+                      return (
+                        <tr key={d.titolo} className={critica ? 'bg-red-50' : ''}>
+                          <td
+                            className={`py-1 pr-2 ${
+                              critica ? 'font-bold text-red-800' : 'text-slate-700'
+                            }`}
+                          >
+                            {d.titolo}
+                            {critica && (
+                              <span className="ml-1.5 rounded bg-red-100 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-red-700">
+                                più critica
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                            {d.prodotti}
+                          </td>
+                          <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                            {pct(d.percentualeProdotti)}
+                          </td>
+                          <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                            {d.risposte}/{d.voci}
+                          </td>
+                          <td className="py-1 px-1 text-right tabular-nums text-emerald-700">
+                            {d.positive}
+                          </td>
+                          <td className="py-1 px-1 text-right tabular-nums text-red-700">
+                            {d.negative}
+                          </td>
+                          <td
+                            className={`py-1 px-1 text-right tabular-nums ${
+                              critica ? 'font-bold text-red-700' : 'text-slate-700'
+                            }`}
+                          >
+                            {d.percentualeNegative !== null ? `${d.percentualeNegative}%` : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
                 <p className="text-[9px] text-slate-500 leading-relaxed pt-1">
@@ -945,6 +1014,9 @@ export function ReportVerificaAzienda({
                 <ul className="space-y-0.5">
                   {analisiChecklist.criticita.slice(0, 12).map((c, i) => (
                     <li key={i} className="text-[11px] text-slate-700 leading-relaxed">
+                      <span className="mr-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600">
+                        {c.direttrice}
+                      </span>
                       <strong>{c.prodotto}</strong> — {c.domanda} — <strong>{c.risposta}</strong>
                     </li>
                   ))}
@@ -980,7 +1052,7 @@ export function ReportVerificaAzienda({
 
         <Foglio>
           <PassoTitolo
-            numero={7}
+            numero={numeroPasso('conclusioni')}
             titolo="Conclusioni"
             obiettivo="La sintesi del report: esito, numeri, lacune, scenari. I numeri vengono dal motore; l’assistente scrive le righe."
           />
