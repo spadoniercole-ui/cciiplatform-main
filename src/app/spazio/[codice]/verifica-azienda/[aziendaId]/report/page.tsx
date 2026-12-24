@@ -55,8 +55,8 @@ export default async function ReportVerificaAziendaPage({
     congruenza,
     lettura,
     screeningRis,
-    checklistRis,
     checklistProdottiRis,
+    checklistRis,
   ] = await Promise.all([
     statoVerificaContabileAction(contesto.nomeSchema),
     ottieniAttenzioneScreeningAction(contesto.nomeSchema, id).catch(() => null),
