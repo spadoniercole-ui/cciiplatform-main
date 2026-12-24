@@ -12,7 +12,10 @@ import { ottieniStoricoVerificheAction } from '@/app/actions/aziendaInVerifica';
 import { ottieniScreeningAzienda } from '@/app/actions/screeningAzienda';
 import { ottieniChecklistDocumentaleAction } from '@/app/actions/checklistDocumentale';
 import { ottieniChecklistProdottiAction } from '@/app/actions/checklistProdottiTriage';
-import { questionarioPerDirettrici } from '@/lib/prodotti/questionarioReport';
+import {
+  questionarioPerDirettrici,
+  riepilogoDirettriciProdotto,
+} from '@/lib/prodotti/questionarioReport';
 import { congruenzaAzienda } from '@/lib/flussiEnte/leggiCongruenza';
 import { pianoInEssere } from '@/lib/posizionePratica/pianoInEssere';
 import { leggiFotografiaComplessiva } from '@/lib/verificaAzienda/fotografiaComplessiva';
@@ -104,6 +107,30 @@ export default async function ReportVerificaAziendaPage({
     checklistProdottiRis?.success ? checklistProdottiRis.stato.voci : [],
     checklistProdottiRis?.success ? checklistProdottiRis.stato.risposte : []
   );
+
+  const analisiChecklist =
+    checklistProdottiRis?.success && checklistProdottiRis.stato.sintesi.totale > 0
+      ? {
+          etichetta: checklistProdottiRis.stato.sintesi.etichetta,
+          dettaglio: checklistProdottiRis.stato.sintesi.dettaglio,
+          totale: checklistProdottiRis.stato.sintesi.totale,
+          risposte: checklistProdottiRis.stato.sintesi.risposte,
+          mancanti: checklistProdottiRis.stato.sintesi.mancanti,
+          chiuse: checklistProdottiRis.stato.sintesi.chiuse,
+          positive: checklistProdottiRis.stato.sintesi.positive,
+          negative: checklistProdottiRis.stato.sintesi.negative,
+          percentualeNegative: checklistProdottiRis.stato.sintesi.percentualeNegative,
+          direttrici: riepilogoDirettriciProdotto(
+            checklistProdottiRis.stato.prodotti,
+            checklistProdottiRis.stato.voci,
+            checklistProdottiRis.stato.risposte
+          ),
+          criticita: checklistProdottiRis.stato.sintesi.voci
+            .filter((v) => v.lettura === 'NEGATIVA')
+            .map((v) => ({ prodotto: v.prodotto, domanda: v.domanda, risposta: v.risposta })),
+          mancanze: checklistProdottiRis.stato.sintesi.mancanze,
+        }
+      : null;
 
   const fotografia = lettura?.fotografia ?? null;
   const sintesiIniziale = sintesiDeterministica({
@@ -198,6 +225,7 @@ export default async function ReportVerificaAziendaPage({
             : null
         }
         questionario={questionario}
+        analisiChecklist={analisiChecklist}
         checklist={
           contesto.tipoSpazio === 'NON_ENTE' && checklistRis?.success
             ? (checklistRis.esito ?? null)

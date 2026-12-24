@@ -62,6 +62,30 @@ export interface ReportQuestionario {
   domande: { id: string; domanda: string; risposta: string }[];
 }
 
+export interface ReportAnalisiChecklist {
+  etichetta: string;
+  dettaglio: string;
+  totale: number;
+  risposte: number;
+  mancanti: number;
+  chiuse: number;
+  positive: number;
+  negative: number;
+  percentualeNegative: number | null;
+  direttrici: {
+    titolo: string;
+    prodotti: number;
+    percentualeProdotti: number;
+    voci: number;
+    risposte: number;
+    positive: number;
+    negative: number;
+    percentualeNegative: number | null;
+  }[];
+  criticita: { prodotto: string; domanda: string; risposta: string }[];
+  mancanze: string[];
+}
+
 interface AllegatiScelti {
   analisi: boolean;
   checklist: boolean;
@@ -173,6 +197,7 @@ export function ReportVerificaAzienda({
   analisi,
   questionario,
   checklist,
+  analisiChecklist,
   sintesiIniziale,
 }: {
   nomeSchema: string;
@@ -193,6 +218,7 @@ export function ReportVerificaAzienda({
   analisi: string | null;
   questionario: ReportQuestionario[];
   checklist: EsitoChecklist | null;
+  analisiChecklist: ReportAnalisiChecklist | null;
   sintesiIniziale: string;
 }) {
   const vociAllegati = VOCI_ALLEGATI.filter(
@@ -247,6 +273,12 @@ export function ReportVerificaAzienda({
         cramDownNetto: fotografia.scenari.find((s) => s.codice === 'CRAM_DOWN')?.recupero ?? null,
       })
     : null;
+  const direttricePiuCritica =
+    analisiChecklist && analisiChecklist.direttrici.length > 0
+      ? ([...analisiChecklist.direttrici]
+          .filter((d) => d.percentualeNegative !== null && d.negative > 0)
+          .sort((a, b) => (b.percentualeNegative ?? 0) - (a.percentualeNegative ?? 0))[0] ?? null)
+      : null;
   const righeConclusione = conclusione.split('\n').filter((r) => r.trim().length > 0);
 
   return (
@@ -806,9 +838,149 @@ export function ReportVerificaAzienda({
           </Foglio>
         )}
 
+        {analisiChecklist && (
+          <Foglio>
+            <PassoTitolo
+              numero={6}
+              titolo="Check list dei prodotti — analisi"
+              obiettivo="Leggere le risposte del triage, direttrice per direttrice: quote dei prodotti in check list, risposte positive e negative, criticità."
+            />
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Qualificazione
+                </p>
+                <p className="text-[12px] font-bold text-slate-900">{analisiChecklist.etichetta}</p>
+                <p className="text-[10px] text-slate-600 leading-relaxed">
+                  {analisiChecklist.risposte}/{analisiChecklist.totale} risposte
+                  {analisiChecklist.mancanti > 0
+                    ? ` · ${analisiChecklist.mancanti} senza risposta`
+                    : ''}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Risposte chiuse
+                </p>
+                <p className="text-[12px] font-bold tabular-nums text-slate-900">
+                  {analisiChecklist.positive} positive · {analisiChecklist.negative} negative
+                </p>
+                <p className="text-[10px] text-slate-600">
+                  {analisiChecklist.percentualeNegative !== null
+                    ? `${analisiChecklist.percentualeNegative}% negative su ${analisiChecklist.chiuse} domande chiuse`
+                    : 'Nessuna risposta chiusa da contare'}
+                </p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Direttrice più critica
+                </p>
+                <p className="text-[12px] font-bold text-slate-900">
+                  {direttricePiuCritica
+                    ? `${direttricePiuCritica.titolo} (${direttricePiuCritica.percentualeNegative}%)`
+                    : 'Nessuna risposta negativa'}
+                </p>
+                <p className="text-[10px] text-slate-600 leading-relaxed">
+                  {direttricePiuCritica
+                    ? `${direttricePiuCritica.negative} negative su ${direttricePiuCritica.positive + direttricePiuCritica.negative} risposte chiuse`
+                    : 'Le risposte chiuse non segnalano criticità.'}
+                </p>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-500 leading-relaxed">
+              {analisiChecklist.dettaglio}
+            </p>
+            {analisiChecklist.direttrici.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-[11px]">
+                  <thead>
+                    <tr className="text-[9px] uppercase text-slate-400 border-b border-slate-200">
+                      <th className="text-left py-1.5 pr-2">Direttrice</th>
+                      <th className="text-right py-1.5 px-1">Prodotti</th>
+                      <th className="text-right py-1.5 px-1">Quota prodotti</th>
+                      <th className="text-right py-1.5 px-1">Risposte</th>
+                      <th className="text-right py-1.5 px-1">Positive</th>
+                      <th className="text-right py-1.5 px-1">Negative</th>
+                      <th className="text-right py-1.5 px-1">% negative</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-50">
+                    {analisiChecklist.direttrici.map((d) => (
+                      <tr key={d.titolo}>
+                        <td className="py-1 pr-2 text-slate-700">{d.titolo}</td>
+                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                          {d.prodotti}
+                        </td>
+                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                          {pct(d.percentualeProdotti)}
+                        </td>
+                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                          {d.risposte}/{d.voci}
+                        </td>
+                        <td className="py-1 px-1 text-right tabular-nums text-emerald-700">
+                          {d.positive}
+                        </td>
+                        <td className="py-1 px-1 text-right tabular-nums text-red-700">
+                          {d.negative}
+                        </td>
+                        <td className="py-1 px-1 text-right tabular-nums text-slate-700">
+                          {d.percentualeNegative !== null ? `${d.percentualeNegative}%` : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="text-[9px] text-slate-500 leading-relaxed pt-1">
+                  Quota prodotti: prodotti in check list della direttrice sul totale dei prodotti in
+                  check list. % negative: risposte chiuse lette come negative sul totale delle
+                  risposte chiuse della direttrice.
+                </p>
+              </div>
+            )}
+            {analisiChecklist.criticita.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Risposte lette come negative
+                </p>
+                <ul className="space-y-0.5">
+                  {analisiChecklist.criticita.slice(0, 12).map((c, i) => (
+                    <li key={i} className="text-[11px] text-slate-700 leading-relaxed">
+                      <strong>{c.prodotto}</strong> — {c.domanda} — <strong>{c.risposta}</strong>
+                    </li>
+                  ))}
+                </ul>
+                {analisiChecklist.criticita.length > 12 && (
+                  <p className="text-[10px] text-slate-500">
+                    Altre {analisiChecklist.criticita.length - 12} risposte negative: vedi
+                    l’allegato «Questionario per direttrici».
+                  </p>
+                )}
+              </div>
+            )}
+            {analisiChecklist.mancanze.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Domande senza risposta
+                </p>
+                <ul className="space-y-0.5">
+                  {analisiChecklist.mancanze.map((m, i) => (
+                    <li key={i} className="text-[11px] text-amber-900 leading-relaxed">
+                      {m}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <p className="text-[9px] text-slate-400 leading-relaxed">
+              La check list è un orientamento istruttorio: non è un accertamento e non dà giudizi
+              legali. La decisione resta all’ente.
+            </p>
+          </Foglio>
+        )}
+
         <Foglio>
           <PassoTitolo
-            numero={6}
+            numero={7}
             titolo="Conclusioni"
             obiettivo="La sintesi del report: esito, numeri, lacune, scenari. I numeri vengono dal motore; l’assistente scrive le righe."
           />

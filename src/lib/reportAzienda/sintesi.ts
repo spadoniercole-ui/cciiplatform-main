@@ -43,7 +43,7 @@ Regole vincolanti:
 - Scrivi SOLO quanto i testi e i numeri qui sotto dicono. Non aggiungere numeri, importi o percentuali che non compaiono qui.
 - Rispondi con 4-6 righe, ognuna in questa forma esatta: ETICHETTA — frase.
 - Usa queste etichette, in quest'ordine e senza ripeterle: ESITO, NUMERI, CHECK LIST, COSA MANCA, SCENARI, PROSSIMI PASSI. Salta una riga solo se non hai nulla da scrivere per quella etichetta.
-- Nella riga CHECK LIST leggi la check list dei prodotti: qualificazione, risposte positive e negative, quota di prodotti e criticità per direttrice. Spiega che cosa dicono dell’operato dell’azienda senza aggiungere numeri e senza giudizi legali. Se la check list è incompleta o assente, dillo.
+- Nella riga CHECK LIST leggi la check list dei prodotti: qualificazione, risposte positive e negative, quota di prodotti e percentuale di risposte negative per direttrice. Indica la direttrice più critica e spiega che cosa dicono dell’operato dell’azienda, senza aggiungere numeri e senza giudizi legali. Se la check list è incompleta o assente, dillo.
 - Ogni frase: massimo 30 parole, italiano, verbo attivo, una sola idea.
 - Niente introduzioni, niente titolo, niente elenchi puntati, niente grassetto, niente markdown.
 - Non scrivere «si deve» e non dare giudizi legali: la decisione resta all'ente.
