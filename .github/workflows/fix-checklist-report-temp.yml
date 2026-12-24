@@ -1,0 +1,290 @@
+name: Fix allegati checklist report (temporaneo)
+on:
+  push:
+    paths:
+      - .github/workflows/fix-checklist-report-temp.yml
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nuovo-report-verifica-azienda
+      - name: Applica correzioni
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          def leggi(percorso):
+              return Path(percorso).read_text(encoding='utf-8')
+
+          def scrivi(percorso, testo):
+              Path(percorso).write_text(testo, encoding='utf-8')
+
+          def sostituisci(testo, vecchio, nuovo, nome):
+              trovato = testo.count(vecchio)
+              assert trovato >= 1, (nome, 'non trovato')
+              return testo.replace(vecchio, nuovo)
+
+          def sostituisci_regex(testo, pattern, nuovo, nome):
+              risultato, n = re.subn(pattern, nuovo, testo, flags=re.S)
+              assert n == 1, (nome, 'regex trovata', n)
+              return risultato
+
+          # 1. Pagina del report: questionario dalla check list dei prodotti;
+          #    checklist documentale letta solo nel percorso Redigente.
+          pagina = 'src/app/spazio/[codice]/verifica-azienda/[aziendaId]/report/page.tsx'
+          t = leggi(pagina)
+          t = sostituisci(
+              t,
+              "import { ottieniChecklistDocumentaleAction } from '@/app/actions/checklistDocumentale';",
+              "import { ottieniChecklistDocumentaleAction } from '@/app/actions/checklistDocumentale';\nimport { ottieniChecklistProdottiAction } from '@/app/actions/checklistProdottiTriage';\nimport { questionarioPerDirettrici } from '@/lib/prodotti/questionarioReport';",
+              'import',
+          )
+          t = sostituisci_regex(
+              t,
+              r'(checklistRis,\s*\n\s*\] = await Promise\.all\(\[)',
+              'checklistRis,\n    checklistProdottiRis,\n  ] = await Promise.all([',
+              'destructuring',
+          )
+          t = sostituisci_regex(
+              t,
+              r'\n[ \t]*ottieniChecklistDocumentaleAction\(contesto\.\s*nomeSchema, id\)\.catch\(\(\) => null\),',
+              "\n    ottieniChecklistProdottiAction(contesto.nomeSchema, id).catch(() => null),\n    contesto.tipoSpazio === 'NON_ENTE'\n      ? ottieniChecklistDocumentaleAction(contesto.nomeSchema, id).catch(() => null)\n      : Promise.resolve(null),",
+              'promise all',
+          )
+          t = sostituisci_regex(
+              t,
+              r'\n[ \t]*const risposte = new Map\(.*?\n[ \t]*const fotografia = lettura\?\.fotografia \?\? null;',
+              "\n  const questionario = questionarioPerDirettrici(\n    checklistProdottiRis?.success ? checklistProdottiRis.stato.voci : [],\n    checklistProdottiRis?.success ? checklistProdottiRis.stato.risposte : []\n  );\n\n  const fotografia = lettura?.fotografia ?? null;",
+              'questionario',
+          )
+          t = sostituisci_regex(
+              t,
+              r'codice=\{codice\}(\s*\n\s*)versione=\{APP_VERSION\}',
+              'codice={codice}\\g<1>tipoSpazio={contesto.tipoSpazio}\n        versione={APP_VERSION}',
+              'prop tipoSpazio',
+          )
+          t = sostituisci_regex(
+              t,
+              r'checklist=\{checklistRis\?\.success \? \(checklistRis\.esito \?\? null\) : null\}',
+              "checklist={\n          contesto.tipoSpazio === 'NON_ENTE' && checklistRis?.success\n            ? (checklistRis.esito ?? null)\n            : null\n        }",
+              'prop checklist',
+          )
+          scrivi(pagina, t)
+
+          # 2. Componente report: testi e opzione checklist solo Redigente.
+          componente = 'src/components/spazio/ReportVerificaAzienda.tsx'
+          t = leggi(componente)
+          t = sostituisci(
+              t,
+              "descrizione: 'I file caricati nel fascicolo, con stato e note.',",
+              "descrizione: 'I 29 documenti richiesti al debitore (percorso Redigente), con stato e note.',",
+              'descrizione checklist',
+          )
+          t = sostituisci(
+              t,
+              "descrizione: 'Domande e risposte dello screening.',",
+              "descrizione: 'Le domande della check list dei prodotti, raggruppate per direttrice.',",
+              'descrizione questionario',
+          )
+          t = sostituisci(
+              t,
+              'codice: string | null;',
+              "codice: string | null;\n  tipoSpazio?: 'ENTE' | 'NON_ENTE';",
+              'tipo props',
+          )
+          t = sostituisci(
+              t,
+              'codice,\n  versione,',
+              "codice,\n  tipoSpazio = 'NON_ENTE',\n  versione,",
+              'destructuring componente',
+          )
+          t = sostituisci(
+              t,
+              '  const [allegati, setAllegati] = useState<AllegatiScelti>({',
+              "  const vociAllegati = VOCI_ALLEGATI.filter(\n    (v) => v.chiave !== 'checklist' || tipoSpazio === 'NON_ENTE'\n  );\n  const [allegati, setAllegati] = useState<AllegatiScelti>({",
+              'voci allegati',
+          )
+          t = sostituisci(t, '{VOCI_ALLEGATI.map((v) => (', '{vociAllegati.map((v) => (', 'mappa allegati')
+          t = sostituisci(
+              t,
+              '{allegati.checklist && (',
+              "{allegati.checklist && tipoSpazio === 'NON_ENTE' && (",
+              'guardia checklist',
+          )
+          t = sostituisci_regex(
+              t,
+              r'risulta «MANCANTE»\.\s*</p>',
+              "risulta «MANCANTE». Si compila nello scenario del percorso Redigente, in\n              Lavorazione → Documenti e Relazione → Checklist documentale del debitore.\n            </p>",
+              'nota dove si compila',
+          )
+          t = sostituisci_regex(
+              t,
+              r'(Allegato — Questionario per direttrici\s*</h2>)',
+              "Allegato — Questionario per direttrici\n            </h2>\n            <p className=\"text-[10px] text-slate-500 leading-relaxed\">\n              Le domande della check list dei prodotti, raggruppate per direttrice. Le risposte si\n              compilano nel triage (verifica amministrativa).\n            </p>",
+              'sottotitolo questionario',
+          )
+          t = sostituisci(
+              t,
+              'Nessun questionario generato per questa azienda.',
+              'Nessuna domanda in check list per questa azienda. La check list dei prodotti si compila nel triage (verifica amministrativa).',
+              'fallback questionario',
+          )
+          scrivi(componente, t)
+
+          # 3. Nota della relazione: indica il punto di compilazione vero.
+          relazione = 'src/components/spazio/RelazioneInquadramento.tsx'
+          t = leggi(relazione)
+          t = sostituisci(
+              t,
+              'Le domande generate si rispondono nel triage.',
+              'La check list dei prodotti si risponde nel triage (verifica amministrativa) e da lì entra anche nel report.',
+              'nota relazione',
+          )
+          scrivi(relazione, t)
+
+          # 4. Helper puro e test.
+          scrivi(
+              'src/lib/prodotti/questionarioReport.ts',
+              r'''// src/lib/prodotti/questionarioReport.ts
+//
+// IL QUESTIONARIO PER DIRETTRICI DEL REPORT.
+//
+// Dal 0.168.0 la parte ricevente ha una sola check list: quella dei prodotti.
+// Il report leggeva ancora il questionario generato dallo screening, che non
+// si compila più: le risposte vere restano nella check list dei prodotti,
+// raggruppate per direttrice. Questo modulo puro le prepara per l'allegato
+// del report, senza toccare il testo salvato nel database.
+
+import type { RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
+
+export interface SezioneQuestionarioReport {
+  titolo: string;
+  domande: { id: string; domanda: string; risposta: string }[];
+}
+
+/** Le domande in check list, per direttrice, con la risposta dell'azienda. */
+export function questionarioPerDirettrici(
+  voci: VoceChecklistProdotto[],
+  risposte: RispostaChecklistProdotto[]
+): SezioneQuestionarioReport[] {
+  const gruppi = new Map<string, VoceChecklistProdotto[]>();
+  for (const voce of voci) {
+    const titolo = voce.direttrice.trim() || 'Senza direttrice';
+    gruppi.set(titolo, [...(gruppi.get(titolo) ?? []), voce]);
+  }
+
+  return Array.from(gruppi.entries()).map(([titolo, vociSezione], i) => ({
+    titolo,
+    domande: vociSezione.map((voce, k) => {
+      const risposta = risposte.find(
+        (r) => r.prodottoId === voce.prodottoId && r.domandaId === voce.domandaId
+      );
+      const testo = (risposta?.testo ?? '').trim();
+      return {
+        id: `${i + 1}.${k + 1}`,
+        domanda: `${voce.prodotto} — ${voce.domanda}`,
+        risposta:
+          voce.tipo === 'SI_NO'
+            ? risposta?.siNo === true
+              ? 'Sì'
+              : risposta?.siNo === false
+                ? 'No'
+                : 'senza risposta'
+            : testo || 'senza risposta',
+      };
+    }),
+  }));
+}
+''',
+          )
+          scrivi(
+              'src/lib/prodotti/questionarioReport.test.ts',
+              r'''import { describe, expect, it } from 'vitest';
+import { questionarioPerDirettrici } from './questionarioReport';
+import type { RispostaChecklistProdotto, VoceChecklistProdotto } from './prodotti';
+
+const voce = (
+  direttrice: string,
+  prodottoId: number,
+  prodotto: string,
+  domandaId: string,
+  domanda: string,
+  tipo: 'SI_NO' | 'TESTO_LIBERO' = 'SI_NO'
+): VoceChecklistProdotto => ({
+  prodottoId,
+  prodotto,
+  direttrice,
+  domandaId,
+  domanda,
+  tipo,
+  maxCaratteri: tipo === 'TESTO_LIBERO' ? 1000 : null,
+  rispostaNegativa: 'NO',
+});
+
+describe('questionarioPerDirettrici', () => {
+  it('raggruppa per direttrice e legge le risposte della check list dei prodotti', () => {
+    const voci = [
+      voce('Vigilanza', 1, 'DURC', 'q1', 'Il DURC è valido?'),
+      voce('Vigilanza', 1, 'DURC', 'q2', 'Note sul DURC', 'TESTO_LIBERO'),
+      voce('Credito', 2, 'Diffide', 'q1', 'Le diffide sono state gestite?'),
+    ];
+    const risposte: RispostaChecklistProdotto[] = [
+      { prodottoId: 1, domandaId: 'q1', siNo: true, testo: null },
+      { prodottoId: 1, domandaId: 'q2', siNo: null, testo: 'DURC in corso' },
+      { prodottoId: 2, domandaId: 'q1', siNo: false, testo: null },
+    ];
+
+    expect(questionarioPerDirettrici(voci, risposte)).toEqual([
+      {
+        titolo: 'Vigilanza',
+        domande: [
+          { id: '1.1', domanda: 'DURC — Il DURC è valido?', risposta: 'Sì' },
+          { id: '1.2', domanda: 'DURC — Note sul DURC', risposta: 'DURC in corso' },
+        ],
+      },
+      {
+        titolo: 'Credito',
+        domande: [
+          {
+            id: '2.1',
+            domanda: 'Diffide — Le diffide sono state gestite?',
+            risposta: 'No',
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('lascia «senza risposta» una domanda non compilata', () => {
+    const voci = [voce('Vigilanza', 1, 'DURC', 'q1', 'Il DURC è valido?')];
+    expect(questionarioPerDirettrici(voci, [])).toEqual([
+      {
+        titolo: 'Vigilanza',
+        domande: [{ id: '1.1', domanda: 'DURC — Il DURC è valido?', risposta: 'senza risposta' }],
+      },
+    ]);
+  });
+});
+''',
+          )
+          PY
+      - name: Formatta
+        run: |
+          npx prettier --write \
+            "src/app/spazio/[codice]/verifica-azienda/[aziendaId]/report/page.tsx" \
+            src/components/spazio/ReportVerificaAzienda.tsx \
+            src/components/spazio/RelazioneInquadramento.tsx \
+            src/lib/prodotti/questionarioReport.ts \
+            src/lib/prodotti/questionarioReport.test.ts
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Report: check list dei prodotti nel questionario e checklist documentale Redigente"
+          git push
