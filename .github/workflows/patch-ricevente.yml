@@ -5,7 +5,7 @@ on:
     branches: [nuovo-report-verifica-azienda]
     paths:
       - '.github/workflows/patch-ricevente.yml'
-      - 'scripts/patch_ricevente.py'
+      - 'scripts/**'
 
 permissions:
   contents: write
@@ -23,7 +23,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: python3 scripts/patch_ricevente.py
+      - run: |
+          for f in scripts/fix_*.py; do
+            if [ -f "$f" ]; then python3 "$f"; fi
+          done
+          python3 scripts/patch_ricevente.py
       - run: npx prettier --write src/lib/verificaAzienda/fotografia.ts src/lib/posizionePratica/breakEven.ts src/lib/verificaAzienda/interpolazione.ts src/components/spazio/FotografiaComplessiva.tsx src/lib/prodotti/questionarioReport.ts src/lib/reportAzienda/sintesi.ts src/lib/verificaAzienda/fotografia.test.ts src/lib/posizionePratica/breakEven.test.ts src/lib/verificaAzienda/interpolazione.test.ts src/lib/prodotti/questionarioReport.test.ts src/lib/reportAzienda/sintesi.test.ts
       - run: npm run type-check
       - run: npx vitest run src/lib/verificaAzienda/fotografia.test.ts src/lib/posizionePratica/breakEven.test.ts src/lib/posizionePratica/breakEven.mancanti.test.ts src/lib/verificaAzienda/interpolazione.test.ts src/lib/prodotti/questionarioReport.test.ts src/lib/reportAzienda/sintesi.test.ts
