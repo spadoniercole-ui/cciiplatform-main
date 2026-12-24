@@ -21,7 +21,7 @@ jobs:
           ref: nuovo-report-verifica-azienda
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - run: npm ci
       - run: node scripts/_tmp_patch_report2.mjs
