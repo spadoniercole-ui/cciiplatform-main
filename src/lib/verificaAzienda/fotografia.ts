@@ -304,7 +304,7 @@ export function componiFotografia(input: {
 
   if (credito === null) {
     avvertenze.push(
-      'Debito dell’ente non accertato: senza credito vantato gli scenari non si misurano. Chiudi la verifica amministrativa, o rinnova il dato dalla sua scheda.'
+      'Credito vantato non ancora certificato: senza il credito gli scenari non si misurano. Completa la verifica amministrativa o aggiorna il dato.'
     );
   }
   if (!input.rango) {

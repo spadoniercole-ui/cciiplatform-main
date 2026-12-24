@@ -47,7 +47,7 @@ Regole vincolanti:
 - Chiama il 2025 e il 2026 «annualità calcolate»; non presentarle come bilanci depositati o previsioni.
 - Il credito e il deficit di cassa sono importi distinti: non sommarli. Non usare «fabbisogno», «scoperto di cassa» né «servono … in tutto».
 - Non scrivere «criticità accertate», «gravi», «non gravi» o giudizi di gravità.
-- Per la liquidazione e il cram down di’ che sono stime sulle quote classificate e che la perdita è sul credito intero. Non dire che l’accordo recupera il credito.
+- Per la liquidazione e il cram down di’ che sono stime sulle percentuali dell’ente e che la perdita è sul credito intero. Non dire che l’accordo recupera il credito.
 - Nella riga CHECK LIST riporta i numeri certi: qualificazione, risposte/totale, risposte lette come positive e negative secondo la polarità del prodotto, percentuale di risposte negative, direttrice con la quota più alta di risposte negative. Non presentare la lettura come un giudizio.
 - Se la check list è incompleta o assente, dillo.
 - Ogni frase: massimo 30 parole, italiano, verbo attivo, una sola idea.

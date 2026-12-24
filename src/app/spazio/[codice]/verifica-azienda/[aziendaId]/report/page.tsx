@@ -151,6 +151,8 @@ export default async function ReportVerificaAziendaPage({
       : null;
 
   const fotografia = lettura?.fotografia ?? null;
+  const fuoriContiScenari =
+    fotografia?.importiPercentuali.find((r) => r.codice === 'LIQUIDAZIONE')?.escluso ?? null;
   const sintesiIniziale = sintesiDeterministica({
     amministrativa: attenzione
       ? {
@@ -165,6 +167,7 @@ export default async function ReportVerificaAziendaPage({
       calcolabile: s.calcolabile,
       recupero: s.recupero,
       perdita: s.perdita,
+      fuoriConti: fuoriContiScenari,
     })),
     avvertenze: fotografia?.avvertenze ?? [],
     checklist:

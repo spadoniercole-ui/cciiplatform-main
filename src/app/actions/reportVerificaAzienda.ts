@@ -17,6 +17,7 @@ import { leggiVerificaAzienda } from '@/lib/verificaAzienda/letturaVerifica';
 import {
   assicuraRigaChecklist,
   componiPromptSintesi,
+  conclusioneAmmessa,
   pulisciSintesi,
   rigaChecklistGarantita,
   type DatiChecklistSintesi,
@@ -41,19 +42,6 @@ const OPZIONI_AI = { timeout: 90 * 1000, maxRetries: 1 } as const;
 const schemaOk = (n: string) => /^[a-z0-9_]+$/.test(n);
 const euro = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? formattaEuro(n) : '—';
-
-/** Il modello fisso quando l'AI non c'e: i paragrafi della decisione finale. */
-function conclusioniDaDecisione(testi: TestoSezioneSintesi[]): string {
-  const sezione = testi.find((t) => t.id === 'decisione') ?? testi[0] ?? null;
-  if (!sezione) return '';
-  return sezione.testo
-    .split(/\n\s*\n/)
-    .map((p) => p.replace(/\s+/g, ' ').trim())
-    .filter((p) => p.length > 0)
-    .slice(0, 5)
-    .map((p) => (p.length > 400 ? `${p.slice(0, 397)}…` : p))
-    .join('\n');
-}
 
 export async function generaConclusioniReportAction(
   nomeSchema: string,
@@ -91,21 +79,27 @@ export async function generaConclusioniReportAction(
       const f = lettura.fotografia;
       numeri.push(
         lettura.debito
-          ? `Debito accertato dell’ente: ${euro(lettura.debito.totale)} (fonte: ${lettura.debito.fonte}).`
-          : 'Debito dell’ente non ancora accertato.'
+          ? `Credito vantato dell’ente: ${euro(lettura.debito.totale)} (fonte: ${lettura.debito.fonte}).`
+          : 'Credito dell’ente non ancora certificato.'
       );
       numeri.push(`Capacita di risposta: ${f.capacita.dettaglio}`);
+      const fuoriConti =
+        f.importiPercentuali.find((r) => r.codice === 'LIQUIDAZIONE')?.escluso ?? 0;
       for (const s of f.scenari) {
         numeri.push(
           s.calcolabile && s.recupero !== null
-            ? `${s.nome}: recupero ${euro(s.recupero)}, perdita ${euro(s.perdita)}.`
+            ? `${s.nome}: recupero ${euro(s.recupero)}, perdita sul credito intero ${euro(s.perdita)}${
+                fuoriConti > 0 && s.codice !== 'ACCORDO'
+                  ? ` (fuori dal calcolo ${euro(fuoriConti)} di quote non classificate)`
+                  : ''
+              }.`
             : `${s.nome}: non calcolabile${s.motivo ? ` (${s.motivo})` : ''}. ${s.dettaglio}`
         );
       }
       const ultima = f.anni.length > 0 ? f.anni[f.anni.length - 1] : null;
       if (ultima) {
         numeri.push(
-          `Annualita ${ultima.anno}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilita liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d’esercizio ${euro(ultima.dati.utileEsercizio)}.`
+          `Annualità ${ultima.anno}${ultima.tipo === 'CALCOLATO' ? ' (calcolata)' : ''}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilita liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d’esercizio ${euro(ultima.dati.utileEsercizio)}.`
         );
       }
       for (const a of f.avvertenze) numeri.push(a);
@@ -150,7 +144,7 @@ export async function generaConclusioniReportAction(
         numeri.push(`Check list dei prodotti: ${rigaChecklist}`);
         for (const d of direttrici) {
           numeri.push(
-            `Direttrice ${d.titolo}: ${d.prodotti} prodotti in check list (${d.percentualeProdotti}% del totale); ${d.risposte}/${d.voci} risposte; ${d.positive} positive e ${d.negative} negative${
+            `Direttrice ${d.titolo}: ${d.prodotti} prodotti in check list (${d.percentualeProdotti}% del totale); ${d.risposte}/${d.voci} risposte; ${d.positive} lette come positive e ${d.negative} lette come negative${
               d.percentualeNegative !== null ? ` (${d.percentualeNegative}% negative)` : ''
             }.`
           );
@@ -160,16 +154,54 @@ export async function generaConclusioniReportAction(
           for (const q of sez.domande) {
             if (q.risposta === 'senza risposta') continue;
             const testo = q.risposta.length > 240 ? `${q.risposta.slice(0, 237)}…` : q.risposta;
-            numeri.push(`Risposta ${sez.titolo} — ${q.domanda}: ${testo}`);
+            numeri.push(
+              `Risposta ${sez.titolo} — ${q.domanda}: ${testo}${
+                q.lettura
+                  ? ` (letta come ${q.lettura === 'NEGATIVA' ? 'negativa' : 'positiva'})`
+                  : ''
+              }.`
+            );
           }
         }
       }
     }
 
-    const baseFallback = conclusioniDaDecisione(testi);
-    const fallback = rigaChecklist
-      ? [baseFallback, `CHECK LIST — ${rigaChecklist}`].filter((r) => r.length > 0).join('\n')
-      : baseFallback;
+    const fallbackRighe: string[] = [];
+    if (lettura?.debito) {
+      fallbackRighe.push(
+        `ESITO — Credito vantato: ${euro(lettura.debito.totale)} (${lettura.debito.fonte}).`
+      );
+    }
+    if (lettura) {
+      const f = lettura.fotografia;
+      const ultima = f.anni.length > 0 ? f.anni[f.anni.length - 1] : null;
+      if (ultima) {
+        fallbackRighe.push(
+          `NUMERI — Annualità ${ultima.anno}${ultima.tipo === 'CALCOLATO' ? ' (calcolata)' : ''}: patrimonio netto ${euro(ultima.dati.patrimonioNetto)}, disponibilità liquide ${euro(ultima.dati.disponibilitaLiquide)}, risultato d’esercizio ${euro(ultima.dati.utileEsercizio)}.`
+        );
+      }
+    }
+    if (rigaChecklist) fallbackRighe.push(`CHECK LIST — ${rigaChecklist}`);
+    if (lettura) {
+      const f = lettura.fotografia;
+      const fuoriConti =
+        f.importiPercentuali.find((r) => r.codice === 'LIQUIDAZIONE')?.escluso ?? 0;
+      for (const s of f.scenari) {
+        const nome = s.nome.toLowerCase();
+        if (!nome.includes('liquidazione') && !nome.includes('cram')) continue;
+        fallbackRighe.push(
+          s.calcolabile
+            ? `SCENARI — ${s.nome}: recupero ${euro(s.recupero)}, perdita sul credito intero ${euro(s.perdita)}${
+                fuoriConti > 0
+                  ? ` (fuori dal calcolo ${euro(fuoriConti)} di quote non classificate)`
+                  : ''
+              }.`
+            : `SCENARI — ${s.nome}: non calcolabile con i parametri attuali.`
+        );
+      }
+      if (f.avvertenze.length > 0) fallbackRighe.push(`COSA MANCA — ${f.avvertenze.join(' ')}`);
+    }
+    const fallback = fallbackRighe.join(String.fromCharCode(10));
     const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);
     if (!anthropic) {
       return fallback
@@ -207,6 +239,17 @@ export async function generaConclusioniReportAction(
       .map((b) => b.text)
       .join('\n');
     const conclusione = assicuraRigaChecklist(pulisciSintesi(grezzo), datiChecklist);
+    if (conclusione && !conclusioneAmmessa(conclusione)) {
+      return fallback
+        ? {
+            success: true,
+            conclusione: fallback,
+            origine: 'DETERMINISTICA',
+            avviso:
+              'La sintesi AI usava formule non ammesse nel documento per l’ente: resta il testo del report.',
+          }
+        : { success: false, error: 'La sintesi AI usava formule non ammesse. Riprova.' };
+    }
     if (!conclusione) {
       return fallback
         ? {

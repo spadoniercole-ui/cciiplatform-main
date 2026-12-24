@@ -152,7 +152,7 @@ between(
       }
       if (f.avvertenze.length > 0) fallbackRighe.push(`COSA MANCA — ${f.avvertenze.join(' ')}`);
     }
-    const fallback = fallbackRighe.join('\n');
+    const fallback = fallbackRighe.join(String.fromCharCode(10));
     const anthropic: Anthropic | null = await clientAi(OPZIONI_AI);''',
 )
 rep(
@@ -260,7 +260,7 @@ rep(
     '''const pct = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? formattaPercentuale(n) : '—';
 
-const STATO_PIANO: Record<PianoInEssere['stato'], string> = {
+const STATO_PIANO: Record<string, string> = {
   RISPETTATO: 'rispettato',
   IN_RITARDO: 'in ritardo',
   SOSPESO: 'sospeso',
@@ -411,12 +411,6 @@ rep(
               Questa analisi è stata generata prima del report e può contenere testi non allineati. Ai fini del documento valgono i dati e le conclusioni del report.
             </p>
             {analisi ? (''',
-)
-between(
-    P,
-    'Le domande della check list dei prodotti',
-    '(verifica amministrativa).',
-    'Le domande della check list dei prodotti, raggruppate per direttrice. Le risposte arrivano dalla verifica amministrativa.',
 )
 rep(
     P,

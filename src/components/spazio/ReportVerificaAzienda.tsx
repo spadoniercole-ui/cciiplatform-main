@@ -40,6 +40,31 @@ const num = (n: unknown) =>
 const pct = (n: number | null | undefined) =>
   typeof n === 'number' && Number.isFinite(n) ? formattaPercentuale(n) : '—';
 
+const STATO_PIANO: Record<string, string> = {
+  RISPETTATO: 'rispettato',
+  IN_RITARDO: 'in ritardo',
+  SOSPESO: 'sospeso',
+  NON_DISPONIBILE: 'non disponibile',
+};
+
+function fonteImporto(r: {
+  codice: string;
+  fonte: string;
+  calcolabile: boolean;
+  motivo: string | null;
+}): string {
+  if (r.calcolabile) {
+    return r.codice === 'ACCORDO'
+      ? 'soglia minima stabilita dall’ente per il riscontro della proposta; non è un recupero'
+      : r.fonte;
+  }
+  const motivo = (r.motivo ?? 'dati insufficienti')
+    .replace(/accertato/gi, 'certificato')
+    .replace(/Parametri di Spazio/gi, 'parametri dell’ente')
+    .replace(/triage/gi, 'parametri dell’ente');
+  return `Non si calcola: ${motivo}.`;
+}
+
 export interface ReportAmministrativa {
   etichetta: string;
   esito: string;
@@ -59,7 +84,13 @@ export interface ReportContabile {
 
 export interface ReportQuestionario {
   titolo: string;
-  domande: { id: string; domanda: string; risposta: string }[];
+  domande: {
+    id: string;
+    domanda: string;
+    risposta: string;
+    rispostaNegativa?: 'SI' | 'NO' | null;
+    lettura?: 'POSITIVA' | 'NEGATIVA' | null;
+  }[];
 }
 
 export interface ReportAnalisiChecklist {
@@ -97,7 +128,8 @@ const VOCI_ALLEGATI: { chiave: keyof AllegatiScelti; etichetta: string; descrizi
   {
     chiave: 'analisi',
     etichetta: 'Analisi di inquadramento',
-    descrizione: 'Il testo integrale della relazione, se generato.',
+    descrizione:
+      'Il testo della relazione di inquadramento, se generato. Può essere precedente al report e non è aggiornato.',
   },
   {
     chiave: 'checklist',
@@ -120,27 +152,27 @@ const NOTE_SPIEGAZIONI: { titolo: string; testo: string }[] = [
   {
     titolo: 'Come si legge la verifica azienda',
     testo:
-      'Le due verifiche restano due letture distinte: il dato attuale dell’amministrativa e il dato storico della contabile. La verifica aziendale ne è la fotografia: le colonne del prospetto contabile già proiettato e, sul credito vantato, i tre scenari dell’ente.',
+      'La verifica amministrativa legge il credito vantato e la situazione dell’azienda; la verifica contabile legge i bilanci depositati e le annualità calcolate. La fotografia aziendale mette insieme queste due letture: le colonne del prospetto contabile e, sul credito vantato, i tre scenari dell’ente.',
   },
   {
     titolo: 'Asse della contabile',
     testo:
-      '«Storico» è il dato depositato, «calcolato» quello costruito dai differenziali sulla base: la verifica aziendale non aggiunge annualità sue.',
+      '«Storico» è il dato depositato nel bilancio. «Calcolato» è il dato costruito per differenza dal prospetto contabile fino all’anno della verifica: non è un bilancio depositato né una previsione.',
   },
   {
     titolo: 'Come si leggono gli indici',
     testo:
-      'Gli indici sono quelli abilitati in Parametri di Spazio e si calcolano sullo stesso motore del resto della piattaforma. Il DSCR non si calcola dal bilancio depositato: serve il servizio del debito, che esiste negli scenari.',
+      'Gli indici sono quelli abilitati dall’ente e si calcolano sui dati del bilancio. Il DSCR non si calcola dal bilancio depositato: serve il servizio del debito, che non è un dato di bilancio.',
   },
   {
     titolo: 'Come si leggono i tre scenari',
     testo:
-      'L’accordo non è un recupero: è la capacità dell’azienda di rispondere del credito con la cassa che ha e con quella che l’esercizio produce, e il debito per un eventuale accordo deve rispettare la soglia di riscontro configurata per l’ente. Le percentuali di liquidazione e cram down sono quelle fissate dall’ente nella tabella Scenari del triage: quando il rango del credito non è scelto, l’importo si legge come intervallo fra la percentuale più bassa e la più alta.',
+      'L’accordo non è un recupero: misura la capacità dell’azienda di rispondere del credito con la cassa che ha e con quella che l’esercizio produce. La soglia di riscontro è la percentuale minima che la proposta deve rispettare. Le percentuali di liquidazione e cram down sono i parametri dell’ente; quando il rango del credito non è indicato, le due procedure si calcolano sulle quote classificate della certificazione. La perdita è calcolata sul credito intero e le quote non classificate restano fuori dal calcolo.',
   },
   {
     titolo: 'Validità della fotografia',
     testo:
-      'Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso. La fotografia è il dato della contabile, senza ipotesi aggiunte; la verifica amministrativa resta il dato attuale. Nessuna conclusione giuridica.',
+      'Il documento è messo a disposizione della direzione dell’ente per le valutazioni del caso. La fotografia riporta i bilanci depositati e le annualità calcolate per differenza dal prospetto contabile, senza aggiungere previsioni; la verifica amministrativa resta il dato del credito vantato. Nessuna conclusione giuridica.',
   },
 ];
 
@@ -415,7 +447,7 @@ export function ReportVerificaAzienda({
           <PassoTitolo
             numero={numeroPasso('verifiche')}
             titolo="Le due verifiche, ciascuna con il suo stato"
-            obiettivo="Sapere che cosa hanno accertato l’amministrativa (il credito e la situazione dell’azienda) e la contabile (i numeri depositati), e se sono chiuse."
+            obiettivo="Sapere che cosa dicono la verifica amministrativa (il credito e la situazione dell’azienda) e la contabile (i numeri depositati), e se sono complete."
           />
           <div className="grid gap-3 md:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 break-inside-avoid">
@@ -461,7 +493,8 @@ export function ReportVerificaAzienda({
                       </span>
                     ) : (
                       <span className="block text-[10px] text-amber-800 mt-0.5">
-                        Nessun debito memorizzato: la verifica amministrativa non è ancora chiusa.
+                        Credito vantato non ancora memorizzato: la verifica amministrativa non è
+                        chiusa.
                       </span>
                     )}
                   </p>
@@ -516,7 +549,7 @@ export function ReportVerificaAzienda({
             <PassoTitolo
               numero={numeroPasso('complessiva')}
               titolo="Fotografia complessiva"
-              obiettivo="Incrociare le due letture in una sola: è il documento che si rilascia all’ente, con l’esito della check list dei prodotti, e da cui si parte per gli scenari."
+              obiettivo="Incrociare le due letture in una sola: che cosa dicono l’amministrativa e la contabile, dove concordano e dove divergono."
             />
             {complessiva && <FotografiaComplessivaView complessiva={complessiva} />}
             {analisiChecklist && (
@@ -532,12 +565,13 @@ export function ReportVerificaAzienda({
                     : ''}
                 </p>
                 <p className="text-[10px] text-slate-600 leading-relaxed">
-                  {analisiChecklist.positive} positive · {analisiChecklist.negative} negative
+                  {analisiChecklist.positive} lette come positive · {analisiChecklist.negative}{' '}
+                  lette come negative
                   {analisiChecklist.percentualeNegative !== null
                     ? ` (${analisiChecklist.percentualeNegative}% delle domande chiuse)`
                     : ''}
                   {direttricePiuCritica
-                    ? ` · direttrice più critica: ${direttricePiuCritica.titolo} (${direttricePiuCritica.negative} negative su ${direttricePiuCritica.positive + direttricePiuCritica.negative} risposte chiuse, ${direttricePiuCritica.percentualeNegative}%)`
+                    ? ` · direttrice con la quota più alta di risposte negative: ${direttricePiuCritica.titolo} (${direttricePiuCritica.negative} negative su ${direttricePiuCritica.positive + direttricePiuCritica.negative} risposte chiuse, ${direttricePiuCritica.percentualeNegative}%)`
                     : ' · nessuna risposta negativa'}
                   .
                 </p>
@@ -553,7 +587,7 @@ export function ReportVerificaAzienda({
           <PassoTitolo
             numero={numeroPasso('fotografia')}
             titolo="Fotografia — colonne del prospetto contabile"
-            obiettivo="Leggere anno per anno i valori depositati e quelli costruiti dai differenziali, con gli indici e la loro soglia."
+            obiettivo="Leggere anno per anno i valori depositati e le annualità calcolate per differenza dal prospetto contabile, con gli indici e la loro soglia."
           />
           {asse && (
             <p className="text-[10px] text-slate-500 leading-relaxed">
@@ -609,9 +643,9 @@ export function ReportVerificaAzienda({
               </div>
 
               <p className="text-[10px] text-slate-500 leading-relaxed">
-                La «Voce dell’ente» è la quota dell’anno: si somma ai costi di quell’anno. Il totale
-                dei debiti segue la sua serie proiettata e porta, in più, la crescita accumulata
-                della voce dell’ente.
+                La crescita dei debiti verso l’ente è costruita per differenza dal prospetto
+                contabile e non è un dato depositato. Il totale dei debiti comprende i debiti già
+                esposti in bilancio e la crescita accumulata.
               </p>
 
               {indiciRiga.length > 0 && (
@@ -676,13 +710,13 @@ export function ReportVerificaAzienda({
             <PassoTitolo
               numero={numeroPasso('scenari')}
               titolo="Tre scenari sul credito vantato"
-              obiettivo="Misurare quanto l’ente recupererebbe con l’accordo, in liquidazione e in cram down, sulle percentuali fissate per il rango."
+              obiettivo="Misurare la capacità di risposta dell’azienda all’accordo e stimare il recupero in liquidazione e in cram down con le percentuali dell’ente."
             />
             <p className="text-[11px] text-slate-600">
-              Credito: <strong className="tabular-nums">{euro(fotografia.credito)}</strong>
+              Credito vantato: <strong className="tabular-nums">{euro(fotografia.credito)}</strong>
               {fotografia.rango
                 ? ` · rango ${RANGHI.find((r) => r.codice === fotografia.rango)?.etichetta ?? fotografia.rango}`
-                : ' · rango non scelto'}
+                : ' · rango non indicato'}
             </p>
             <div className="grid gap-3 md:grid-cols-3">
               {fotografia.scenari.map((s) => {
@@ -718,7 +752,7 @@ export function ReportVerificaAzienda({
                             <div className="grid grid-cols-2 gap-2">
                               <div>
                                 <p className="text-[9px] uppercase tracking-wider text-slate-400">
-                                  Recupero
+                                  Recupero stimato
                                 </p>
                                 <p className="text-sm font-bold tabular-nums text-slate-900">
                                   {euro(s.recupero)}
@@ -726,7 +760,7 @@ export function ReportVerificaAzienda({
                               </div>
                               <div>
                                 <p className="text-[9px] uppercase tracking-wider text-slate-400">
-                                  Perdita
+                                  Perdita sul credito intero
                                 </p>
                                 <p
                                   className={`text-sm font-bold tabular-nums ${
@@ -739,6 +773,8 @@ export function ReportVerificaAzienda({
                             </div>
                             <p className="text-[10px] text-slate-500 leading-relaxed">
                               {s.dettaglio}
+                              {!s.dettaglio.includes('credito intero') &&
+                                ' Stima sulle percentuali dell’ente; la perdita è calcolata sul credito intero.'}
                             </p>
                           </>
                         )}
@@ -767,10 +803,12 @@ export function ReportVerificaAzienda({
                     {(fotografia.importiPercentuali ?? []).map((r) => (
                       <tr key={r.codice} className="border-t border-slate-100">
                         <td className="p-2 align-top">
-                          <span className="block font-bold text-slate-800">{r.etichetta}</span>
-                          <span className="block text-[9px] text-slate-500">
-                            {r.calcolabile ? r.fonte : `Non si calcola: ${r.motivo}.`}
+                          <span className="block font-bold text-slate-800">
+                            {r.codice === 'ACCORDO'
+                              ? 'Soglia di riscontro dell’accordo'
+                              : r.etichetta}
                           </span>
+                          <span className="block text-[9px] text-slate-500">{fonteImporto(r)}</span>
                         </td>
                         <td className="p-2 text-right align-top tabular-nums text-slate-600">
                           {pct(r.percentuale)}
@@ -814,13 +852,14 @@ export function ReportVerificaAzienda({
                   </div>
                   <div>
                     <p className="text-[9px] uppercase tracking-wider text-slate-400">
-                      Scoperto di cassa
+                      Credito non coperto dalla cassa
                     </p>
                     <p className="text-[12px] font-bold tabular-nums text-slate-900">
                       {euro(be.scoperto)}
                     </p>
                     <p className="text-[9px] text-slate-500">
-                      flusso necessario {euro(be.flussoNecessario)}
+                      deficit di cassa {euro(be.deficitCassa)} · flusso necessario{' '}
+                      {euro(be.flussoNecessario)}
                     </p>
                   </div>
                   <div>
@@ -828,7 +867,7 @@ export function ReportVerificaAzienda({
                       Piano in essere
                     </p>
                     <p className="text-[12px] font-bold text-slate-900">
-                      {pianoInEssere?.stato ?? 'non disponibile'}
+                      {pianoInEssere ? STATO_PIANO[pianoInEssere.stato] : 'non disponibile'}
                     </p>
                     <p className="text-[9px] text-slate-500">
                       {pianoInEssere?.dettaglio ?? 'nessun flusso dell’ente configurato'}
@@ -880,7 +919,7 @@ export function ReportVerificaAzienda({
             <PassoTitolo
               numero={numeroPasso('checklist')}
               titolo="Check list dei prodotti — analisi"
-              obiettivo="Leggere le risposte del triage, direttrice per direttrice: quote dei prodotti in check list, risposte positive e negative, criticità."
+              obiettivo="Leggere le risposte della check list dei prodotti, direttrice per direttrice: quote dei prodotti, risposte lette come positive e negative."
             />
             <div className="grid gap-2 sm:grid-cols-3">
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
@@ -897,10 +936,11 @@ export function ReportVerificaAzienda({
               </div>
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 break-inside-avoid">
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                  Risposte chiuse
+                  Risposte lette
                 </p>
                 <p className="text-[12px] font-bold tabular-nums text-slate-900">
-                  {analisiChecklist.positive} positive · {analisiChecklist.negative} negative
+                  {analisiChecklist.positive} lette come positive · {analisiChecklist.negative}{' '}
+                  lette come negative
                 </p>
                 <p className="text-[10px] text-slate-600">
                   {analisiChecklist.percentualeNegative !== null
@@ -920,7 +960,7 @@ export function ReportVerificaAzienda({
                     direttricePiuCritica ? 'text-red-700' : 'text-slate-500'
                   }`}
                 >
-                  Direttrice più critica
+                  Direttrice con la quota più alta di risposte negative
                 </p>
                 <p
                   className={`text-[12px] font-bold ${
@@ -950,8 +990,8 @@ export function ReportVerificaAzienda({
                       <th className="text-right py-1.5 px-1">Prodotti</th>
                       <th className="text-right py-1.5 px-1">Quota prodotti</th>
                       <th className="text-right py-1.5 px-1">Risposte</th>
-                      <th className="text-right py-1.5 px-1">Positive</th>
-                      <th className="text-right py-1.5 px-1">Negative</th>
+                      <th className="text-right py-1.5 px-1">Lette positive</th>
+                      <th className="text-right py-1.5 px-1">Lette negative</th>
                       <th className="text-right py-1.5 px-1">% negative</th>
                     </tr>
                   </thead>
@@ -968,7 +1008,7 @@ export function ReportVerificaAzienda({
                             {d.titolo}
                             {critica && (
                               <span className="ml-1.5 rounded bg-red-100 px-1 py-0.5 text-[8px] font-bold uppercase tracking-wider text-red-700">
-                                più critica
+                                quota più alta
                               </span>
                             )}
                           </td>
@@ -1002,7 +1042,8 @@ export function ReportVerificaAzienda({
                 <p className="text-[9px] text-slate-500 leading-relaxed pt-1">
                   Quota prodotti: prodotti in check list della direttrice sul totale dei prodotti in
                   check list. % negative: risposte chiuse lette come negative sul totale delle
-                  risposte chiuse della direttrice.
+                  risposte chiuse della direttrice. La polarità delle risposte è quella configurata
+                  per ogni prodotto.
                 </p>
               </div>
             )}
@@ -1054,8 +1095,8 @@ export function ReportVerificaAzienda({
               </div>
             )}
             <p className="text-[9px] text-slate-400 leading-relaxed">
-              La check list è un orientamento istruttorio: non è un accertamento e non dà giudizi
-              legali. La decisione resta all’ente.
+              La check list è un orientamento per la lettura: non è una verifica formale e non dà
+              giudizi legali. La decisione resta all’ente.
             </p>
           </Foglio>
         )}
@@ -1064,7 +1105,7 @@ export function ReportVerificaAzienda({
           <PassoTitolo
             numero={numeroPasso('conclusioni')}
             titolo="Conclusioni"
-            obiettivo="La sintesi del report: esito, numeri, lacune, scenari. I numeri vengono dal motore; l’assistente scrive le righe."
+            obiettivo="La sintesi del report: esito, numeri, lacune, scenari. I numeri vengono dal report; il testo è una sintesi."
           />
           <ul className="space-y-1.5">
             {righeConclusione.map((riga, i) => {
@@ -1114,6 +1155,10 @@ export function ReportVerificaAzienda({
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
               Allegato — Analisi di inquadramento
             </h2>
+            <p className="text-[10px] text-amber-900 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+              Questa analisi è stata generata prima del report e può contenere testi non allineati.
+              Ai fini del documento valgono i dati e le conclusioni del report.
+            </p>
             {analisi ? (
               <div className="whitespace-pre-wrap text-[11px] text-slate-700 leading-relaxed">
                 {analisi}
@@ -1196,6 +1241,11 @@ export function ReportVerificaAzienda({
                       <li key={d.id} className="text-[11px] text-slate-700 leading-relaxed">
                         <span className="font-mono text-[10px] text-slate-400 mr-1">{d.id}</span>
                         {d.domanda} — <strong>{d.risposta}</strong>
+                        {d.lettura && (
+                          <span className="ml-1.5 rounded border border-slate-200 px-1 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                            letta come {d.lettura === 'NEGATIVA' ? 'negativa' : 'positiva'}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>
