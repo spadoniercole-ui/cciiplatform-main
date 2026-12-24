@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/tmp-patch-checklist-report.yml'
       - 'scripts/_tmp_patch_checklist_report.py'
+      - 'scripts/_tmp_fix_patch_script.py'
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - run: python3 scripts/_tmp_fix_patch_script.py
       - run: python3 scripts/_tmp_patch_checklist_report.py
       - run: npm ci
       - run: npx prettier --write src/components/spazio/ReportVerificaAzienda.tsx src/lib/reportAzienda/sintesi.ts src/lib/reportAzienda/sintesi.test.ts src/app/actions/reportVerificaAzienda.ts 'src/app/spazio/[codice]/verifica-azienda/[aziendaId]/report/page.tsx'
@@ -32,6 +34,7 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          rm -f scripts/_tmp_fix_patch_script.py
           git add src/components/spazio/ReportVerificaAzienda.tsx src/lib/reportAzienda/sintesi.ts src/lib/reportAzienda/sintesi.test.ts src/app/actions/reportVerificaAzienda.ts 'src/app/spazio/[codice]/verifica-azienda/[aziendaId]/report/page.tsx'
           git commit -m 'Report: ritocchi analisi check list e Conclusioni con numeri'
           git push origin HEAD:nuovo-report-verifica-azienda
