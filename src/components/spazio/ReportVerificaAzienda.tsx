@@ -1014,10 +1014,20 @@ export function ReportVerificaAzienda({
                 <ul className="space-y-0.5">
                   {analisiChecklist.criticita.slice(0, 12).map((c, i) => (
                     <li key={i} className="text-[11px] text-slate-700 leading-relaxed">
-                      <span className="mr-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600">
-                        {c.direttrice}
+                      <span className="block text-slate-900">
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                          Direttrice
+                        </span>{' '}
+                        <strong>{c.direttrice}</strong>
+                        <span className="text-slate-400"> · </span>
+                        <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                          Prodotto
+                        </span>{' '}
+                        <strong>{c.prodotto}</strong>
                       </span>
-                      <strong>{c.prodotto}</strong> — {c.domanda} — <strong>{c.risposta}</strong>
+                      <span className="block text-slate-700">
+                        {c.domanda} — <strong>{c.risposta}</strong>
+                      </span>
                     </li>
                   ))}
                 </ul>
