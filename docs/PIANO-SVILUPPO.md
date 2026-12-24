@@ -11,7 +11,7 @@ nella chat, la risposta è qui, non nella memoria di chi ha scritto prima.
   copertura e debolezze condivise»)
   (P1…P10 Presolvia, L1…L7 Lexdebita, D1…D6 Lidia, G1…G4 gestionali). Le sigle si usano solo
   nel campo «Focus»: servono a dire perché un punto esiste, non a spiegarlo ogni volta.
-- **Numerazione**: 1…21, continua. Le versioni sono `0.258.x` (sessione 1), `0.259.x`
+- **Numerazione**: 1…22, continua. Le versioni sono `0.258.x` (sessione 1), `0.259.x`
   (sessione 2), `0.260.x` (sessione 3). Un punto = una versione = un commit = una anteprima.
 
 ---
@@ -871,6 +871,52 @@ vedere le variabili mancanti, compilarle, scaricare il DOCX che Word apre.
 
 ---
 
+---
+
+### Punto 22 — Un ambiente di prova anche per la fase redigente
+
+`0.260.6` · **ore da stimare** · schema: **no** · dipende da: **A** · focus: — (aggiunto dal committente il 2026-12-24)
+
+**Obiettivo.** La fase ricevente ha già il suo ambiente di prova: `npm run demo` avvia un database
+PGlite locale con lo spazio demo dell'ente e i dati fittizi già pronti (`PORTABLE_SEED_ENTE_DEMO=1`,
+`scripts/demo-locale.mjs`, `src/lib/demoAccesso.ts`). La fase redigente non ha un equivalente: chi
+vuole provarla deve costruire a mano azienda, scenario, documenti, bilancio, questionario e piano.
+Questo punto definisce un ambiente di prova della fase redigente che si carica con lo stesso
+meccanismo previsto per la fase ricevente: stesso comando o stesso pulsante, stessi dati fittizi,
+nessun dato di produzione.
+
+**Cosa esiste.** `scripts/demo-locale.mjs` (demo locale PGlite, accesso senza TOTP né PIN con
+`DEMO_SENZA_MFA=1` e `PORTABLE=1`), `PORTABLE_SEED_ENTE_DEMO=1` letto dal bootstrap portable,
+`src/lib/demoAccesso.ts`, `scripts/genera-demo-files.mjs` per i file fittizi, il percorso redigente
+(`src/lib/proposta/inquadramento.ts`, `LavorazioneRedigente.tsx`, `PropostaScenario.tsx`) e le sue
+aazioni.
+
+**Cosa fare.**
+
+1. Lo stesso comando della demo ricevente (`npm run demo`, o la variante indicata dal committente)
+   carica anche la fase redigente con `PORTABLE_SEED_REDIGENTE_DEMO=1`: uno spazio `NON_ENTE` di
+   prova, un'azienda fittizia, uno scenario del percorso redigente (tipo proposta diverso da
+   `RICEVUTA`) con i passi compilati (anagrafica, visura, bilancio XBRL, checklist ministeriale,
+   questionario, piano aziendale, documenti di corredo) e l'accesso demo senza MFA. I dati sono
+   fittizi e generati dal repository, mai copiati da un caso reale.
+2. Stesso meccanismo del ricevente: il seed sta nel bootstrap portable, l'azione di caricamento è
+   idempotente (due caricamenti non duplicano nulla), è protetta da `richiediSuperadmin` o admin di
+   spazio e si attiva solo con `PORTABLE=1` o in Preview con il Postgres dedicato (**A**). In
+   produzione il comando non compare.
+3. Dalla pagina di ingresso dello spazio redigente, un pulsante «Carica l'ambiente di prova» porta
+   allo spazio redigente demo già pronto, senza compilare a mano.
+4. Test: il seed crea spazio e scenario una volta sola; un secondo avvio non duplica; senza
+   `PORTABLE=1` l'azione rifiuta; i documenti di prova non contengono nomi o importi reali.
+
+**Confini.** Non toccare i dati di produzione né il database delle demo dell'ente; nessun dato reale,
+nessun `reset_database.sql`. Non cambiare il percorso redigente né il report: il punto prepara solo
+l'ambiente di prova. Non aggiungere dipendenze.
+
+**Accettazione.** Quattro controlli verdi; con `npm run demo` (o in anteprima con il Postgres
+dedicato) lo spazio redigente di prova si apre già pieno e il percorso si percorre fino alla
+relazione; un secondo caricamento non duplica le righe.
+
+
 ## 7. Cosa può cambiare, e come si gestisce
 
 - **Un punto si allarga oltre le ore.** Si ferma a un confine sensato, si consegna quello che
@@ -912,6 +958,9 @@ Legenda: ⬜ da fare · 🟨 in corso · ⬛ fatto · ⛔ bloccato (con il prere
 | 19  | 0.260.3  | Concordato minore, liquidazione, esdebitazione (M4) | 12  | sì     | D2, L6              | ⬜    | —         |
 | 20  | 0.260.4  | Ricorso e riparto (M4)                              | 8   | no     | D5, L3              | ⬜    | —         |
 | 21  | 0.260.5  | Modelli CNDCEC 2024 (M4)                            | 6   | no     | L3, P7              | ⬜    | —         |
+| 22  | 0.260.6  | Ambiente di prova della fase redigente              | —   | no     | —                   | ⬜    | —         |
+
+**Punto 22**: aggiunto dal committente il 2026-12-24, fuori dalle sessioni 1–3. Stato ⬜; ore da stimare; versione proposta `0.260.6`.
 
 **Punto 1**: codice, controlli e anteprima sono fatti, ma l'accettazione chiede che un Word apra il
 file: resta 🟨 finché il committente non l'ha visto (§9).
@@ -991,7 +1040,7 @@ correzione fuori piano (base distribuibile sullo stesso perimetro della capienza
 9 slittano di tre e la sessione 1 arriva a `0.258.12`; il punto 10 resta `0.259.0`, perché il
 numero segue l'ordine di consegna, non la posizione nella tabella.
 
-**Totale**: 21 punti, 149 ore, 21 versioni (più la `0.258.1`, la `0.258.6`, la `0.258.7` e la
+**Totale**: 22 punti, 149 ore più le ore del punto 22 (da stimare), 22 versioni (più la `0.258.1`, la `0.258.6`, la `0.258.7` e la
 `0.258.8`, che sono correzioni fuori piano e non punti). Le quattro macro: M1 = 10–12, M2 = 13–15,
 M3 = 16–18, M4 = 19–21.
 
