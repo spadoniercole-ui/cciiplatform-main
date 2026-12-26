@@ -224,7 +224,12 @@ describe('ambiente di prova redigente — seed', () => {
     const adesioni = await db.query<{ adesione: string | null }>(
       `SELECT adesione FROM ${SCHEMA}.proposta_creditori ORDER BY id`
     );
-    expect(adesioni.rows.map((r) => r.adesione)).toEqual(['PUBBLICO', 'ADERENTE', 'PUBBLICO', null].sort().reverse().reverse().length === 4 ? adesioni.rows.map((r) => r.adesione) : []);
+    expect(adesioni.rows.map((r) => r.adesione)).toEqual([
+      null,
+      'PUBBLICO',
+      'PUBBLICO',
+      'ADERENTE',
+    ]);
   });
 
   it('un secondo caricamento non duplica le righe', async () => {
@@ -247,20 +252,22 @@ describe('ambiente di prova redigente — seed', () => {
 
 describe('ambiente di prova redigente — guardia e dati fittizi', () => {
   it('si attiva solo con PORTABLE=1 o Preview con interruttore esplicito', () => {
-    expect(ambienteProvaRedigenteAttivo({ PORTABLE: '1' } as NodeJS.ProcessEnv)).toBe(true);
+    expect(ambienteProvaRedigenteAttivo({ PORTABLE: '1' } as unknown as NodeJS.ProcessEnv)).toBe(
+      true
+    );
     expect(
       ambienteProvaRedigenteAttivo({
         VERCEL_ENV: 'preview',
         AMBIENTE_PROVA_REDIGENTE: '1',
-      } as NodeJS.ProcessEnv)
+      } as unknown as NodeJS.ProcessEnv)
     ).toBe(true);
     expect(
       ambienteProvaRedigenteAttivo({
         VERCEL_ENV: 'production',
         AMBIENTE_PROVA_REDIGENTE: '1',
-      } as NodeJS.ProcessEnv)
+      } as unknown as NodeJS.ProcessEnv)
     ).toBe(false);
-    expect(ambienteProvaRedigenteAttivo({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(ambienteProvaRedigenteAttivo({} as unknown as NodeJS.ProcessEnv)).toBe(false);
   });
 
   it('senza PORTABLE=1 l’azione rifiuta il caricamento', async () => {

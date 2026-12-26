@@ -33,8 +33,8 @@ export function BottoneAmbienteProvaRedigente({ codice }: { codice: string }) {
         <div>
           <h2 className="text-sm font-semibold text-slate-900">Ambiente di prova redigente</h2>
           <p className="text-xs text-slate-600">
-            Carica uno spazio dimostrativo con dati fittizi: azienda, bilancio, checklist,
-            piano e documenti già compilati.
+            Carica uno spazio dimostrativo con dati fittizi: azienda, bilancio, checklist, piano e
+            documenti già compilati.
           </p>
         </div>
         <button

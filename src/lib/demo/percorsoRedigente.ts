@@ -127,7 +127,11 @@ const dati = (parziale: Partial<DatiFinanziariPeriodo>): DatiFinanziariPeriodo =
   ...parziale,
 });
 
-export const BILANCI_DEMO_REDIGENTE: { anno: number; nomeFile: string; dati: DatiFinanziariPeriodo }[] = [
+export const BILANCI_DEMO_REDIGENTE: {
+  anno: number;
+  nomeFile: string;
+  dati: DatiFinanziariPeriodo;
+}[] = [
   {
     anno: 2025,
     nomeFile: 'bilancio-demo-2025.xbrl',
@@ -201,7 +205,8 @@ export const VISURA_DEMO_REDIGENTE = {
   annoCostituzione: AZIENDA_DEMO_REDIGENTE.annoCostituzione,
   rappresentante: AZIENDA_DEMO_REDIGENTE.rappresentante,
   ruoloRappresentante: AZIENDA_DEMO_REDIGENTE.ruoloRappresentante,
-  oggettoSociale: 'Lavorazione meccanica di precisione per conto terzi. Dati fittizi dell’ambiente di prova.',
+  oggettoSociale:
+    'Lavorazione meccanica di precisione per conto terzi. Dati fittizi dell’ambiente di prova.',
   addetti: 18,
 } as unknown as FattiVisura;
 
@@ -212,7 +217,8 @@ const SEZIONI_SCREENING_DEMO = [
     domande: [
       {
         id: 'RD1.1',
-        domanda: 'L’impresa ha definito un piano di rientro per la posizione debitoria verso l’ente?',
+        domanda:
+          'L’impresa ha definito un piano di rientro per la posizione debitoria verso l’ente?',
         aCuraDi: 'azienda',
         peso: 'ALTA',
         indicazioneSeNo: 'Sì = piano presente; No = piano assente.',
@@ -256,7 +262,11 @@ export const SCREENING_DEMO_REDIGENTE = {
   sezioni: SEZIONI_SCREENING_DEMO,
   risposte: [
     { domandaId: 'RD1.1', risposta: true, note: 'Piano dimostrativo già predisposto nella demo.' },
-    { domandaId: 'RD1.2', risposta: false, note: 'Risposta dimostrativa: una rata scaduta nel piano fittizio.' },
+    {
+      domandaId: 'RD1.2',
+      risposta: false,
+      note: 'Risposta dimostrativa: una rata scaduta nel piano fittizio.',
+    },
     { domandaId: 'RD2.1', risposta: true, note: null },
     { domandaId: 'RD2.2', risposta: true, note: null },
   ],

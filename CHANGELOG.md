@@ -26,6 +26,15 @@ il terzo per correzioni.
 
 ---
 
+## 0.260.6 — 2026-12-26
+
+UN AMBIENTE DI PROVA ANCHE PER LA FASE REDIGENTE.
+
+- **Con `PORTABLE_SEED_REDIGENTE_DEMO=1` il bootstrap portable carica lo spazio redigente di prova.** Un’azienda fittizia («Officina Meccanica Esempio Demo S.r.l.»), un bilancio XBRL su due anni, visura e questionario, test pratico, 56 risposte della Check List Ministeriale, piano aziendale, quattro documenti di corredo e la proposta ai creditori con l’inquadramento compilato. Il seed è idempotente: il secondo caricamento non duplica nulla.
+- **Dalla pagina di ingresso redigente compare «Carica l’ambiente di prova».** L’azione è riservata all’Admin di Spazio o al Superadmin e si attiva solo con `PORTABLE=1` o in Preview con `AMBIENTE_PROVA_REDIGENTE=1` e il Postgres dedicato. In produzione il pulsante non compare.
+- **`npm run demo` avvia anche la fase redigente.** Stampa l’indirizzo dello spazio `REDIGENTE-LOCALE-2026-001` e l’accesso `admin.redigente / redigente1234`; lo spazio si apre già pieno e porta fino alla relazione.
+- **Test:** creazione una volta sola, secondo caricamento senza duplicati, rifiuto senza `PORTABLE=1`, documenti di prova senza nomi o importi reali.
+
 ## 0.258.15 — 2026-12-24
 
 IL NUOVO REPORT DELLA VERIFICA AZIENDA, SCHEMATICO E STAMPABILE.

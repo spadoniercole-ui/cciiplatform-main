@@ -6,6 +6,8 @@ import { ottieniStoricoVerificheAction } from '@/app/actions/aziendaInVerifica';
 import { ottieniScenari } from '@/app/actions/scenari';
 import { statoVerificaContabileAction } from '@/app/actions/verificaContabile';
 import { caricaPercorsoDemoEnte } from '@/lib/demo/caricaPercorsoEnte';
+import { ambienteProvaRedigenteAttivo } from '@/lib/demo/ambienteProvaRedigente';
+import { BottoneAmbienteProvaRedigente } from '@/components/spazio/BottoneAmbienteProvaRedigente';
 import {
   DashboardPannelli,
   type RigaAziendaDashboard,
@@ -27,6 +29,12 @@ export default async function DashboardSpazioPage({
   const { codice } = await params;
   const contesto = await ottieniContestoAccessoSpazio(codice);
   if (!contesto) redirect('/');
+
+  const mostraAmbienteProva =
+    !contesto.demo &&
+    contesto.tipoSpazio === 'NON_ENTE' &&
+    (contesto.modalita === 'ADMIN_SPAZIO' || contesto.modalita === 'SALVAGENTE') &&
+    ambienteProvaRedigenteAttivo();
 
   // La demo già attiva non passa da «Crea spazio»: senza questo seed la
   // quinta azienda restava fuori dalle dashboard create prima della 0.174.6.
@@ -111,6 +119,8 @@ export default async function DashboardSpazioPage({
           {risultatoAdmin.error || risultatoAziende.error}
         </div>
       )}
+
+      {mostraAmbienteProva && <BottoneAmbienteProvaRedigente codice={codice} />}
 
       <DashboardPannelli
         codice={codice}

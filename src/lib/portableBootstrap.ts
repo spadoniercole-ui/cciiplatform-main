@@ -532,4 +532,16 @@ export async function bootstrapPortable(): Promise<void> {
       console.error('[portable] Percorso demo ente non caricato (non blocca l’avvio):', e);
     }
   }
+  // AMBIENTE DI PROVA DELLA FASE REDIGENTE (punto 22).
+  if ((process.env.PORTABLE_SEED_REDIGENTE_DEMO || '0') === '1') {
+    try {
+      const { caricaPercorsoDemoRedigente } = await import('@/lib/demo/caricaPercorsoRedigente');
+      const esito = await caricaPercorsoDemoRedigente(redCreato.nomeSchema);
+      console.info(
+        `[portable] Ambiente di prova redigente: ${esito.creati} aziende create, ${esito.esistenti} già presenti.`
+      );
+    } catch (e) {
+      console.error('[portable] Ambiente di prova redigente non caricato (non blocca l’avvio):', e);
+    }
+  }
 }
