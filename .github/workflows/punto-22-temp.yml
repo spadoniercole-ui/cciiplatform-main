@@ -19,7 +19,9 @@ jobs:
           node-version: 22
       - run: npm ci
       - name: Applica modifiche punto 22
-        run: python3 .tmp-punto22.py --patch
+        run: |
+          python3 .tmp-punto22.py --patch
+          sed -i 's/ as NodeJS.ProcessEnv/ as unknown as NodeJS.ProcessEnv/g' src/lib/demo/caricaPercorsoRedigente.test.ts
       - name: Quattro controlli
         run: |
           npm run type-check
