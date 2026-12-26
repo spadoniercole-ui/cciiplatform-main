@@ -15,20 +15,28 @@ p.write_text(t, encoding='utf-8')
 
 p = Path('package.json')
 t = p.read_text(encoding='utf-8')
+nuovo = '"version": "' + NUOVA + '"'
 vecchio = '"version": "0.257.19"'
-if t.count(vecchio) != 1:
-    print('Versione package.json non trovata una sola volta')
+if t.count(vecchio) == 1:
+    t = t.replace(vecchio, nuovo, 1)
+    p.write_text(t, encoding='utf-8')
+elif t.count(nuovo) == 1:
+    print('package.json gia allineato')
+else:
+    print('Versione package.json non riconosciuta')
     sys.exit(1)
-t = t.replace(vecchio, '"version": "' + NUOVA + '"', 1)
-p.write_text(t, encoding='utf-8')
 
 p = Path('src/lib/appVersion.ts')
 t = p.read_text(encoding='utf-8')
+nuovo = "export const APP_VERSION = '" + NUOVA + "';"
 vecchio = "export const APP_VERSION = '0.257.19';"
-if t.count(vecchio) != 1:
-    print('APP_VERSION non trovata una sola volta')
+if t.count(vecchio) == 1:
+    t = t.replace(vecchio, nuovo, 1)
+    p.write_text(t, encoding='utf-8')
+elif t.count(nuovo) == 1:
+    print('APP_VERSION gia allineata')
+else:
+    print('APP_VERSION non riconosciuta')
     sys.exit(1)
-t = t.replace(vecchio, "export const APP_VERSION = '" + NUOVA + "';", 1)
-p.write_text(t, encoding='utf-8')
 
 print('Versione e changelog allineati a ' + NUOVA)
