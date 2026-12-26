@@ -26,7 +26,7 @@ il terzo per correzioni.
 
 ---
 
-## 0.258.15 — 2026-12-23 _(ramo `nuovo-report-verifica-azienda`, non ancora in produzione)_
+## 0.258.15 — 2026-12-24
 
 IL NUOVO REPORT DELLA VERIFICA AZIENDA, SCHEMATICO E STAMPABILE.
 
