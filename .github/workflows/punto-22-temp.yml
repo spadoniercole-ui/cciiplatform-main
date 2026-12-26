@@ -25,7 +25,7 @@ jobs:
       - name: Quattro controlli
         run: |
           npm run type-check
-          npm run lint
+          npx next lint --quiet
           npm test
           npm run build
       - name: Commit e push
