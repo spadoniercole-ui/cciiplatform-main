@@ -2,7 +2,7 @@
 
 _Deciso il 4 dicembre 2026 · versione 1 · ramo di lavoro `sviluppo/sessione-1` · base `main` = 0.257.19_
 
-_Riscritto il 27 dicembre 2026 in due sezioni nette: **percorso redigente** (§4) e **percorso ricevente** (§5). Punti, ore, stati, versioni, commit e punto 22 restano invariati._
+_Riscritto il 27 dicembre 2026 in due sezioni nette: **percorso redigente** (§4) e **percorso ricevente** (§5). Punti, ore, stati, versioni, commit e punto 22 restano invariati. Il **cronoprogramma** è nella sezione 6._
 
 Questo file è la **specifica unica** del lavoro concordato. Ogni punto è una consegna: si apre
 una chat, si scrive «sviluppa il punto N» e non serve spiegare altro.
@@ -53,7 +53,7 @@ dipendenze.
    importi non si inventano: se il dato non è nel codice o in un documento, si chiede.
 10. **Portable, cloud, server**: una modifica al codice condiviso deve funzionare in tutte e tre le
     edizioni. Niente API o dipendenze che esistono solo in cloud.
-11. **Fine punto**: aggiornare stato (⬛, versione, commit) e aggiungere la riga al registro (§8).
+11. **Fine punto**: aggiornare stato (⬛, versione, commit) e aggiungere la riga al registro (§9).
     Se il file non è aggiornato, il punto non è chiuso.
 
 ---
@@ -66,7 +66,7 @@ dipendenze.
 | **B** | Tabella **ISTAT del minimo vitale** (importi per numero di componenti e anno) | punto 13 | committente |
 | **C** | **10–20 decreti/proposte omologate**, anche anonimizzati, con l'esito | punto 16 | committente |
 | **D** | **Quotazioni OMI** (comune, zona, tipologia, €/m²) o la decisione di prenderle dagli open data dell'Agenzia delle Entrate | punto 7 | committente (o decisione) |
-| **E** | Conferma che **PEC/PCT**, **gestionale dell'organismo**, **registro e compensi** restano **fuori perimetro** | §7 | committente |
+| **E** | Conferma che **PEC/PCT**, **gestionale dell'organismo**, **registro e compensi** restano **fuori perimetro** | §8 | committente |
 
 Se un punto è bloccato da un prerequisito, l'agente lo dice subito e propone il punto successivo
 non bloccato. Non aggira il blocco con un dato finto.
@@ -421,7 +421,71 @@ quadratura è visibile.
 
 ---
 
-## 6. Cosa può cambiare, e come si gestisce
+## 6. Cronoprogramma dello sviluppo
+
+**Ipotesi.** Una settimana = 5 giorni di lavoro. Un sviluppatore. Carico pieno = 40 ore a settimana.
+Le ore comprendono anche le verifiche in pagina e in Word dei punti 🟨. Il totale da fare è **135 ore**:
+125 ore di punti ⬜ più 10 ore di verifica e chiusura dei punti 🟨 (1, 3, 5, 6, 8).
+
+### 6.1 Prerequisiti che bloccano i punti
+
+| Prerequisito | Punti bloccati | Ore ferme | Chi lo fornisce |
+| --- | --- | ---: | --- |
+| **A** — Postgres Preview dedicato | 2, 3, 4, 7, 8, 10, 11, 13, 14, 16, 19 | 84 h | committente |
+| **B** — tabella ISTAT del minimo vitale | 13 | 8 h | committente |
+| **C** — 10–20 procedure omologate | 16 | 10 h | committente |
+| **D** — quotazioni OMI | 7 | 7 h | committente |
+| **E** — conferma del fuori perimetro | nessun punto (chiude il §8) | — | committente |
+
+**Senza A non si sblocca quasi nulla:** 11 punti su 22 e 84 ore su 135. **A è il primo blocco da
+risolvere.** B, C e D bloccano un punto ciascuno.
+
+### 6.2 Dipendenze fra i punti (non sono prerequisiti)
+
+- 10 → 11 → 12
+- 4 → 9, 13, 15
+- 8 → 9, 16, 17
+- 12 → 13, 14, 18
+- 14 → 15
+- 15 → 19 → 20
+- 5 → 20
+- 2 → 21
+- 9, 17 → 18
+
+### 6.3 Fase redigente: punto 22 già fatto
+
+Il **punto 22** (ambiente di prova della fase redigente) è ⬛ **fatto** in versione `0.260.6`,
+commit `fddd5ee`. Sta nella **fase redigente** e si considera **prima** del cronoprogramma: non
+occupa settimane. Resta da fare solo la verifica `npm run demo` sullo spazio
+`REDIGENTE-LOCALE-2026-001`, quando il computer è acceso con Desktop aperto.
+
+### 6.4 Settimane
+
+| Settimana | Lavori | Ore | Prerequisiti e dipendenze | Risultato |
+| --- | --- | ---: | --- | --- |
+| **0** | Sblocco: fornire A, B, C, D e conferma E. Aprire il Postgres Preview dedicato. Verificare i punti 🟨 in pagina e in Word (1, 3, 5, 6, 8). Eseguire `npm run demo` per il punto 22. | — | Tutti i prerequisiti | Blocchi sciolti e punti 🟨 chiusi |
+| **1** | Redigente: punti **2** (6 h), **4** (6 h). Condiviso: punto **9** (4 h). | 16 | A; il 9 dipende da 4 e 8 | Modello documento, redditi nucleo, misure |
+| **2** | Redigente: punto **7** (7 h). Chiusura 🟨: punti **3** e **5** (10 h). | 17 | A, D; B non serve ancora | OMI e ipoteche, checklist e quadratura verificate |
+| **3–4** | M1: punti **10** (9 h), **11** (9 h), **12** (8 h). | 26 | A; 11 ← 10; 12 ← 10, 11 | Fascicolo multiplo, OCR, provenienza riga per riga |
+| **5–6** | M2: punti **13** (8 h), **14** (8 h), **15** (8 h). | 24 | B; 13 ← 4, 12; 14 ← 10, 12; 15 ← 4, 13, 14 | Minimo vitale, meritevolezza, sostenibilità |
+| **7–8** | M3: punti **16** (10 h), **17** (8 h), **18** (8 h). | 26 | C; 16 ← 8; 17 ← 8; 18 ← 9, 12, 17 | Corpus omologate, tasso di omologa, accuratezza |
+| **9–10** | M4: punti **19** (12 h), **20** (8 h), **21** (6 h). | 26 | A; 19 ← 15; 20 ← 5, 19; 21 ← 2 | Tre procedure, ricorso e riparto, modelli CNDCEC |
+
+**Totale:** 16 + 17 + 26 + 24 + 26 + 26 = **135 ore**. Durata: **10 settimane** più la settimana 0
+di sblocco. Il carico è di circa 13–17 ore a settimana: si può aumentare se A arriva prima e se il
+committente vuole accelerare. Senza A il piano si ferma dopo la settimana 2 (restano solo i punti 6,
+1 e 17, 21 parziali).
+
+### 6.5 Lettura rapida per percorso
+
+| Percorso | Punti | Settimane |
+| --- | --- | --- |
+| **Redigente** | 1, 2, 3, 4, 6, 7, 10, 11, 13, 14, 15, 16, 21 + **22 già fatto** | 1–10 (più la settimana 0) |
+| **Ricevente** (punti condivisi) | 5, 8, 9, 12, 17, 18, 19, 20 | 1–10, dentro le stesse settimane |
+
+---
+
+## 7. Cosa può cambiare, e come si gestisce
 
 - **Un punto si allarga oltre le ore.** Si ferma a un confine sensato, si consegna quello che è
   finito, e qui si scrive cosa resta e perché.
@@ -431,7 +495,7 @@ quadratura è visibile.
 
 ---
 
-## 7. Fuori perimetro, per scelta
+## 8. Fuori perimetro, per scelta
 
 - **PEC e PCT/SIECIC**: il perimetro è «non chiede la password della PEC, non invia, non deposita,
   non firma, non attesta». Il ponte è il plico pronto per il deposito.
@@ -440,7 +504,7 @@ quadratura è visibile.
 
 ---
 
-## 8. Registro delle consegne (sintetico)
+## 9. Registro delle consegne (sintetico)
 
 | Data | Punto | Versione | Commit | Cosa è stato verificato |
 | --- | --- | --- | --- | --- |
